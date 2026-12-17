@@ -10,9 +10,9 @@
 
 ## 2. Design System (globals.css)
 
-- [ ] 2.1 Replace `app/globals.css` with full Tailwind v4 `@theme` inline: all color tokens (primary, secondary, tertiary, sun-amber, meadow-green, surfaces, semantic), typography tokens (fontFamily, fontSize for display/headline/title/body/label/mono), spacing tokens (gutter-xs to gutter-xl, section, section-lg, page-margin), borderRadius tokens (sm to full), transition tokens (duration, delay, timing-function for state-change/carousel-slide/surface-enter) — verify tokens usable via Tailwind classes (e.g., `bg-primary`, `text-display-lg`, `py-section`, `rounded-lg`, `duration-state-change`)
-- [ ] 2.2 Add `@media (prefers-reduced-motion: reduce)` override setting all motion token durations to `0ms` — verify carousel/lightbox transitions instant when OS reduced motion enabled
-- [ ] 2.3 Update `app/layout.tsx`: import Google Fonts (Crimson Pro 600/700, Merriweather Sans 400/600, Spline Sans Mono 500) via `next/font`, set `lang="es"`, metadata title/description ES, add font variables to `<html>` className — verify fonts load and render correctly
+- [x] 2.1 Replace `app/globals.css` with full Tailwind v4 `@theme` inline: all color tokens (primary, secondary, tertiary, sun-amber, meadow-green, surfaces, semantic), typography tokens (fontFamily, fontSize for display/headline/title/body/label/mono), spacing tokens (gutter-xs to gutter-xl, section, section-lg, page-margin), borderRadius tokens (sm to full), transition tokens (duration, delay, timing-function for state-change/carousel-slide/surface-enter) — verify tokens usable via Tailwind classes (e.g., `bg-primary`, `text-display-lg`, `py-section`, `rounded-lg`, `duration-state-change`)
+- [x] 2.2 Add `@media (prefers-reduced-motion: reduce)` override setting all motion token durations to `0ms` — verify carousel/lightbox transitions instant when OS reduced motion enabled
+- [x] 2.3 Update `app/layout.tsx`: import Google Fonts (Crimson Pro 600/700, Merriweather Sans 400/600, Spline Sans Mono 500) via `next/font`, set `lang="es"`, metadata title/description ES, add font variables to `<html>` className — verify fonts load and render correctly
 
 ## 3. Payload CMS Configuration
 
@@ -35,8 +35,8 @@
 - [ ] 5.2 Create `components/StoryTabs.tsx` (`'use client'`): props for stories array, active slug, `onChange` callback, renders tab list with ARIA roles, pushState URL update — verify tab click updates URL and content, direct URL works
 - [ ] 5.3 Create `components/Lightbox.tsx` (`'use client'`): props for photos array, initial index, `onClose`, implements modal with image, metadata, keyboard nav (arrows, Escape), focus trap, `prefers-reduced-motion` — verify open/close/navigate works, focus returns to trigger
 - [ ] 5.4 Create `components/ContactForm.tsx` (`'use client'`): React Hook Form + Zod resolver, fields (tipo radio, nombre, email, instagram, ruta, mensaje, file, consent), submit to Server Action, loading/error/success states — verify validation, submission, success banner, reset
-- [ ] 5.5 Create `components/Header.tsx` (shared, Server): logo, brand, handle, nav links (Inicio, Historias, Contacto) with active state — verify sticky, responsive, active link highlighted
-- [ ] 5.6 Create `components/Footer.tsx` (shared, Server): logo, tagline, Instagram handle — verify renders on all pages
+- [x] 5.5 Create `components/Header.tsx` (shared, Server): logo, brand, handle, nav links (Inicio, Historias, Contacto) with active state — verify sticky, responsive, active link highlighted
+- [x] 5.6 Create `components/Footer.tsx` (shared, Server): logo, tagline, Instagram handle — verify renders on all pages
 
 ## 6. Form Server Action & Validation
 
