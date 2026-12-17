@@ -1,0 +1,499 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Liberty en ruta — Diario de viajes en autocaravana</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#005284',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0E6BA8',
+        'on-primary-container': '#D5E8FF',
+        'secondary': '#306C00',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#ADF67D',
+        'on-secondary-container': '#337201',
+        'tertiary': '#6C4700',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#8C5D00',
+        'on-tertiary-container': '#FFE1BB',
+        'sun-amber': '#F4A922',
+        'meadow-green': '#5C9E31',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'background': '#F5FAFF',
+        'on-background': '#121D24',
+        'surface': '#F5FAFF',
+        'surface-dim': '#D0DBE5',
+        'surface-bright': '#F5FAFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EAF5FF',
+        'surface-container': '#E4EFF9',
+        'surface-container-high': '#DEEAF3',
+        'surface-container-highest': '#D9E4ED',
+        'on-surface': '#121D24',
+        'surface-variant': '#DCE3EE',
+        'on-surface-variant': '#404750',
+        'outline': '#717881',
+        'outline-variant': '#C0C7D1',
+        'inverse-surface': '#273239',
+        'inverse-on-surface': '#E7F2FC',
+        'inverse-primary': '#99CBFF',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'section-lg': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Merriweather Sans"', 'sans-serif'],
+        'body': ['"Merriweather Sans"', 'sans-serif'],
+        'label': ['"Merriweather Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-lg': ['17px', { lineHeight: '27px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'carousel-slide': '300ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'carousel-slide': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'carousel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Merriweather+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+      <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+        <a href="../landing/Landing.html" class="flex items-center gap-gutter-sm md:gap-gutter-md group min-w-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAf9t_1ggMCV-UlzTZxbBVjvWJdQ6vOPSLGs7rlvWQo-odSSl5IefC56ZwdxxEJybgxYsElJzIttLUscA3YSJ-VjuyUeLYlSr8L21TA8HXkpAWcdelXKIzzAN4WmEDG2zubarY5E4qfjSsk2uK0iOwiL1IhSJhBio-osczMNXsAYigAPy4QgBPqICB0Xy9S27u7Uvx_l5CbYyAHK7fCVS_1qoWFYnclpIZjtufhYBvvXG3c0v2XMnVEFQ" alt="Logotipo Liberty en ruta" class="w-10 h-10 md:w-11 md:h-11 rounded-full object-cover border border-outline-variant shrink-0">
+          <div class="flex flex-col min-w-0">
+            <span class="font-headline text-title-md md:text-title-lg text-on-surface group-hover:text-primary transition-colors duration-state-change" data-design-text-token="title-lg">Liberty en ruta</span>
+            <span class="hidden sm:block font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">@Liberty_en_ruta</span>
+          </div>
+        </a>
+
+        <nav aria-label="Navegación principal" class="flex items-center gap-gutter-xs md:gap-gutter-md shrink-0">
+          <a href="../landing/Landing.html" aria-current="page" class="px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full bg-primary text-on-primary font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Inicio</a>
+          <a href="../story-gallery/HistoriaGaleria.html" class="px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-body text-label-lg transition-colors duration-state-change whitespace-nowrap" data-design-text-token="label-lg">Historias</a>
+          <a href="../contact/ContactoParticipacion.html" class="px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-body text-label-lg transition-colors duration-state-change whitespace-nowrap" data-design-text-token="label-lg">Contacto</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+
+      <!-- Hero & Descriptive Text Section -->
+      <section class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-section pb-section">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+
+          <!-- Descriptive Copy -->
+          <div class="lg:col-span-7 flex flex-col gap-gutter-lg">
+            <div class="inline-flex items-center self-start gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container">
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">explore</span>
+              <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">DIARIO DE AUTOCARAVANA</span>
+            </div>
+
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-headline text-display-lg-mobile md:text-display-lg text-on-surface text-balance">
+              Viajar sin prisas, despertar frente al horizonte
+            </h1>
+
+            <div class="flex flex-col gap-gutter-md max-w-prose">
+              <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-variant text-pretty">
+                En <strong class="text-on-surface font-semibold">Liberty en ruta</strong> recorremos carreteras secundarias, acantilados atlánticos y valles de montaña a bordo de nuestra autocaravana. No buscamos coleccionar destinos, sino vivir cada parada con calma y guardar su luz en fotografías.
+              </p>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">
+                Cada imagen del carrusel abre un capítulo completo de nuestro cuaderno de viaje: al pulsar en cualquiera de ellas accederás a la galería con todas las fotografías y paradas de esa historia.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+              <a href="#carrusel-historias" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-full bg-primary text-on-primary hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+                <span class="font-body text-label-lg" data-design-text-token="label-lg">Explorar el carrusel</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_downward</span>
+              </a>
+
+              <div class="flex flex-wrap items-center gap-x-gutter-md gap-y-gutter-xs px-gutter-md py-gutter-sm rounded-xl md:rounded-full bg-surface-container-low border border-outline-variant min-w-0">
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="font-mono text-mono-sm text-primary tabular-nums" data-design-text-token="mono-sm">4</span>
+                  <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">historias</span>
+                </div>
+                <span class="text-outline-variant" aria-hidden="true">·</span>
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="font-mono text-mono-sm text-primary tabular-nums" data-design-text-token="mono-sm">24</span>
+                  <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">fotografías</span>
+                </div>
+                <span class="text-outline-variant" aria-hidden="true">·</span>
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="font-mono text-mono-sm text-primary tabular-nums" data-design-text-token="mono-sm">3.420 km</span>
+                  <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">en ruta</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hero Featured Snapshot -->
+          <div class="lg:col-span-5">
+            <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+              <div class="relative aspect-[4/3] rounded-lg overflow-hidden bg-surface-container-low">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBRa3E9DPRCY_PyK7CBZq854NgK3nnaN4FnTM9h_A0rM_B2tN7t-p76MrJp9ZAGGVy5LtOOC5KeQjeQrsoVZOubxlzHMqL5Wk9lvcDeRg3P5IGc8pnGnMfJV1_w2j79nPfEtYpRNP5X-itY7b9lcxiJ-FTBhgzSw3w5lKS-zJlo3Xa_ljP-56QVcbfe5ZXnmSBaDnkSKXgwZ12o_1JnmOOdopZjQubZ55IWgMt9SzW6DSRL8ZrlWQSxU_Bla4M" alt="Autocaravana Liberty aparcada frente a los acantilados de Galicia al atardecer" class="w-full h-full object-cover">
+                <div class="absolute bottom-gutter-md left-gutter-md flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAf9t_1ggMCV-UlzTZxbBVjvWJdQ6vOPSLGs7rlvWQo-odSSl5IefC56ZwdxxEJybgxYsElJzIttLUscA3YSJ-VjuyUeLYlSr8L21TA8HXkpAWcdelXKIzzAN4WmEDG2zubarY5E4qfjSsk2uK0iOwiL1IhSJhBio-osczMNXsAYigAPy4QgBPqICB0Xy9S27u7Uvx_l5CbYyAHK7fCVS_1qoWFYnclpIZjtufhYBvvXG3c0v2XMnVEFQ" alt class="w-6 h-6 rounded-full object-cover">
+                  <span class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">Última salida · Galicia</span>
+                </div>
+              </div>
+              <div class="px-gutter-xs flex items-center justify-between gap-gutter-md">
+                <span class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">Costa da Morte y sus faros</span>
+                <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">43°07&#39;N · 9°13&#39;O</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Interactive Story Carousel Section -->
+      <section id="carrusel-historias" class="bg-surface-container-low border-y border-outline-variant py-section-lg">
+        <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin flex flex-col gap-gutter-xl">
+
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" data-design-text-token="headline-lg">
+                Historias en el camino
+              </h2>
+              <p class="font-body text-body-md text-on-surface-variant max-w-prose" data-design-text-token="body-md">
+                Desliza por nuestras rutas recientes y pulsa en cualquier fotografía para abrir la página completa con todas las imágenes de esa historia.
+              </p>
+            </div>
+            <span class="font-mono text-mono-sm text-primary tabular-nums shrink-0" id="carousel-counter" data-design-text-token="mono-sm">
+              Historia 01 / 04
+            </span>
+          </div>
+
+          <!-- COMPONENT: carousel-default -->
+          <section aria-label="Carrusel de historias de viaje" aria-roledescription="carousel" data-component-id="carousel-default" data-component-type="carousel" data-component-variant="default" class="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-lg">
+            <div aria-live="polite" class="relative overflow-hidden rounded-lg">
+
+              <!-- Slide 1 -->
+              <div role="group" aria-roledescription="slide" aria-label="1 de 4" data-slide-index="0">
+                <a href="../story-gallery/HistoriaGaleria.html?story=costa-da-morte" class="group grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  <div class="lg:col-span-7 relative aspect-[16/10] rounded-lg overflow-hidden bg-surface-container">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrBRa3E9DPRCY_PyK7CBZq854NgK3nnaN4FnTM9h_A0rM_B2tN7t-p76MrJp9ZAGGVy5LtOOC5KeQjeQrsoVZOubxlzHMqL5Wk9lvcDeRg3P5IGc8pnGnMfJV1_w2j79nPfEtYpRNP5X-itY7b9lcxiJ-FTBhgzSw3w5lKS-zJlo3Xa_ljP-56QVcbfe5ZXnmSBaDnkSKXgwZ12o_1JnmOOdopZjQubZ55IWgMt9SzW6DSRL8ZrlWQSxU_Bla4M" alt="Costa da Morte en autocaravana frente al océano Atlántico" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-carousel-slide ease-carousel-slide">
+                    <div class="absolute top-gutter-md left-gutter-md inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
+                      <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">photo_library</span>
+                      <span class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">6 fotos · Abrir historia</span>
+                    </div>
+                  </div>
+
+                  <div class="lg:col-span-5 flex flex-col gap-gutter-md p-gutter-sm md:p-gutter-md">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="px-gutter-sm py-gutter-xs rounded bg-secondary-container text-on-secondary-container font-mono text-mono-sm" data-design-text-token="mono-sm">GALICIA</span>
+                      <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">680 km · 5 días</span>
+                    </div>
+                    <h3 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface group-hover:text-primary transition-colors duration-state-change" data-design-text-token="headline-lg">
+                      Costa da Morte y sus faros
+                    </h3>
+                    <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                      Cinco días siguiendo la línea de faros atlánticos desde Malpica hasta Finisterre, durmiendo entre pinares y despertando sobre acantilados.
+                    </p>
+                    <div class="pt-gutter-sm">
+                      <span class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-primary text-on-primary group-hover:bg-primary-container transition-colors duration-state-change">
+                        <span class="font-body text-label-lg" data-design-text-token="label-lg">Ver historia completa</span>
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+                      </span>
+                    </div>
+                  </div>
+                </a>
+              </div>
+
+              <!-- Slide 2 -->
+              <div role="group" aria-roledescription="slide" aria-label="2 de 4" data-slide-index="1" hidden>
+                <a href="../story-gallery/HistoriaGaleria.html?story=pirineos-aragoneses" class="group grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  <div class="lg:col-span-7 relative aspect-[16/10] rounded-lg overflow-hidden bg-surface-container">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrDQtwx0yfwdC_vapc4xz_6OGZQiOKK1Md3_-Arulq2W7t-SgPEMZe7QtFHaQehwHmoS1blxFu0DNbpIP7olcwiO8QgUrMV4f3fMa5YDmsiSvC7BCGsfDMVghdnWVBRGnEas-N3ihzTYU0AUJqLgypCQ9wTPImYMiv_VXPLxRbmPWRYXYUAnR-xMrCveWeUQiaZBtNFdUfXFcza-F9Sv5nX4bgGyyvcDSSE6fEt2nhweDTIv4RYlTUWG-iMS_Go7FA" alt="Carretera de montaña en los Pirineos Aragoneses en otoño" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-carousel-slide ease-carousel-slide">
+                    <div class="absolute top-gutter-md left-gutter-md inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
+                      <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">photo_library</span>
+                      <span class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">6 fotos · Abrir historia</span>
+                    </div>
+                  </div>
+
+                  <div class="lg:col-span-5 flex flex-col gap-gutter-md p-gutter-sm md:p-gutter-md">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="px-gutter-sm py-gutter-xs rounded bg-secondary-container text-on-secondary-container font-mono text-mono-sm" data-design-text-token="mono-sm">ARAGÓN</span>
+                      <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">890 km · 6 días</span>
+                    </div>
+                    <h3 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface group-hover:text-primary transition-colors duration-state-change" data-design-text-token="headline-lg">
+                      Pirineos Aragoneses en otoño
+                    </h3>
+                    <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                      Puertos de montaña teñidos de ocre, ríos de deshielo en Ordesa y noches estrelladas bajo temperaturas frescas en altura.
+                    </p>
+                    <div class="pt-gutter-sm">
+                      <span class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-primary text-on-primary group-hover:bg-primary-container transition-colors duration-state-change">
+                        <span class="font-body text-label-lg" data-design-text-token="label-lg">Ver historia completa</span>
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+                      </span>
+                    </div>
+                  </div>
+                </a>
+              </div>
+
+              <!-- Slide 3 -->
+              <div role="group" aria-roledescription="slide" aria-label="3 de 4" data-slide-index="2" hidden>
+                <a href="../story-gallery/HistoriaGaleria.html?story=algarve-atlantico" class="group grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  <div class="lg:col-span-7 relative aspect-[16/10] rounded-lg overflow-hidden bg-surface-container">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHJA9rWhG9GLOCZGnZdlJ-_l0vj-BmDW57-gjWoqvBK7itoL8SoRGy7X3u_W_y870HwoiPhJHEEhsRQV3VvOvyoFHQAPw08P3yDsSQJ3jJuTWBP9uisL2m1vTlypVbt98IMvAoeWfvCe8gK0YbdCdZTQWkzzBA1VxZPJuxpnxw1OtJtxST3ICsxU94RjgPM_YMLm7auJAT-Zzv3VmVQh18FHOl1pkx4f4GLY4NhrjnfbASHt07xNtz14imoPU" alt="Acantilados dorados del Algarve junto al mar al atardecer" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-carousel-slide ease-carousel-slide">
+                    <div class="absolute top-gutter-md left-gutter-md inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
+                      <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">photo_library</span>
+                      <span class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">6 fotos · Abrir historia</span>
+                    </div>
+                  </div>
+
+                  <div class="lg:col-span-5 flex flex-col gap-gutter-md p-gutter-sm md:p-gutter-md">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="px-gutter-sm py-gutter-xs rounded bg-secondary-container text-on-secondary-container font-mono text-mono-sm" data-design-text-token="mono-sm">PORTUGAL</span>
+                      <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">1.150 km · 7 días</span>
+                    </div>
+                    <h3 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface group-hover:text-primary transition-colors duration-state-change" data-design-text-token="headline-lg">
+                      Acantilados del Algarve
+                    </h3>
+                    <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                      Desde Sagres hasta Tavira buscando la última luz de la tarde sobre la piedra caliza dorada y el Atlántico en calma.
+                    </p>
+                    <div class="pt-gutter-sm">
+                      <span class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-primary text-on-primary group-hover:bg-primary-container transition-colors duration-state-change">
+                        <span class="font-body text-label-lg" data-design-text-token="label-lg">Ver historia completa</span>
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+                      </span>
+                    </div>
+                  </div>
+                </a>
+              </div>
+
+              <!-- Slide 4 -->
+              <div role="group" aria-roledescription="slide" aria-label="4 de 4" data-slide-index="3" hidden>
+                <a href="../story-gallery/HistoriaGaleria.html?story=picos-de-europa" class="group grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  <div class="lg:col-span-7 relative aspect-[16/10] rounded-lg overflow-hidden bg-surface-container">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrDU3RbW2CcO-IEKegkTP9ebHxvsL7TYFsZWsrrRaslk7iDmjeS-BrNJpkHl3C2EbDIX1dklHrduyiGsAQSQC8Dif99ecSRClRgEZ3zEX8BGcCxJCwnzOPEc8wO5RgvOaqEfLNIVIhFs850cOYH_jNiWR9RfvyyWOvY_HBB6FPz7EDxGU9LSCELIsTIZ-3mvI3cu_MdJ01ghSgBLR-b15HrMlJrBlh82hvMM4ysL5RrU5FBlToHYe1Abn2CF-g" alt="Pradera verde frente a las cumbres calizas de Picos de Europa" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-carousel-slide ease-carousel-slide">
+                    <div class="absolute top-gutter-md left-gutter-md inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
+                      <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">photo_library</span>
+                      <span class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">6 fotos · Abrir historia</span>
+                    </div>
+                  </div>
+
+                  <div class="lg:col-span-5 flex flex-col gap-gutter-md p-gutter-sm md:p-gutter-md">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="px-gutter-sm py-gutter-xs rounded bg-secondary-container text-on-secondary-container font-mono text-mono-sm" data-design-text-token="mono-sm">ASTURIAS Y CANTABRIA</span>
+                      <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">700 km · 4 días</span>
+                    </div>
+                    <h3 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface group-hover:text-primary transition-colors duration-state-change" data-design-text-token="headline-lg">
+                      Picos de Europa entre niebla
+                    </h3>
+                    <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                      Desfiladeros estrechos, prados verdes al alba y cafés calientes con vistas a las cumbres calizas del macizo central.
+                    </p>
+                    <div class="pt-gutter-sm">
+                      <span class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-primary text-on-primary group-hover:bg-primary-container transition-colors duration-state-change">
+                        <span class="font-body text-label-lg" data-design-text-token="label-lg">Ver historia completa</span>
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+                      </span>
+                    </div>
+                  </div>
+                </a>
+              </div>
+
+            </div>
+
+            <!-- Carousel Controls Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-sm border-t border-outline-variant">
+              <div role="group" aria-label="Indicadores de historia" class="flex items-center gap-gutter-sm">
+                <button type="button" data-dot="0" aria-label="Historia 1" aria-current="true" class="w-8 h-2 rounded-full bg-primary transition-colors duration-state-change"></button>
+                <button type="button" data-dot="1" aria-label="Historia 2" aria-current="false" class="w-2 h-2 rounded-full bg-outline-variant hover:bg-primary transition-colors duration-state-change"></button>
+                <button type="button" data-dot="2" aria-label="Historia 3" aria-current="false" class="w-2 h-2 rounded-full bg-outline-variant hover:bg-primary transition-colors duration-state-change"></button>
+                <button type="button" data-dot="3" aria-label="Historia 4" aria-current="false" class="w-2 h-2 rounded-full bg-outline-variant hover:bg-primary transition-colors duration-state-change"></button>
+              </div>
+
+              <div class="flex items-center gap-gutter-sm">
+                <button type="button" id="prev-slide" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Historia anterior" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container-low text-primary border border-outline-variant hover:bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+                </button>
+                <button type="button" id="next-slide" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Siguiente historia" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-primary text-on-primary hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Quick Thumbnail Strip (Direct jump to any story) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+            <button type="button" data-jump="0" class="h-full text-left bg-surface-container-lowest rounded-lg border border-primary p-gutter-sm flex items-center gap-gutter-md hover:bg-surface-container transition-colors duration-state-change">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBRa3E9DPRCY_PyK7CBZq854NgK3nnaN4FnTM9h_A0rM_B2tN7t-p76MrJp9ZAGGVy5LtOOC5KeQjeQrsoVZOubxlzHMqL5Wk9lvcDeRg3P5IGc8pnGnMfJV1_w2j79nPfEtYpRNP5X-itY7b9lcxiJ-FTBhgzSw3w5lKS-zJlo3Xa_ljP-56QVcbfe5ZXnmSBaDnkSKXgwZ12o_1JnmOOdopZjQubZ55IWgMt9SzW6DSRL8ZrlWQSxU_Bla4M" alt class="w-16 h-12 rounded object-cover shrink-0">
+              <div class="flex flex-col min-w-0">
+                <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">01 · GALICIA</span>
+                <span class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">Costa da Morte</span>
+              </div>
+            </button>
+
+            <button type="button" data-jump="1" class="h-full text-left bg-surface-container-lowest rounded-lg border border-outline-variant p-gutter-sm flex items-center gap-gutter-md hover:border-primary transition-colors duration-state-change">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDQtwx0yfwdC_vapc4xz_6OGZQiOKK1Md3_-Arulq2W7t-SgPEMZe7QtFHaQehwHmoS1blxFu0DNbpIP7olcwiO8QgUrMV4f3fMa5YDmsiSvC7BCGsfDMVghdnWVBRGnEas-N3ihzTYU0AUJqLgypCQ9wTPImYMiv_VXPLxRbmPWRYXYUAnR-xMrCveWeUQiaZBtNFdUfXFcza-F9Sv5nX4bgGyyvcDSSE6fEt2nhweDTIv4RYlTUWG-iMS_Go7FA" alt class="w-16 h-12 rounded object-cover shrink-0">
+              <div class="flex flex-col min-w-0">
+                <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">02 · ARAGÓN</span>
+                <span class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">Pirineos en otoño</span>
+              </div>
+            </button>
+
+            <button type="button" data-jump="2" class="h-full text-left bg-surface-container-lowest rounded-lg border border-outline-variant p-gutter-sm flex items-center gap-gutter-md hover:border-primary transition-colors duration-state-change">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHJA9rWhG9GLOCZGnZdlJ-_l0vj-BmDW57-gjWoqvBK7itoL8SoRGy7X3u_W_y870HwoiPhJHEEhsRQV3VvOvyoFHQAPw08P3yDsSQJ3jJuTWBP9uisL2m1vTlypVbt98IMvAoeWfvCe8gK0YbdCdZTQWkzzBA1VxZPJuxpnxw1OtJtxST3ICsxU94RjgPM_YMLm7auJAT-Zzv3VmVQh18FHOl1pkx4f4GLY4NhrjnfbASHt07xNtz14imoPU" alt class="w-16 h-12 rounded object-cover shrink-0">
+              <div class="flex flex-col min-w-0">
+                <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">03 · PORTUGAL</span>
+                <span class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">Algarve Atlántico</span>
+              </div>
+            </button>
+
+            <button type="button" data-jump="3" class="h-full text-left bg-surface-container-lowest rounded-lg border border-outline-variant p-gutter-sm flex items-center gap-gutter-md hover:border-primary transition-colors duration-state-change">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDU3RbW2CcO-IEKegkTP9ebHxvsL7TYFsZWsrrRaslk7iDmjeS-BrNJpkHl3C2EbDIX1dklHrduyiGsAQSQC8Dif99ecSRClRgEZ3zEX8BGcCxJCwnzOPEc8wO5RgvOaqEfLNIVIhFs850cOYH_jNiWR9RfvyyWOvY_HBB6FPz7EDxGU9LSCELIsTIZ-3mvI3cu_MdJ01ghSgBLR-b15HrMlJrBlh82hvMM4ysL5RrU5FBlToHYe1Abn2CF-g" alt class="w-16 h-12 rounded object-cover shrink-0">
+              <div class="flex flex-col min-w-0">
+                <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">04 · ASTURIAS</span>
+                <span class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">Picos de Europa</span>
+              </div>
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-surface-container-lowest border-t border-outline-variant">
+      <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-xl flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAf9t_1ggMCV-UlzTZxbBVjvWJdQ6vOPSLGs7rlvWQo-odSSl5IefC56ZwdxxEJybgxYsElJzIttLUscA3YSJ-VjuyUeLYlSr8L21TA8HXkpAWcdelXKIzzAN4WmEDG2zubarY5E4qfjSsk2uK0iOwiL1IhSJhBio-osczMNXsAYigAPy4QgBPqICB0Xy9S27u7Uvx_l5CbYyAHK7fCVS_1qoWFYnclpIZjtufhYBvvXG3c0v2XMnVEFQ" alt="Logotipo Liberty en ruta" class="w-9 h-9 rounded-full object-cover border border-outline-variant">
+          <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+            Liberty en ruta · Historias en autocaravana
+          </p>
+        </div>
+        <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Instagram @Liberty_en_ruta</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var slides = document.querySelectorAll('[data-slide-index]');
+      var dots = document.querySelectorAll('[data-dot]');
+      var jumps = document.querySelectorAll('[data-jump]');
+      var counter = document.getElementById('carousel-counter');
+      var prevBtn = document.getElementById('prev-slide');
+      var nextBtn = document.getElementById('next-slide');
+      var current = 0;
+      var total = slides.length;
+
+      function showSlide(index) {
+        current = (index + total) % total;
+        slides.forEach(function (slide, i) {
+          if (i === current) {
+            slide.removeAttribute('hidden');
+          } else {
+            slide.setAttribute('hidden', '');
+          }
+        });
+        dots.forEach(function (dot, i) {
+          var active = i === current;
+          dot.setAttribute('aria-current', active ? 'true' : 'false');
+          dot.className = active
+            ? 'w-8 h-2 rounded-full bg-primary transition-colors duration-state-change'
+            : 'w-2 h-2 rounded-full bg-outline-variant hover:bg-primary transition-colors duration-state-change';
+        });
+        jumps.forEach(function (btn, i) {
+          var active = i === current;
+          btn.className = active
+            ? 'h-full text-left bg-surface-container-lowest rounded-lg border border-primary p-gutter-sm flex items-center gap-gutter-md hover:bg-surface-container transition-colors duration-state-change'
+            : 'h-full text-left bg-surface-container-lowest rounded-lg border border-outline-variant p-gutter-sm flex items-center gap-gutter-md hover:border-primary transition-colors duration-state-change';
+        });
+        if (counter) {
+          counter.textContent = 'Historia 0' + (current + 1) + ' / 0' + total;
+        }
+      }
+
+      if (prevBtn) prevBtn.addEventListener('click', function () { showSlide(current - 1); });
+      if (nextBtn) nextBtn.addEventListener('click', function () { showSlide(current + 1); });
+      dots.forEach(function (dot) {
+        dot.addEventListener('click', function () {
+          showSlide(parseInt(dot.getAttribute('data-dot'), 10));
+        });
+      });
+      jumps.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          showSlide(parseInt(btn.getAttribute('data-jump'), 10));
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

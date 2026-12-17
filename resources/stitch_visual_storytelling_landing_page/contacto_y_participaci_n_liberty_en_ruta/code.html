@@ -1,0 +1,389 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contacto y Participación — Liberty en ruta</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#005284',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0E6BA8',
+        'on-primary-container': '#D5E8FF',
+        'secondary': '#306C00',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#ADF67D',
+        'on-secondary-container': '#337201',
+        'tertiary': '#6C4700',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#8C5D00',
+        'on-tertiary-container': '#FFE1BB',
+        'sun-amber': '#F4A922',
+        'meadow-green': '#5C9E31',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'background': '#F5FAFF',
+        'on-background': '#121D24',
+        'surface': '#F5FAFF',
+        'surface-dim': '#D0DBE5',
+        'surface-bright': '#F5FAFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EAF5FF',
+        'surface-container': '#E4EFF9',
+        'surface-container-high': '#DEEAF3',
+        'surface-container-highest': '#D9E4ED',
+        'on-surface': '#121D24',
+        'surface-variant': '#DCE3EE',
+        'on-surface-variant': '#404750',
+        'outline': '#717881',
+        'outline-variant': '#C0C7D1',
+        'inverse-surface': '#273239',
+        'inverse-on-surface': '#E7F2FC',
+        'inverse-primary': '#99CBFF',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'section-lg': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Merriweather Sans"', 'sans-serif'],
+        'body': ['"Merriweather Sans"', 'sans-serif'],
+        'label': ['"Merriweather Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-lg': ['17px', { lineHeight: '27px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'carousel-slide': '300ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'carousel-slide': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'carousel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Merriweather+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+      <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+        <a href="../landing/Landing.html" class="flex items-center gap-gutter-sm md:gap-gutter-md group min-w-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAf9t_1ggMCV-UlzTZxbBVjvWJdQ6vOPSLGs7rlvWQo-odSSl5IefC56ZwdxxEJybgxYsElJzIttLUscA3YSJ-VjuyUeLYlSr8L21TA8HXkpAWcdelXKIzzAN4WmEDG2zubarY5E4qfjSsk2uK0iOwiL1IhSJhBio-osczMNXsAYigAPy4QgBPqICB0Xy9S27u7Uvx_l5CbYyAHK7fCVS_1qoWFYnclpIZjtufhYBvvXG3c0v2XMnVEFQ" alt="Logotipo Liberty en ruta" class="w-10 h-10 md:w-11 md:h-11 rounded-full object-cover border border-outline-variant shrink-0">
+          <div class="flex flex-col min-w-0">
+            <span class="font-headline text-title-md md:text-title-lg text-on-surface group-hover:text-primary transition-colors duration-state-change" data-design-text-token="title-lg">Liberty en ruta</span>
+            <span class="hidden sm:block font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">@Liberty_en_ruta</span>
+          </div>
+        </a>
+
+        <nav aria-label="Navegación principal" class="flex items-center gap-gutter-xs md:gap-gutter-md shrink-0">
+          <a href="../landing/Landing.html" class="px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-body text-label-lg transition-colors duration-state-change whitespace-nowrap" data-design-text-token="label-lg">Inicio</a>
+          <a href="../story-gallery/HistoriaGaleria.html" class="px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-body text-label-lg transition-colors duration-state-change whitespace-nowrap" data-design-text-token="label-lg">Historias</a>
+          <a href="../contact/ContactoParticipacion.html" aria-current="page" class="px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full bg-primary text-on-primary font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Contacto</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-section flex flex-col gap-gutter-xl">
+
+        <!-- Intro Header -->
+        <section class="flex flex-col gap-gutter-md max-w-prose">
+          <div class="inline-flex items-center self-start gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">forum</span>
+            <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">COMUNIDAD EN RUTA</span>
+          </div>
+
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-headline text-display-lg-mobile md:text-display-lg text-on-surface text-balance">
+            Comparte tu ruta o escríbenos
+          </h1>
+
+          <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-variant text-pretty">
+            ¿Conoces un mirador tranquilo para pernoctar, quieres enviar fotografías de tu autocaravana o tienes alguna duda sobre nuestras paradas? Cuéntanoslo aquí.
+          </p>
+        </section>
+
+        <!-- Form + Community Guide Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+          <!-- Contact & Participation Form -->
+          <section class="lg:col-span-7 bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-lg md:p-gutter-xl">
+            <form id="contact-form" class="flex flex-col gap-gutter-lg">
+
+              <!-- Participation Type -->
+              <fieldset class="flex flex-col gap-gutter-sm">
+                <legend class="font-body text-label-lg text-on-surface mb-gutter-xs" data-design-text-token="label-lg">
+                  ¿Cómo quieres participar?
+                </legend>
+                <div class="flex flex-wrap gap-gutter-sm">
+                  <label class="cursor-pointer">
+                    <input type="radio" name="tipo" value="ruta" checked class="sr-only peer">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full border border-outline-variant bg-surface-container-low text-on-surface-variant peer-checked:bg-primary peer-checked:text-on-primary peer-checked:border-primary font-body text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">
+                      Proponer una ruta
+                    </span>
+                  </label>
+                  <label class="cursor-pointer">
+                    <input type="radio" name="tipo" value="fotos" class="sr-only peer">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full border border-outline-variant bg-surface-container-low text-on-surface-variant peer-checked:bg-primary peer-checked:text-on-primary peer-checked:border-primary font-body text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">
+                      Enviar mis fotos
+                    </span>
+                  </label>
+                  <label class="cursor-pointer">
+                    <input type="radio" name="tipo" value="consulta" class="sr-only peer">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full border border-outline-variant bg-surface-container-low text-on-surface-variant peer-checked:bg-primary peer-checked:text-on-primary peer-checked:border-primary font-body text-label-sm transition-colors duration-state-change" data-design-text-token="label-sm">
+                      Consulta general
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <!-- Name & Email -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs">
+                  <label for="nombre" class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">
+                    Nombre
+                  </label>
+                  <input id="nombre" name="nombre" type="text" required placeholder="Ej. Laura Martínez" class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-primary">
+                </div>
+
+                <div class="flex flex-col gap-gutter-xs">
+                  <label for="email" class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">
+                    Correo electrónico
+                  </label>
+                  <input id="email" name="email" type="email" required placeholder="laura@ejemplo.com" class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-primary">
+                </div>
+              </div>
+
+              <!-- Instagram & Route Title -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs">
+                  <label for="instagram" class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">
+                    Instagram (opcional)
+                  </label>
+                  <input id="instagram" name="instagram" type="text" placeholder="@tu_cuenta_camper" class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-primary">
+                </div>
+
+                <div class="flex flex-col gap-gutter-xs">
+                  <label for="ruta" class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">
+                    Zona o título de la historia
+                  </label>
+                  <input id="ruta" name="ruta" type="text" placeholder="Ej. Cabo de Gata en primavera" class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-primary">
+                </div>
+              </div>
+
+              <!-- Story / Message -->
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="mensaje" class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">
+                  Cuéntanos tu historia o consulta
+                </label>
+                <textarea id="mensaje" name="mensaje" rows="4" required placeholder="Comparte las paradas clave, la mejor época para ir o cualquier detalle que quieras contarnos..." class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-primary"></textarea>
+              </div>
+
+              <!-- Optional Photo Attachment -->
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">
+                  Fotografía de la ruta (opcional)
+                </span>
+                <label for="foto" class="flex items-center justify-between gap-gutter-md p-gutter-md rounded-lg border border-dashed border-outline-variant bg-surface-container-low hover:border-primary transition-colors duration-state-change cursor-pointer">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="material-symbols-outlined text-headline-md text-primary shrink-0" aria-hidden="true">add_photo_alternate</span>
+                    <div class="flex flex-col min-w-0">
+                      <span id="file-label" class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">Adjuntar imagen desde tu dispositivo</span>
+                      <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">JPG o PNG · Máx. 10 MB</span>
+                    </div>
+                  </div>
+                  <span class="px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-body text-label-sm text-primary shrink-0" data-design-text-token="label-sm">
+                    Elegir
+                  </span>
+                  <input id="foto" name="foto" type="file" accept="image/*" class="sr-only">
+                </label>
+              </div>
+
+              <!-- Consent -->
+              <label class="flex items-center gap-gutter-sm cursor-pointer">
+                <input type="checkbox" required class="rounded border-outline-variant text-primary focus:ring-primary shrink-0">
+                <span class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                  Acepto que Liberty en ruta me responda por correo o mencione mi historia en la galería de comunidad.
+                </span>
+              </label>
+
+              <!-- Submit Row -->
+              <div class="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-xs">
+                <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-full bg-primary text-on-primary hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+                  <span class="font-body text-label-lg" data-design-text-token="label-lg">Enviar mensaje</span>
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">send</span>
+                </button>
+              </div>
+
+              <!-- Confirmation Banner -->
+              <div id="form-success" role="status" hidden class="p-gutter-md rounded-lg bg-secondary-container text-on-secondary-container flex items-center gap-gutter-md">
+                <span class="material-symbols-outlined text-title-lg shrink-0" aria-hidden="true">check_circle</span>
+                <p class="font-body text-body-md" data-design-text-token="body-md">
+                  ¡Gracias por escribirnos! Hemos recibido tu mensaje y lo revisaremos en la próxima parada.
+                </p>
+              </div>
+
+            </form>
+          </section>
+
+          <!-- Side Info Cards -->
+          <aside class="lg:col-span-5 flex flex-col gap-gutter-lg">
+
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">route</span>
+                <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">
+                  ¿Cómo sumamos tu historia?
+                </h2>
+              </header>
+
+              <ul class="flex flex-col gap-gutter-md">
+                <li class="flex items-start gap-gutter-md">
+                  <span class="font-mono text-mono-sm text-primary bg-surface-container-low px-gutter-sm py-gutter-xs rounded shrink-0" data-design-text-token="mono-sm">01</span>
+                  <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                    Indica la zona y qué hizo especial esa parada en autocaravana.
+                  </p>
+                </li>
+                <li class="flex items-start gap-gutter-md">
+                  <span class="font-mono text-mono-sm text-primary bg-surface-container-low px-gutter-sm py-gutter-xs rounded shrink-0" data-design-text-token="mono-sm">02</span>
+                  <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                    Adjunta una fotografía horizontal con buena luz natural si quieres verla en la galería.
+                  </p>
+                </li>
+                <li class="flex items-start gap-gutter-md">
+                  <span class="font-mono text-mono-sm text-primary bg-surface-container-low px-gutter-sm py-gutter-xs rounded shrink-0" data-design-text-token="mono-sm">03</span>
+                  <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                    Incluimos tu mención de Instagram junto a la ruta publicada.
+                  </p>
+                </li>
+              </ul>
+            </article>
+
+            <article class="bg-surface-container-low rounded-xl border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center gap-gutter-md">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAf9t_1ggMCV-UlzTZxbBVjvWJdQ6vOPSLGs7rlvWQo-odSSl5IefC56ZwdxxEJybgxYsElJzIttLUscA3YSJ-VjuyUeLYlSr8L21TA8HXkpAWcdelXKIzzAN4WmEDG2zubarY5E4qfjSsk2uK0iOwiL1IhSJhBio-osczMNXsAYigAPy4QgBPqICB0Xy9S27u7Uvx_l5CbYyAHK7fCVS_1qoWFYnclpIZjtufhYBvvXG3c0v2XMnVEFQ" alt="Logotipo Liberty en ruta" class="w-12 h-12 rounded-full object-cover border border-outline-variant shrink-0">
+                <div class="flex flex-col">
+                  <h2 class="font-body text-title-lg text-on-surface" data-design-text-token="title-lg">Directo en ruta</h2>
+                  <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">@Liberty_en_ruta</span>
+                </div>
+              </div>
+              <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                También compartimos coordenadas, áreas tranquilas y el día a día en carretera desde nuestro perfil de Instagram.
+              </p>
+              <a href="../story-gallery/HistoriaGaleria.html" class="inline-flex items-center gap-gutter-xs font-body text-label-lg text-primary hover:underline self-start" data-design-text-token="label-lg">
+                <span>Ver todas las historias publicadas</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+              </a>
+            </article>
+
+          </aside>
+
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-surface-container-lowest border-t border-outline-variant">
+      <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-xl flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAf9t_1ggMCV-UlzTZxbBVjvWJdQ6vOPSLGs7rlvWQo-odSSl5IefC56ZwdxxEJybgxYsElJzIttLUscA3YSJ-VjuyUeLYlSr8L21TA8HXkpAWcdelXKIzzAN4WmEDG2zubarY5E4qfjSsk2uK0iOwiL1IhSJhBio-osczMNXsAYigAPy4QgBPqICB0Xy9S27u7Uvx_l5CbYyAHK7fCVS_1qoWFYnclpIZjtufhYBvvXG3c0v2XMnVEFQ" alt="Logotipo Liberty en ruta" class="w-9 h-9 rounded-full object-cover border border-outline-variant">
+          <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+            Liberty en ruta · Historias en autocaravana
+          </p>
+        </div>
+        <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Instagram @Liberty_en_ruta</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById('contact-form');
+      var successBanner = document.getElementById('form-success');
+      var fileInput = document.getElementById('foto');
+      var fileLabel = document.getElementById('file-label');
+
+      if (fileInput && fileLabel) {
+        fileInput.addEventListener('change', function () {
+          if (fileInput.files && fileInput.files.length > 0) {
+            fileLabel.textContent = fileInput.files[0].name;
+          } else {
+            fileLabel.textContent = 'Adjuntar imagen desde tu dispositivo';
+          }
+        });
+      }
+
+      if (form && successBanner) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          successBanner.removeAttribute('hidden');
+          form.reset();
+          if (fileLabel) fileLabel.textContent = 'Adjuntar imagen desde tu dispositivo';
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
