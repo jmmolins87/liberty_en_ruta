@@ -1,3 +1,4 @@
+import { memberEmail } from "@/lib/features";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { matchesPassword, passwordSnapshot } from "@/lib/admin-password";
@@ -18,56 +19,54 @@ function digest(secret: string | Buffer, data: string) {
   return createHmac("sha256", secret).update(data).digest();
 }
 
-function localDemo() {
-  return process.env.NODE_ENV === "development" && process.env.ADMIN_LOCAL_DEMO === "true" &&
-    !process.env.VERCEL && !process.env.VERCEL_ENV;
-}
-
-function credentials() {
-  const username = process.env.ADMIN_USERNAME?.trim();
-  const password = process.env.ADMIN_PASSWORD;
-  const secret = process.env.ADMIN_SESSION_SECRET;
-  if (!username || !password || password.trim().length < (localDemo() ? 4 : 12) ||
-      !secret || Buffer.byteLength(secret.trim()) < 32) return null;
-  // Changing any of the three settings invalidates existing sessions.
-  return { username, secret, key: digest(secret, JSON.stringify([username, password])) };
-}
+export { memberEmail };
 
 export function adminConfigured() {
-  return credentials() !== null;
+  const secret = process.env.ADMIN_SESSION_SECRET;
+  if (!secret || Buffer.byteLength(secret.trim()) < 32) return false;
+  if (!process.env.VERCEL && !process.env.VERCEL_ENV) return true;
+  return process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production" &&
+    Boolean(process.env.INBOX_READ_WRITE_TOKEN && process.env.INBOX_READ_WRITE_TOKEN !== process.env.BLOB_READ_WRITE_TOKEN);
+}
+
+function demoEnabled() {
+  return process.env.ADMIN_LOCAL_DEMO === "true" && !process.env.VERCEL && process.env.NODE_ENV === "development";
 }
 
 export async function currentAccount() {
-  const config = credentials();
-  if (!config) return null;
-  const snapshot = await passwordSnapshot(config.username);
-  const key = snapshot.record ? digest(config.key, snapshot.record.hash) : config.key;
-  return { ...config, snapshot, key };
+  if (!adminConfigured()) return null;
+  const snapshot = await passwordSnapshot(memberEmail);
+  const secret = process.env.ADMIN_SESSION_SECRET!;
+  if (snapshot.record) {
+    return { username: memberEmail, snapshot, key: digest(secret, "member:" + memberEmail + ":" + snapshot.record.hash) };
+  }
+  if (!demoEnabled() && process.env.ADMIN_DEMO_ENABLED !== "true") return null;
+  return { username: "demo", snapshot, key: digest(secret, "demo:preview") };
 }
 
 export async function signIn(username: string, password: string) {
   const config = await currentAccount();
-  if (!config) return null;
+  if (!config || username.trim().toLowerCase() !== config.username) return null;
   if (config.snapshot.record) {
-    const valid = await matchesPassword(password, config.snapshot.record);
-    if (!valid || username.trim() !== config.username) return null;
-  } else {
-    const candidate = digest(config.secret, JSON.stringify([username.trim(), password]));
-    if (!timingSafeEqual(config.key, candidate)) return null;
-  }
-
+    if (!await matchesPassword(password, config.snapshot.record)) return null;
+  } else if (password !== "demo") return null;
   const payload = `${Date.now() + lifetime * 1000}.${randomBytes(24).toString("base64url")}`;
   return `${payload}.${digest(config.key, payload).toString("base64url")}`;
 }
 
-export async function isMember(token: string | undefined) {
-  if (!token || !/^\d{13}\.[\w-]{32}\.[\w-]{43}$/.test(token)) return false;
+export async function sessionRole(token: string | undefined) {
+  if (!token || !/^\d{13}\.[\w-]{32}\.[\w-]{43}$/.test(token)) return null;
   const [expires, nonce, signature] = token.split(".");
-  if (Number(expires) <= Date.now()) return false;
+  if (Number(expires) <= Date.now()) return null;
   const config = await currentAccount().catch(() => null);
-  if (!config) return false;
+  if (!config) return null;
   const expected = digest(config.key, `${expires}.${nonce}`).toString("base64url");
-  return timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+  if (!timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
+  return config.snapshot.record ? "member" : "demo";
+}
+
+export async function isMember(token: string | undefined) {
+  return await sessionRole(token) === "member";
 }
 
 // Per-instance throttling. Trust the edge-supplied address only on Vercel.
@@ -81,7 +80,7 @@ export function clearLoginAttempts(headers: Headers) {
   attempts.delete("login:" + loginKey(headers));
 }
 
-export function loginAllowed(headers: Headers, scope: "login" | "request" | "reset" = "login") {
+export function loginAllowed(headers: Headers, scope: "reply" | "activate" | "login" | "request" | "reset" | "send" | "verify" = "login") {
   const key = scope + ":" + loginKey(headers);
   const now = Date.now();
   const current = attempts.get(key);
@@ -98,7 +97,7 @@ export function sameOrigin(request: Request) {
   const { headers } = request;
   const url = new URL(request.url);
   const host = headers.get("host") || url.host;
-  if (localDemo() && !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host)) return false;
+  if (demoEnabled() && !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host)) return false;
   const protocol = process.env.VERCEL === "1" ? "https:" : url.protocol;
   const site = headers.get("sec-fetch-site");
   return (!site || site === "same-origin") && headers.get("origin") === `${protocol}//${host}`;

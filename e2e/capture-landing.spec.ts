@@ -5,6 +5,7 @@ test('capture landing page screenshot', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Indicadores de foto' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator(".brand-loader")).toBeHidden();
   await page.screenshot({ path: '/tmp/landing-capture.png', fullPage: true });
   console.log('Screenshot saved');
   const icons = await page.locator('.material-symbols-outlined').count();

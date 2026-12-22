@@ -4,10 +4,10 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import Header from "@/components/Header";
-import { AdminEditor, AdminLogin } from "@/components/AdminForms";
-import { instagramEnabled } from "@/lib/instagram-publish";
+import { AdminEditor, AdminLogin, LogoutButton } from "@/components/AdminForms";
+import { instagramDestination } from "@/lib/instagram-publish";
 import { recoveryConfig } from "@/lib/admin-recovery";
-import { adminConfigured, isMember, sessionCookie } from "@/lib/admin-auth";
+import { adminConfigured, sessionRole, sessionCookie, currentAccount } from "@/lib/admin-auth";
 
 export const metadata: Metadata = {
   title: "Área de miembros — Liberty en ruta",
@@ -17,20 +17,21 @@ export const metadata: Metadata = {
 async function MemberArea() {
   await io();
   const token = (await cookies()).get(sessionCookie.name)?.value;
-  return await isMember(token)
-    ? <AdminEditor instagram={instagramEnabled()} />
-    : <AdminLogin enabled={adminConfigured()} recovery={Boolean(recoveryConfig())} />;
-}
-
-export default function AdminPage() {
+  const role = await sessionRole(token);
+  const account = !role && adminConfigured() ? await currentAccount().catch(() => undefined) : undefined;
+  const canActivate = account !== undefined && !account?.snapshot.record;
   return (
     <>
-      <Header active="/admin" />
+      <Header active="/admin" actions={role && <LogoutButton />} />
       <main className="mx-auto w-full max-w-3xl px-gutter-md py-section md:py-section-lg">
-        <Suspense fallback={<BrandLoader label="Comprobando la sesión…" />}>
-          <MemberArea />
-        </Suspense>
+        {role
+          ? <AdminEditor demo={role === "demo"} instagram={role === "member" ? instagramDestination() : "disabled"} />
+          : <AdminLogin canActivate={canActivate} enabled={adminConfigured()} recovery={Boolean(!canActivate && recoveryConfig())} />}
       </main>
     </>
   );
+}
+
+export default function AdminPage() {
+  return <Suspense fallback={<BrandLoader label="Comprobando la sesión…" />}><MemberArea /></Suspense>;
 }

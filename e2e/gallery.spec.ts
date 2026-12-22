@@ -45,22 +45,37 @@ test("cada publicación conserva su álbum, ubicación, enlace y orden de fotos"
   }
 });
 
-test("mapa e Instagram se abren en otra pestaña y conservan la historia", async ({ page, context }) => {
+test("el mapa abre un diálogo e Instagram otra pestaña sin perder la historia", async ({ page, context }) => {
   const story = `${gallery}/${first.slug}`;
   await context.route(url => ["www.openstreetmap.org", "www.instagram.com"].includes(url.hostname),
     route => route.fulfill({ contentType: "text/html", body: "<title>Destino externo</title>" }));
   await page.goto(story);
-  for (const name of [/Ver en el mapa/, /Ver publicación en Instagram/]) {
-    const link = page.getByRole("tabpanel").getByRole("link", { name });
-    await expect(link).toHaveAttribute("target", "_blank");
-    const href = await link.getAttribute("href");
-    const [external] = await Promise.all([context.waitForEvent("page"), link.click()]);
-    await expect(external).toHaveURL(href!);
-    expect(await external.evaluate(() => window.opener === null && !document.referrer)).toBe(true);
-    await external.close();
-    await expect(page).toHaveURL(story);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(first.title);
-  }
+  const map = page.getByRole("link", { name: "Ver en el mapa" });
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await map.click();
+  const dialog = page.getByRole("dialog", { name: /Mapa de/ });
+  await expect(dialog).toBeVisible();
+  expect(context.pages()).toHaveLength(1);
+  expect(await dialog.evaluate(node => {
+    const backdrop = getComputedStyle(node, "::backdrop");
+    return backdrop.getPropertyValue("backdrop-filter") || backdrop.getPropertyValue("-webkit-backdrop-filter");
+  })).toContain("blur(");
+  const frame = await dialog.locator("iframe").getAttribute("src");
+  expect(new URL(frame!).searchParams.get("marker")).toBe(first.coordinates!.latitude + "," + first.coordinates!.longitude);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(map).toBeFocused();
+  await map.click();
+  await dialog.getByRole("button", { name: "Cerrar mapa" }).click();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  const link = page.getByRole("tabpanel").getByRole("link", { name: /Ver publicación en Instagram/ });
+  await expect(link).toHaveAttribute("target", "_blank");
+  const [external] = await Promise.all([context.waitForEvent("page"), link.click()]);
+  await expect(external).toHaveURL(first.source);
+  expect(await external.evaluate(() => window.opener === null && !document.referrer)).toBe(true);
+  await external.close();
+  await expect(page).toHaveURL(story);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(first.title);
 });
 
 test("teclado, historial, enlaces directos y accesibilidad", async ({ page }) => {
@@ -144,4 +159,23 @@ test("una historia inexistente muestra una salida a las historias publicadas", a
   await expect(page.getByRole("heading", { name: "Historia no encontrada" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Ver las historias publicadas" })).toHaveAttribute("href", "/historias");
   await expect(page.locator("meta[name=robots][content*=noindex]").first()).toBeAttached();
+});
+
+test("el loader acompaña enlaces, cambios de historia y navegación por el historial", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const overlay = page.locator(".brand-loader");
+  await expect(overlay).toBeHidden();
+  async function checkNavigation(action: () => Promise<unknown>, target: string) {
+    await action();
+    await expect(page).toHaveURL(target);
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toBeHidden();
+  }
+  await checkNavigation(() => page.getByRole("navigation", { name: "Navegación principal" })
+    .getByRole("link", { name: "Historias" }).click(), gallery);
+  await checkNavigation(() => page.getByRole("button", { name: "Siguiente historia" }).click(), gallery + "/" + second.slug);
+  await checkNavigation(() => page.goBack(), gallery);
+  await checkNavigation(() => page.goForward(), gallery + "/" + second.slug);
+  await checkNavigation(() => page.getByRole("link", { name: "Volver al inicio" }).click(), origin + "/");
 });

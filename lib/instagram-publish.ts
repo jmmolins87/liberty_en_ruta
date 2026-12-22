@@ -3,6 +3,8 @@ import { setTimeout as wait } from "node:timers/promises";
 import { del, put } from "@vercel/blob";
 import sharp from "sharp";
 import { z } from "zod";
+import { storyPages, storySlide } from "@/lib/instagram-slides";
+import { savePrivate } from "@/lib/storage";
 import type { NewStory } from "@/lib/stories";
 
 const graph = "https://graph.instagram.com/v26.0/";
@@ -12,7 +14,14 @@ const profile = z.union([account, z.object({ data: z.tuple([account]) }).transfo
 const container = z.object({ id });
 const processing = z.object({ status_code: z.string() });
 
-export type InstagramResult = "disabled" | "wrong-account" | "failed" | "unconfirmed" | "published";
+export type InstagramResult = "disabled" | "wrong-account" | "failed" | "unconfirmed" | "published" | "stories";
+
+export function instagramDestination() {
+  if (!instagramEnabled()) return "disabled";
+  const mode = process.env.INSTAGRAM_PUBLISH_MODE?.trim();
+  if (!mode || mode === "feed") return "feed";
+  return mode === "stories" ? "stories" : "disabled";
+}
 
 export function instagramEnabled() {
   return process.env.INSTAGRAM_PUBLISH_ENABLED === "true" &&
@@ -28,7 +37,7 @@ function captionFor(story: NewStory) {
   return text.slice(0, 2199).replace(/[\uD800-\uDBFF]$/, "").trimEnd() + "…";
 }
 
-function instagramApi(token: string, signal: AbortSignal) {
+export function instagramApi(token: string, signal: AbortSignal) {
   async function request(path: string, data?: Record<string, string | boolean>) {
     const response = await fetch(graph + path, {
       method: data ? "POST" : "GET",
@@ -51,7 +60,12 @@ function instagramApi(token: string, signal: AbortSignal) {
     }
   }
 
-  return { request, ready };
+  async function ownerId() {
+    const owner = profile.parse(await request("me?fields=user_id,username"));
+    return owner.username.toLowerCase() === "liberty_en_ruta" ? owner.user_id : null;
+  }
+
+  return { request, ready, ownerId };
 }
 
 // Only called after a member successfully publishes a new story on the website.
@@ -61,21 +75,54 @@ export async function publishToInstagram(
   photos: { file: File; alt: string }[],
 ): Promise<InstagramResult> {
   const token = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
-  if (!instagramEnabled() || !token) return "disabled";
+  const destination = instagramDestination();
+  if (destination === "disabled" || !token) return "disabled";
 
   const temporary: string[] = [];
   const controller = new AbortController();
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(210_000)]);
   const api = instagramApi(token, signal);
+  async function upload(jpeg: Buffer) {
+    const { url } = await put("instagram-upload/" + randomUUID() + ".jpg", jpeg, {
+      access: "public", contentType: "image/jpeg", addRandomSuffix: false,
+      allowOverwrite: false, abortSignal: signal,
+    });
+    temporary.push(url);
+    return url;
+  }
   let publishing = false;
   try {
-    const owner = profile.parse(await api.request("me?fields=user_id,username"));
-    if (owner.username.toLowerCase() !== "liberty_en_ruta") return "wrong-account";
+    const owner = await api.ownerId();
+    if (!owner) return "wrong-account";
+
+    async function publish(creation_id: string) {
+      const media = container.parse(await api.request(owner + "/media_publish", { creation_id }));
+      // A confirmed outgoing post must not be suggested as a new trip on the next login.
+      if (process.env.INBOX_READ_WRITE_TOKEN) {
+        await savePrivate("instagram-sent/" + media.id + ".json", JSON.stringify({ slug: story.slug }), "application/json");
+      }
+    }
+    const endpoint = owner + "/media";
+    const children: string[] = [];
+    if (destination === "stories") {
+      const pages = await storyPages(story, photos.length);
+      for (let i = 0; i < Math.max(photos.length, pages.length); i++) {
+        signal.throwIfAborted();
+        const url = await upload(await storySlide(photos[i]?.file, pages[i]));
+        const item = container.parse(await api.request(endpoint, { media_type: "STORIES", image_url: url }));
+        children.push(item.id);
+      }
+      // Prepare every slide before publishing the first. Publish in reading order.
+      await Promise.all(children.map(api.ready));
+      publishing = true;
+      for (const creation_id of children) {
+        await publish(creation_id);
+      }
+      return "stories";
+    }
 
     const caption = captionFor(story);
     const carousel = photos.length > 1;
-    const endpoint = owner.user_id + "/media";
-    const children: string[] = [];
     for (const { file, alt } of photos) {
       // Instagram fetches public JPEGs. Keep the web originals and private inbox separate.
       const photo = sharp(await file.arrayBuffer(), { limitInputPixels: 40_000_000 }).autoOrient();
@@ -84,11 +131,7 @@ export async function publishToInstagram(
       const frameHeight = carousel ? 1080 : Math.min(1350, Math.max(566, Math.round(1080 / ratio)));
       const jpeg = await photo.resize(1080, frameHeight, { fit: "contain", background: "#ffffff" })
         .flatten({ background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer();
-      const { url } = await put("instagram-upload/" + randomUUID() + ".jpg", jpeg, {
-        access: "public", contentType: "image/jpeg", addRandomSuffix: false,
-        allowOverwrite: false, abortSignal: signal,
-      });
-      temporary.push(url);
+      const url = await upload(jpeg);
       const item = container.parse(await api.request(endpoint, {
         image_url: url, alt_text: alt,
         ...(carousel ? { is_carousel_item: true } : { caption }),
@@ -107,7 +150,7 @@ export async function publishToInstagram(
     }
 
     publishing = true;
-    container.parse(await api.request(owner.user_id + "/media_publish", { creation_id: creationId }));
+    await publish(creationId);
     return "published";
   } catch {
     return publishing ? "unconfirmed" : "failed";

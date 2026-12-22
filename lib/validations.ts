@@ -14,4 +14,7 @@ export const contactSchema = z.object({
   permiso: z.boolean().refine(Boolean, "Confirma tu consentimiento para continuar."),
 });
 
-export type Contact = z.infer<typeof contactSchema>;
+export const messageSchema = contactSchema.pick({
+  nombre: true, email: true, ruta: true, mensaje: true, permiso: true,
+});
+export type Contact = z.infer<typeof messageSchema>;

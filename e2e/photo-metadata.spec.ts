@@ -3,8 +3,8 @@ import sharp from "sharp";
 
 test("seleccionar fotos prepara un borrador editable sin enviar imágenes", async ({ page, baseURL }) => {
   const { ADMIN_USERNAME, ADMIN_PASSWORD, LIBERTY_TEST_RUN } = process.env;
-  if (baseURL !== "https://localhost:3199" || !LIBERTY_TEST_RUN ||
-      ADMIN_USERNAME !== "test-" + LIBERTY_TEST_RUN || ADMIN_PASSWORD !== LIBERTY_TEST_RUN) {
+  if (baseURL !== "https://localhost:3299" || !LIBERTY_TEST_RUN ||
+      ADMIN_USERNAME !== "admin@libertyenruta.com" || ADMIN_PASSWORD !== LIBERTY_TEST_RUN) {
     throw new Error("Se requiere el panel local de pruebas.");
   }
   const submissions: string[] = [];
@@ -40,6 +40,7 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
   ]);
   await expect(page.getByLabel("Lugar")).toHaveValue("Orihuela del Tremedal");
   expect((await locationRequest).postData()).not.toContain("filename=");
+  await page.getByLabel("Vincular los campos").uncheck();
   const fields = [
     ["Título", "Una parada en Orihuela del Tremedal", "Nuestro paseo"],
     ["Historia", "Paseo por el pinar\n\nLa vuelta al pueblo", "Mi relato"],
@@ -98,24 +99,63 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
     await pending.promise;
     await route.fallback();
   });
-  await picker.setInputFiles({ name: "IMG_001.jpg", mimeType: "image/jpeg", buffer: first });
+  await picker.setInputFiles([
+    { name: "IMG_001.jpg", mimeType: "image/jpeg", buffer: first },
+    { name: "vuelta.webp", mimeType: "image/webp", buffer: second },
+  ]);
   try {
     await expect(page.getByRole("button", { name: "Leyendo fotos…" })).toBeDisabled();
     await lookup.promise;
     await page.getByLabel("Título").fill("Título escrito mientras se lee el GPS");
     await page.getByLabel("Descripción de la foto 1").fill("Texto propio");
+    await page.getByLabel("Descripción de la foto 2").fill("Viaje de vuelta");
   } finally {
     pending.resolve();
   }
   await expect(page.getByLabel("Lugar")).toHaveValue("Orihuela del Tremedal");
   await expect(page.getByLabel("Título")).toHaveValue("Título escrito mientras se lee el GPS");
   await expect(page.getByLabel("Descripción de la foto 1")).toHaveValue("Texto propio");
+  await expect(page.getByLabel("Descripción de la foto 2")).toHaveValue("Viaje de vuelta");
   const plain = await image().png().toBuffer();
   await picker.setInputFiles({ name: "IMG_777.png", mimeType: "image/png", buffer: plain });
   await expect(page.getByText("Completa el lugar y la provincia o región que falten.")).toBeVisible();
   await expect(page.getByLabel("Latitud (opcional)")).toHaveValue("");
   await expect(page.getByLabel("Lugar")).toHaveValue("");
   await expect(page.getByLabel("Descripción de la foto 1")).not.toHaveValue("Texto propio");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  const title = page.getByLabel("Título");
+  const place = page.getByLabel("Lugar");
+  const latitude = page.getByLabel("Latitud");
+  const longitude = page.getByLabel("Longitud");
+  const choices = page.getByRole("combobox", { name: /Coincidencias/ });
+  await title.fill("San");
+  await expect(choices).toBeVisible();
+  await page.getByRole("button", { name: "Siguientes" }).click();
+  await expect(page.getByText(/Coincidencias .21–40/)).toBeVisible();
+  await title.fill("Orihuela del Tremedal");
+  await expect(place).toHaveValue("Orihuela del Tremedal");
+  await expect(latitude).toHaveValue("40.55");
+  await expect(longitude).toHaveValue("-1.65");
+  await place.fill("Medinaceli");
+  await expect(latitude).toHaveValue("41.17224");
+  await expect(title).toHaveValue("Medinaceli");
+  await latitude.fill("40,551");
+  await longitude.fill("-1.65");
+  await expect(choices).toBeVisible();
+  await expect(place).toHaveValue("Orihuela del Tremedal");
+  await expect(latitude).toHaveValue("40,551");
+  await page.getByLabel("Vincular los campos").uncheck();
+  await title.fill("Medinac");
+  await expect(choices.getByRole("option", { name: /Medinaceli/ })).toHaveCount(1);
+  await choices.selectOption({ index: 1 });
+  await expect(title).toHaveValue("Medinaceli");
+  await expect(latitude).toHaveValue("40,551");
+  await expect(place).toHaveValue("Orihuela del Tremedal");
+  await latitude.fill("41.17");
+  await longitude.fill("-2.43");
+  await expect(choices).toBeVisible();
+  await expect(place).toHaveValue("Orihuela del Tremedal");
+  await expect(page.getByLabel("Provincia o región")).toHaveValue("Teruel");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   expect(submissions).toEqual([]);
 });

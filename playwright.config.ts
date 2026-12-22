@@ -3,13 +3,15 @@ import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
 // Never point write tests at a running development server or a remote store.
-const baseURL = "https://localhost:3199";
+const baseURL = "https://localhost:3299";
 const run = process.env.LIBERTY_TEST_RUN ??= randomUUID();
 const env = {
+  LIBERTY_TEST_RUN: run,
   LIBERTY_DATA_DIR: path.resolve(".data", "e2e-" + run),
-  LANDING_URL: baseURL, ADMIN_USERNAME: "test-" + run, ADMIN_PASSWORD: run,
-  ADMIN_SITE_URL: baseURL, ADMIN_RECOVERY_EMAIL: "owner@example.test",
+  LANDING_URL: baseURL, ADMIN_USERNAME: "admin@libertyenruta.com", ADMIN_PASSWORD: run,
+  ADMIN_SITE_URL: baseURL, ADMIN_ACTIVATION_EMAIL: "gift@example.test", ADMIN_RECOVERY_EMAIL: "admin@libertyenruta.com",
   ADMIN_MAIL_FROM: "sender@example.test", RESEND_API_KEY: randomUUID(),
+  ADMIN_DEMO_ENABLED: "true", RESEND_RECEIVING_API_KEY: "", VERCEL_ENV: "",
   ADMIN_SESSION_SECRET: randomUUID(), VERCEL: "", BLOB_READ_WRITE_TOKEN: "",
   INBOX_READ_WRITE_TOKEN: "", PAYLOAD_URL: "",
   INSTAGRAM_PUBLISH_ENABLED: "false", INSTAGRAM_ACCESS_TOKEN: "",

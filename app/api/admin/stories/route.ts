@@ -1,8 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { isMember, sameOrigin, sessionCookie } from "@/lib/admin-auth";
+import { requireUploadApproval } from "@/lib/upload-approval";
 import { adminResponse, checkForm } from "@/lib/admin-response";
 import { readStory } from "@/lib/admin-story";
-import { publishToInstagram } from "@/lib/instagram-publish";
+import { instagramDestination, publishToInstagram } from "@/lib/instagram-publish";
 import { createStory, StoryError } from "@/lib/stories";
 
 export const maxDuration = 300;
@@ -16,7 +17,10 @@ export async function POST(request: NextRequest) {
   if (problem) return problem;
   const form = await request.formData().catch(() => null);
   const input = form && readStory(form);
-  if (!input) return adminResponse(400, "Revisa los campos, las coordenadas y las descripciones de las fotos.");
+  if (!form || !input) return adminResponse(400, "Revisa los campos, las coordenadas y las descripciones de las fotos.");
+
+  const denied = await requireUploadApproval(request, form, "create");
+  if (denied) return denied;
 
   try {
     await createStory(input.story, input.photos);
@@ -25,7 +29,7 @@ export async function POST(request: NextRequest) {
     return adminResponse(500, "No se ha podido publicar. Comprueba las fotos y vuelve a intentarlo.");
   }
 
-  const instagram = form?.get("publishToInstagram") === "liberty_en_ruta"
+  const instagram = form.get("publishToInstagram") === instagramDestination()
     ? await publishToInstagram(input.story, input.photos)
     : "disabled";
   return NextResponse.json({ slug: input.story.slug, instagram }, {

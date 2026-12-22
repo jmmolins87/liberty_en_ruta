@@ -1,11 +1,8 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { get, put } from "@vercel/blob";
-import { localData } from "@/lib/storage";
+import { readAuthRecord, writeAuthRecord, type AuthRecord } from "@/lib/auth-record";
 
 type PasswordRecord = { salt: string; hash: string };
-type Snapshot = { key: string; version: string | null; record: PasswordRecord | null };
+type Snapshot = AuthRecord & { record: PasswordRecord | null };
 
 function derive(password: string, salt: string) {
   return new Promise<Buffer>((resolve, reject) => {
@@ -25,54 +22,19 @@ function parse(data: string): PasswordRecord {
   return { salt, hash };
 }
 
-async function localVersion(file: string) {
-  try {
-    return await readFile(/* turbopackIgnore: true */ file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
-  }
-}
-
 export async function passwordSnapshot(username: string): Promise<Snapshot> {
-  const key = "auth/" + createHash("sha256").update(username).digest("hex") + ".json";
-  const empty = { key, version: null, record: null };
-  if (process.env.VERCEL) {
-    const token = process.env.INBOX_READ_WRITE_TOKEN;
-    if (!token && !process.env.ADMIN_RECOVERY_EMAIL) return empty;
-    if (!token || token === process.env.BLOB_READ_WRITE_TOKEN) throw new Error("Falta el almacén privado");
-    const result = await get(key, { access: "private", token, useCache: false });
-    if (!result) return empty;
-    if (!result.stream || !result.blob.etag) throw new Error("Credencial no disponible");
-    return { key, version: result.blob.etag, record: parse(await new Response(result.stream).text()) };
-  }
-  const version = await localVersion(path.join(/* turbopackIgnore: true */ localData(), key));
-  return version === null ? empty : { key, version, record: parse(version) };
+  const key = "auth/member-" + createHash("sha256").update(username).digest("hex") + ".json";
+  const snapshot = await readAuthRecord(key);
+  return { ...snapshot, record: snapshot.data === null ? null : parse(snapshot.data) };
 }
 
 // Concurrent submissions of the same link must never overwrite the winning password.
-export async function replacePassword(snapshot: Snapshot, password: string) {
+async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
   const hash = (await derive(password, salt)).toString("hex");
-  const data = JSON.stringify({ salt, hash });
-  if (process.env.VERCEL) {
-    const token = process.env.INBOX_READ_WRITE_TOKEN;
-    if (!token || token === process.env.BLOB_READ_WRITE_TOKEN) throw new Error("Falta el almacén privado");
-    await put(snapshot.key, data, {
-      access: "private", token, addRandomSuffix: false, contentType: "application/json",
-      allowOverwrite: snapshot.version !== null, ifMatch: snapshot.version ?? undefined,
-    });
-    return;
-  }
-  const file = path.join(/* turbopackIgnore: true */ localData(), snapshot.key);
-  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
-  const pending = file + ".pending";
-  await writeFile(pending, data, { mode: 0o600, flag: "wx" });
-  try {
-    if (await localVersion(file) !== snapshot.version) throw new Error("El enlace ha caducado");
-    await rename(pending, file);
-  } catch (error) {
-    await unlink(pending);
-    throw error;
-  }
+  return { salt, hash };
+}
+
+export async function replacePassword(snapshot: Snapshot, password: string) {
+  await writeAuthRecord(snapshot, JSON.stringify(await hashPassword(password)));
 }

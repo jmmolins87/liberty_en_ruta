@@ -1,22 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { adminConfigured, currentAccount } from "@/lib/admin-auth";
+import { currentAccount } from "@/lib/admin-auth";
 import { replacePassword } from "@/lib/admin-password";
+import { sendAdminMail, type MailConfig as Config } from "@/lib/admin-mail";
 
-export function recoveryConfig() {
-  const email = process.env.ADMIN_RECOVERY_EMAIL?.trim();
-  const from = process.env.ADMIN_MAIL_FROM?.trim();
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const url = URL.parse(process.env.ADMIN_SITE_URL ?? "");
-  if (!adminConfigured() || !email || !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email) ||
-      !from || !apiKey || !url || url.username || url.password) return null;
-  const local = !process.env.VERCEL && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if (url.protocol !== "https:" && !(local && url.protocol === "http:")) return null;
-  if (process.env.VERCEL && (process.env.VERCEL_ENV !== "production" ||
-      !process.env.INBOX_READ_WRITE_TOKEN || process.env.INBOX_READ_WRITE_TOKEN === process.env.BLOB_READ_WRITE_TOKEN)) return null;
-  return { email, from, apiKey, origin: url.origin };
-}
-
-type Config = NonNullable<ReturnType<typeof recoveryConfig>>;
+export { adminMailConfig as recoveryConfig } from "@/lib/admin-mail";
 
 function signature(key: Buffer, config: Config, expires: number) {
   return createHmac("sha256", key)
@@ -26,33 +13,21 @@ function signature(key: Buffer, config: Config, expires: number) {
 
 export async function sendRecovery(config: Config) {
   const account = await currentAccount();
-  if (!account) throw new Error("Acceso desactivado");
+  if (!account?.snapshot.record) throw new Error("Acceso desactivado");
 
   // A single recipient and identical requests per five-minute window, even across instances.
   const window = 5 * 60_000;
   const expires = Math.floor(Date.now() / window) * window + 3 * window;
   const token = expires + "." + signature(account.key, config, expires);
   const link = config.origin + "/admin/restablecer#" + token;
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(10_000),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + config.apiKey,
-      "Idempotency-Key": createHmac("sha256", account.key).update("mail:" + token).digest("hex"),
-    },
-    body: JSON.stringify({
-      from: config.from, to: [config.email], subject: "Recupera tu acceso a Liberty en ruta",
-      text: [
-        "Tu usuario es " + account.username,
-        "Elige una nueva contraseña en este enlace de un solo uso. Caduca en un máximo de 15 minutos.",
-        link,
-        "Si no has solicitado este cambio, puedes ignorar este mensaje.",
-      ].join("\n\n"),
-    }),
-  });
-  if (!response.ok) throw new Error("Envío no disponible");
+  const message = [
+    "Tu usuario es " + account.username,
+    "Elige una nueva contraseña en este enlace de un solo uso. Caduca en un máximo de 15 minutos.",
+    link,
+    "Si no has solicitado este cambio, puedes ignorar este mensaje.",
+  ].join("\n\n");
+  const id = createHmac("sha256", account.key).update("mail:" + token).digest("hex");
+  await sendAdminMail(config, "Recupera tu acceso a Liberty en ruta", message, id);
 }
 
 export async function resetPassword(config: Config, token: string, password: string) {
@@ -60,7 +35,7 @@ export async function resetPassword(config: Config, token: string, password: str
   const [expires, provided] = token.split(".");
   if (Number(expires) <= Date.now()) return false;
   const account = await currentAccount();
-  if (!account) return false;
+  if (!account?.snapshot.record) return false;
   const expected = signature(account.key, config, Number(expires));
   if (!timingSafeEqual(Buffer.from(provided), Buffer.from(expected))) return false;
   await replacePassword(account.snapshot, password);

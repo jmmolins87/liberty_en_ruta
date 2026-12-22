@@ -1,8 +1,11 @@
+import { memberEmail } from "@/lib/admin-auth";
+import { provision, testPassword } from "@/test-support/member";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import sharp from "sharp";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/admin/stories/edit/route";
+import { approve } from "@/test-support/upload";
 import publications from "@/content/instagram-stories.json";
 import { sessionCookie, signIn } from "@/lib/admin-auth";
 import { getStories, saveLocation, storyVersion, type Story } from "@/lib/stories";
@@ -11,32 +14,44 @@ vi.mock("next/server", async importOriginal => ({
   ...await importOriginal<typeof import("next/server")>(),
   connection: async () => {},
 }));
-const blob = vi.hoisted(() => ({ list: vi.fn(), put: vi.fn(), del: vi.fn() }));
+const blob = vi.hoisted(() => ({ get: vi.fn(), list: vi.fn(), put: vi.fn(), del: vi.fn() }));
 vi.mock("@vercel/blob", () => blob);
 
 const origin = "https://viaje.test";
 const store = "https://test.public.blob.vercel-storage.com/";
 const files = new Map<string, string | Uint8Array<ArrayBuffer>>();
-const user = randomUUID();
-const password = randomUUID();
+const user = memberEmail;
+const password = testPassword;
 const original = publications.find(story => story.slug === "murallas-de-noviembre")!;
 const edited = {
   title: "De la muralla a la plaza", summary: "Entramos por la puerta sur y seguimos bajo los soportales.",
   startDate: "2026-11-06", endDate: "2026-11-08",
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-20T12:00:00Z"));
-  vi.stubEnv("ADMIN_USERNAME", user);
-  vi.stubEnv("ADMIN_PASSWORD", password);
   vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
   vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("INBOX_READ_WRITE_TOKEN", randomUUID());
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
 
   files.clear();
   vi.clearAllMocks();
-  blob.put.mockImplementation(async (pathname: string, data: string | Buffer) => {
+  const records = new Map<string, { data: string; etag: string }>();
+  blob.get.mockImplementation(async (pathname: string) => {
+    const record = records.get(pathname);
+    return record ? { stream: new Response(record.data).body, blob: { etag: record.etag } } : null;
+  });
+  blob.put.mockImplementation(async (pathname: string, data: string | Buffer, options) => {
+    if (pathname.startsWith("auth/")) {
+      expect(options.access).toBe("private");
+      expect(options.token).toBe(process.env.INBOX_READ_WRITE_TOKEN);
+      expect(options.ifMatch).toBe(records.get(pathname)?.etag);
+      records.set(pathname, { data: String(data), etag: randomUUID() });
+      return { pathname };
+    }
     if (files.has(pathname)) throw new Error("Intento de sobrescribir un objeto de Blob");
     files.set(pathname, typeof data === "string" ? data : new Uint8Array(data));
     return { pathname, url: store + pathname };
@@ -50,6 +65,8 @@ beforeEach(() => {
     const data = files.get(url.slice(store.length));
     return data === undefined ? new Response(null, { status: 404 }) : new Response(data);
   });
+  await provision();
+  vi.clearAllMocks();
 });
 
 afterEach(() => {
@@ -72,12 +89,13 @@ function formFor(story: Story, ids = ["3", "0"]) {
   return form;
 }
 
-async function submit(body: FormData, member = true, source = origin) {
+async function submit(body: FormData, member = true, source = origin, approved = false) {
   const request = new NextRequest(origin + "/api/admin/stories/edit", {
     method: "POST", headers: { origin: source }, body,
   });
   request.headers.set("content-length", String((await request.clone().arrayBuffer()).byteLength));
   if (member) request.cookies.set(sessionCookie.name, (await signIn(user, password))!);
+  if (approved) await approve(request, body, "edit");
   return POST(request);
 }
 
@@ -92,7 +110,9 @@ it("edita una importada sin ubicación, intercala fotos nuevas y conserva el ori
   const form = formFor(original, ["3", "new", "0"]);
   const png = await sharp({ create: { width: 7, height: 4, channels: 3, background: "blue" } }).png().toBuffer();
   form.append("photos", new File([png], "plaza.png", { type: "image/png" }));
-  expect((await submit(form)).ok).toBe(true);
+  expect((await submit(form)).status).toBe(403);
+  expect(files.size).toBe(0);
+  expect((await submit(form, true, origin, true)).ok).toBe(true);
 
   const story = await readEdited();
   expect(story).toMatchObject({ ...edited, slug: original.slug, source: original.source });

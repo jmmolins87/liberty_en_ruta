@@ -1,3 +1,4 @@
+import PlaceFields from "@/components/PlaceFields";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { photoError } from "@/app/admin/prepare-photos";
@@ -117,20 +118,15 @@ export function StoryDetails({ defaults, editing = false }: { defaults?: Details
   const start = bind("startDate");
   const end = bind("endDate");
   const reversed = Boolean(end.value && start.value > end.value);
-  const missingPlace = !bind("location").value.trim() || !bind("region").value.trim();
   return (
     <>
-      {!editing && defaults && missingPlace && <p role="status">Completa el lugar y la provincia o región que falten.</p>}
-      <label className={field}>Título<input {...bind("title")} className={input} required maxLength={120} /></label>
-      <div>
-        <label className={field} htmlFor="story-summary">Historia</label>
-        <textarea id="story-summary" {...bind("summary")} className={input} required rows={6} maxLength={5000} />
-      </div>
+      <PlaceFields defaults={defaults} editing={editing}>
+        <div>
+          <label className={field} htmlFor="story-summary">Historia</label>
+          <textarea id="story-summary" {...bind("summary")} className={input} required rows={6} maxLength={5000} />
+        </div>
+      </PlaceFields>
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className={field}>Lugar<input {...bind("location")} className={input} required={!editing} maxLength={120} /></label>
-        <label className={field}>Provincia o región<input {...bind("region")} className={input} required={!editing} maxLength={120} /></label>
-        <label className={field}>Latitud (opcional)<input {...bind("latitude")} className={input} inputMode="decimal" /></label>
-        <label className={field}>Longitud (opcional)<input {...bind("longitude")} className={input} inputMode="decimal" /></label>
         <label className={field}>Fecha de inicio
           <input {...start} className={input} type="date" required={Boolean(end.value)} aria-describedby="date-help" />
         </label>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from "react";
 import { photoError, preparePhotos } from "@/app/admin/prepare-photos";
 import { suggestDescription } from "@/app/admin/photo-metadata";
+import { useUploadApproval } from "@/components/UploadApproval";
 import { StoryDetails } from "@/components/StoryFields";
 import { formatDate } from "@/content/instagram";
 import type { Story } from "@/lib/stories";
@@ -16,6 +17,7 @@ const control = "min-h-11 px-2 text-label-lg text-primary underline disabled:opa
 export default function EditStory({ story, version }: { story: Story; version: string }) {
   const ready = useSyncExternalStore(subscribeOnce, () => true, () => false);
   const [photos, setPhotos] = useState<Photo[]>(() => story.photos.map(({ url, alt }, i) => ({ id: String(i), url, alt })));
+  const { approve, dialog } = useUploadApproval();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -66,6 +68,7 @@ export default function EditStory({ story, version }: { story: Story; version: s
     event.preventDefault();
     if (busy || reading) return;
     const data = new FormData(event.currentTarget);
+    const headers = new Headers();
     for (const photo of photos) if (photo.file) data.append("photos", photo.file);
     setBusy(true);
     setError("");
@@ -73,8 +76,12 @@ export default function EditStory({ story, version }: { story: Story; version: s
       if (data.has("photos")) {
         const problem = await preparePhotos(data);
         if (problem) return setError(problem);
+        const approval = await approve("edit", data);
+        if (!approval) return;
+        if ("error" in approval) return setError(approval.error);
+        headers.set("x-upload-approval", approval.grant);
       }
-      const result = await fetch("/api/admin/stories/edit", { method: "POST", body: data });
+      const result = await fetch("/api/admin/stories/edit", { method: "POST", body: data, headers });
       const response = await result.json();
       if (!result.ok || !response.ok) return setError(response.error || "No se pudieron guardar los cambios.");
       window.location.replace("/admin/historias?guardada=" + story.slug);
@@ -137,6 +144,7 @@ export default function EditStory({ story, version }: { story: Story; version: s
           </div>
         </fieldset>
       </form>
+      {dialog}
     </section>
   );
 }

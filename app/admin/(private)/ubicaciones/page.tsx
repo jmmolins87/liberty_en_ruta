@@ -1,3 +1,4 @@
+import PlaceFields from "@/components/PlaceFields";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -10,8 +11,8 @@ async function update(form: FormData) {
   "use server";
   await requireMember();
   const value = (name: string) => String(form.get(name) || "").trim();
-  const latitude = value("latitude");
-  const longitude = value("longitude");
+  const latitude = value("latitude").replace(",", ".");
+  const longitude = value("longitude").replace(",", ".");
   const parsed = place.safeParse({
     slug: value("slug"), location: value("location"), region: value("region"),
     coordinates: !latitude && !longitude ? null : {
@@ -27,8 +28,6 @@ async function update(form: FormData) {
   revalidatePath("/", "layout");
   redirect("/admin/ubicaciones?guardada=" + parsed.data.slug);
 }
-
-const input = "mt-1 block w-full min-w-0 bg-surface border border-outline px-3 py-3 rounded-md text-base";
 
 export default async function Locations({ searchParams }: PageProps<"/admin/ubicaciones">) {
   await requireMember();
@@ -46,10 +45,12 @@ export default async function Locations({ searchParams }: PageProps<"/admin/ubic
           <summary className="cursor-pointer font-headline text-title-lg text-primary [overflow-wrap:anywhere]">{story.title}</summary>
           <form action={update} className="mt-5 grid sm:grid-cols-2 gap-4 text-label-lg">
             <input type="hidden" name="slug" value={story.slug} />
-            <label>Lugar<input className={input} name="location" defaultValue={story.location ?? ""} maxLength={120} required /></label>
-            <label>Provincia o región<input className={input} name="region" defaultValue={story.region ?? ""} maxLength={120} required /></label>
-            <label>Latitud<input className={input} name="latitude" type="number" step="any" min="-90" max="90" defaultValue={story.coordinates?.latitude} /></label>
-            <label>Longitud<input className={input} name="longitude" type="number" step="any" min="-180" max="180" defaultValue={story.coordinates?.longitude} /></label>
+            <div className="grid min-w-0 gap-4 sm:col-span-2">
+              <PlaceFields defaults={{
+                location: story.location ?? "", region: story.region ?? "",
+                latitude: String(story.coordinates?.latitude ?? ""), longitude: String(story.coordinates?.longitude ?? ""),
+              }} />
+            </div>
             <button type="submit" className="justify-self-start cursor-pointer bg-primary text-on-primary hover:bg-primary-container px-6 py-3 rounded-full">Guardar ubicación</button>
           </form>
           <Link className="inline-block mt-4 py-2 text-primary underline" prefetch={false}

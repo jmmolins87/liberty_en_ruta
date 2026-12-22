@@ -7,8 +7,8 @@ const url = new URL("/contacto", process.env.LANDING_URL ?? "http://localhost:30
 async function enterMessage(page: Page) {
   await page.getByLabel("Nombre", { exact: true }).fill("Lucía");
   await page.getByLabel("Correo electrónico").fill("lucia@example.org");
-  await page.getByLabel("Zona o título").fill("Cabo de Gata");
-  await page.getByLabel("Cuéntanos").fill("Parada junto al mar al amanecer.");
+  await page.getByLabel("Asunto").fill("Cabo de Gata");
+  await page.getByLabel("Mensaje", { exact: true }).fill("Parada junto al mar al amanecer.");
   await page.getByRole("checkbox").check();
 }
 
@@ -32,18 +32,17 @@ function contactTests() {
   test.beforeEach(async ({ page }) => {
     await page.route(/instagram\.com/, route => route.abort());
     await page.goto(url.href);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Comparte tu ruta o escríbenos");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contacto");
   });
 
   test("enlaces, teclado y accesibilidad en escritorio y móvil", async ({ page }) => {
     await expect(page.getByRole("link", { name: "Contacto" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://www.instagram.com/liberty_en_ruta/");
-    await expect(page.getByRole("link", { name: /como miembro/ })).toHaveAttribute("href", "/admin");
-    const route = page.getByRole("radio", { name: "Proponer una ruta" });
-    await expect(route).toBeChecked();
-    await route.press("ArrowRight");
-    await expect(page.getByRole("radio", { name: "Enviar mis fotos" })).toBeChecked();
-    await page.keyboard.press("Tab");
+    await expect(page.getByRole("contentinfo").getByRole("link", { name: "@Liberty_en_ruta" })).toHaveAttribute("href", "https://www.instagram.com/liberty_en_ruta/");
+    await expect(page.getByRole("link", { name: "hola@libertyenruta.com" })).toHaveAttribute("href", "mailto:hola@libertyenruta.com");
+    await expect(page.getByRole("radio")).toHaveCount(0);
+    await expect(page.locator("input[type=file]")).toHaveCount(0);
+    await page.getByLabel("Correo electrónico").focus();
+    await page.keyboard.press("Shift+Tab");
     await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const width of [1440, 375]) {
@@ -54,36 +53,38 @@ function contactTests() {
     }
   });
 
-  test("errores accesibles, consentimiento y adjuntos inválidos", async ({ page }) => {
+  test("errores accesibles, consentimiento y ausencia de adjuntos", async ({ page }) => {
     await page.getByLabel("Correo electrónico").fill("no-es-email");
     await page.getByRole("button", { name: "Enviar mensaje" }).click();
     await expect(page.getByText("Nombre es requerido")).toBeVisible();
     await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
     await expect(page.getByText("Correo electrónico inválido")).toBeVisible();
     await expect(page.getByText(/Confirma tu consentimiento/)).toBeVisible();
-    const file = page.getByLabel("Fotografía de la ruta");
-    await file.setInputFiles({ name: "foto.pdf", mimeType: "application/pdf", buffer: Buffer.from("pdf") });
-    await expect(page.getByText("Elige un archivo JPG, PNG o WebP.")).toBeVisible();
-    await file.setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
-    await expect(page.getByText("Máximo 10 MB", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Quitar fotografía" }).click();
-    await expect(file).toHaveValue("");
+    await expect(page.locator("input[type=file]")).toHaveCount(0);
   });
 
-  test("envía una propuesta privada con foto grande y reinicia el formulario", async ({ page }) => {
-    expect(["localhost", "127.0.0.1", "[::1]"]).toContain(url.hostname);
+  test("recibe una consulta privada y permite responder desde el panel", async ({ page }) => {
+    const { ADMIN_USERNAME, ADMIN_PASSWORD, LIBERTY_TEST_RUN } = process.env;
+    if (url.origin !== "https://localhost:3299" || !LIBERTY_TEST_RUN ||
+        ADMIN_USERNAME !== "admin@libertyenruta.com" || ADMIN_PASSWORD !== LIBERTY_TEST_RUN) throw new Error("Se requiere el panel local.");
     await enterMessage(page);
-    // A real PNG with trailing padding forces client-side resizing before the server body limit.
-    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
-    await page.getByLabel("Fotografía de la ruta").setInputFiles({
-      name: "mar.png", mimeType: "image/png", buffer: Buffer.concat([png, Buffer.alloc(4_300_000)]),
-    });
-    await expect(page.getByText("mar.png")).toBeVisible();
     await page.getByRole("button", { name: "Enviar mensaje" }).click();
     await expect(page.getByRole("status")).toContainText("¡Mensaje recibido!");
     await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("");
-    await expect(page.getByLabel("Fotografía de la ruta")).toHaveValue("");
     await expect(page.getByRole("checkbox")).not.toBeChecked();
+    await page.goto("/admin");
+    await page.getByLabel("Usuario").fill(ADMIN_USERNAME);
+    await page.getByLabel("Contraseña").fill(ADMIN_PASSWORD);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.getByRole("link", { name: "Mensajes" }).click();
+    const message = page.getByRole("article").filter({ hasText: "Cabo de Gata" }).first();
+    await expect(message).toContainText("Parada junto al mar al amanecer.");
+    await message.getByText("Responder", { exact: true }).click();
+    await message.getByLabel("Respuesta para lucia@example.org").fill("Gracias por escribirnos.");
+    await message.getByRole("button", { name: "Enviar respuesta" }).click();
+    await expect(message.getByRole("status")).toHaveText("Respuesta enviada.");
+    await page.reload();
+    await expect(message).toContainText("Gracias por escribirnos.");
   });
 
   test.describe("sin JavaScript", () => {

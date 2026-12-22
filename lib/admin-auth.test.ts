@@ -1,14 +1,20 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { memberEmail, sessionRole } from "@/lib/admin-auth";
+import { provision, testPassword } from "@/test-support/member";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { adminConfigured, clearLoginAttempts, isMember, loginAllowed, sameOrigin, sessionCookie, signIn } from "./admin-auth";
 import { checkForm } from "./admin-response";
 
-const username = randomUUID();
-const password = randomUUID();
+const username = memberEmail;
+const password = testPassword;
 
-beforeEach(() => {
-  vi.stubEnv("ADMIN_USERNAME", username);
-  vi.stubEnv("ADMIN_PASSWORD", password);
+let directory: string;
+beforeEach(async () => {
+  directory = await mkdtemp(path.join(tmpdir(), "liberty-auth-"));
+  vi.stubEnv("LIBERTY_DATA_DIR", directory);
   vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
   vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("VERCEL_ENV", undefined);
@@ -16,14 +22,14 @@ beforeEach(() => {
 });
 
 it("solo admite la clave corta si se activa la demo de desarrollo local", async () => {
-  const short = password.slice(0, 4);
-  vi.stubEnv("ADMIN_PASSWORD", short);
+  const short = "demo";
   vi.stubEnv("NODE_ENV", "development");
-  expect(adminConfigured()).toBe(false);
+  expect(await signIn("demo", short)).toBeNull();
   vi.stubEnv("ADMIN_LOCAL_DEMO", "true");
   expect(await signIn(username, password)).toBeNull();
-  const token = await signIn(username, short);
-  expect(await isMember(token!)).toBe(true);
+  const token = await signIn("demo", short);
+  expect(await sessionRole(token!)).toBe("demo");
+  expect(await isMember(token!)).toBe(false);
   vi.stubEnv("VERCEL", "1");
   expect(adminConfigured()).toBe(false);
   expect(await isMember(token!)).toBe(false);
@@ -32,7 +38,7 @@ it("solo admite la clave corta si se activa la demo de desarrollo local", async 
   expect(adminConfigured()).toBe(false);
   vi.stubEnv("VERCEL_ENV", undefined);
   vi.stubEnv("NODE_ENV", "production");
-  expect(await signIn(username, short)).toBeNull();
+  expect(await signIn("demo", short)).toBeNull();
   expect(await isMember(token!)).toBe(false);
 });
 
@@ -46,24 +52,26 @@ it("limita los envíos de la demo a orígenes locales", () => {
   }
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await rm(directory, { recursive: true, force: true });
   vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
 it("rechaza configuraciones incompletas incluso si el visitante conoce la contraseña", async () => {
+  await provision();
   const token = await signIn(username, password);
   vi.stubEnv("ADMIN_SESSION_SECRET", undefined);
   expect(adminConfigured()).toBe(false);
   expect(await signIn(username, password)).toBeNull();
   expect(await isMember(token!)).toBe(false);
-  vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
-  vi.stubEnv("ADMIN_PASSWORD", password.slice(0, 10));
+  vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID().slice(0, 10));
   expect(adminConfigured()).toBe(false);
 });
 
 it("exige ambas credenciales y firma sesiones distintas, opacas y caducables", async () => {
-  vi.useFakeTimers();
+  await provision();
+  vi.useFakeTimers({ toFake: ["Date"] });
   expect(adminConfigured()).toBe(true);
   expect(sessionCookie).toMatchObject({ httpOnly: true, sameSite: "strict", path: "/" });
   expect(await signIn(username, randomUUID())).toBeNull();
@@ -81,11 +89,23 @@ it("exige ambas credenciales y firma sesiones distintas, opacas y caducables", a
   expect(await isMember(token)).toBe(false);
 });
 
-it.each(["ADMIN_USERNAME", "ADMIN_PASSWORD", "ADMIN_SESSION_SECRET"])("invalida la sesión al rotar %s", async (key) => {
+it("invalida la sesión al rotar el secreto", async () => {
+  await provision();
   const token = (await signIn(username, password))!;
   expect(await isMember(token)).toBe(true);
-  vi.stubEnv(key, randomUUID());
+  vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
   expect(await isMember(token)).toBe(false);
+});
+
+it.each(["ADMIN_USERNAME", "ADMIN_PASSWORD"])("ignora la configuración antigua de %s y no restaura el usuario anterior", async key => {
+  vi.stubEnv("ADMIN_USERNAME", "admin");
+  vi.stubEnv("ADMIN_PASSWORD", password);
+  expect(await signIn("admin", password)).toBeNull();
+  vi.stubEnv(key, randomUUID());
+  expect(await signIn(process.env.ADMIN_USERNAME!, process.env.ADMIN_PASSWORD!)).toBeNull();
+  await provision();
+  expect(await signIn(process.env.ADMIN_USERNAME!, process.env.ADMIN_PASSWORD!)).toBeNull();
+  expect(await signIn(memberEmail, password)).toBeTruthy();
 });
 
 it("limita intentos por minuto sin confiar en IP declarada por el navegador", () => {

@@ -35,6 +35,13 @@ const record = z.object({
   })).min(1).max(10),
 });
 
+const instagramRecord = record.extend({
+  slug: z.string().regex(/^instagram-\d+-[a-f0-9]{8}$/),
+  source: z.union([z.literal(""), z.string().regex(/^https:\/\/www\.instagram\.com\/p\/[\w-]+\/$/)]),
+  location: z.null(), region: z.null(), coordinates: z.null(),
+});
+type InstagramStory = Omit<z.infer<typeof instagramRecord>, "photos">;
+
 export const place = z.object({
   slug, location: text.max(120), region: text.max(120),
   coordinates: record.shape.coordinates,
@@ -54,7 +61,7 @@ const edit = revision.extend({
 function ordered({ startDate, endDate }: { startDate?: string; endDate?: string }) {
   return !startDate && !endDate || Boolean(startDate && endDate && startDate <= endDate);
 }
-const stored = z.union([record.refine(ordered), edit.refine(ordered), revision.strict()]);
+const stored = z.union([record.refine(ordered), instagramRecord, edit.refine(ordered), revision.strict()]);
 type Revision = z.infer<typeof revision> | z.infer<typeof edit>;
 
 export function storyVersion(story: Story) {
@@ -152,14 +159,16 @@ async function publishLocal(story: Story | Revision, id = story.slug) {
   }
 }
 
-export async function createStory(story: NewStory, photos: { file: File; alt: string }[]) {
+export async function createStory(story: NewStory | InstagramStory, photos: { file: File; alt: string }[]) {
   if (!slug.safeParse(story.slug).success || !photos.length || photos.length > 10 ||
-      photos.reduce((sum, photo) => sum + photo.file.size, 0) > 4_000_000) {
+      (!("source" in story) && photos.reduce((sum, photo) => sum + photo.file.size, 0) > 4_000_000)) {
     throw new StoryError("Revisa el enlace y el tamaño de las fotos.", 400);
   }
   if (publications.some(post => post.slug === story.slug)) throw duplicate();
   await withPhotos(photos, async added => {
-    const post = record.refine(ordered).parse({ ...story, source: "", photos: added });
+    const post = "source" in story
+      ? instagramRecord.parse({ ...story, photos: added })
+      : record.refine(ordered).parse({ ...story, source: "", photos: added });
     if (process.env.BLOB_READ_WRITE_TOKEN) {
       await put("stories/" + story.slug + ".json", JSON.stringify(post), {
         access: "public", addRandomSuffix: false, allowOverwrite: false, contentType: "application/json",

@@ -11,52 +11,88 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-En [el panel privado](http://localhost:3000/admin), entra con el usuario y la contraseña de tu archivo local `.env.local`. Si faltan las variables de acceso, la autenticación queda deshabilitada. En un entorno nuevo hay que generar credenciales distintas de las de desarrollo.
+## Activar la cuenta
 
-Para una demostración temporal en desarrollo, `.env.development.local` permite sustituir el usuario y la contraseña y activar `ADMIN_LOCAL_DEMO=true`. Solo en desarrollo fuera de Vercel se admiten claves de al menos cuatro caracteres con esta opción. `pnpm dev` limita el servidor a este equipo en `127.0.0.1`. Retira las tres variables de ese archivo y reinicia el servidor para volver a la configuración habitual.
+El único usuario de la membresía es `admin@libertyenruta.com`. Los antiguos valores de `ADMIN_USERNAME` y `ADMIN_PASSWORD` ya no dan acceso. El despliegue no borra registros antiguos.
+
+1. Pulsa «Acceder» en la cabecera. Mientras la cuenta no esté activa, se abre una bienvenida con el campo del correo personal.
+2. Escribe la dirección invitada y pulsa «Enviar código». El servidor compara el correo con la única dirección privada configurada en `ADMIN_ACTIVATION_EMAIL`. Para otras direcciones válidas muestra el mismo aviso, sin enviar nada.
+3. En el mismo navegador, escribe el código de seis cifras y dos veces la contraseña elegida, de 12 a 128 caracteres. Pulsa «Activar mi cuenta». El código caduca en 10 minutos o tras cinco fallos. Se puede solicitar otro pasado un minuto.
+4. Entra con `admin@libertyenruta.com` y la contraseña elegida. La dirección invitada deja de servir para la activación y nunca permite iniciar sesión. La demo y sus sesiones quedan invalidadas al crear la cuenta. Las recuperaciones y aprobaciones de subidas solo se envían a la dirección de Liberty.
+
+Para probar la interfaz en desarrollo, activa `ADMIN_LOCAL_DEMO=true` en `.env.development.local` y configura la firma de las sesiones. `pnpm dev` limita el servidor a `127.0.0.1`. La demo permite preparar un borrador local, sin acceso a los mensajes, a Instagram ni a la publicación.
 
 | Variable de servidor | Uso |
 | --- | --- |
-| `ADMIN_USERNAME` | Identificador de la persona que publica |
-| `ADMIN_PASSWORD` | Contraseña inicial aleatoria de al menos 12 caracteres. Sigue siendo necesaria para firmar las sesiones tras un restablecimiento |
+| `ADMIN_DEMO_ENABLED` | `true` permite la demostración temporal antes de activar la cuenta, también en producción |
 | `ADMIN_SESSION_SECRET` | Secreto aleatorio de al menos 32 bytes para firmar las sesiones |
-| `ADMIN_RECOVERY_EMAIL` | Buzón fijo del propietario que recibe su usuario y el enlace de recuperación |
+| `ADMIN_ACTIVATION_EMAIL` | Una única dirección personal autorizada para activar la cuenta. Solo en el servidor. Se puede retirar tras la activación |
+| `ADMIN_RECOVERY_EMAIL` | Debe ser `admin@libertyenruta.com` para recuperar y aprobar subidas |
 | `ADMIN_MAIL_FROM` | Remitente verificado en Resend |
 | `RESEND_API_KEY` | Clave de Resend con permiso de envío |
-| `ADMIN_SITE_URL` | Origen canónico de la web con HTTPS. En local admite HTTP en localhost o 127.0.0.1 |
+| `ADMIN_SITE_URL` | `https://www.libertyenruta.com` en producción. En local admite HTTP en localhost o 127.0.0.1 |
+| `RESEND_RECEIVING_API_KEY` | Clave de lectura del correo entrante en Resend para consultar el buzón en producción |
 | `BLOB_READ_WRITE_TOKEN` | Almacén público para nuevas fotos, historias y cambios de ubicación |
-| `INBOX_READ_WRITE_TOKEN` | Almacén Blob **privado** separado para los mensajes y sus adjuntos |
+| `INBOX_READ_WRITE_TOKEN` | Almacén Blob **privado** separado para los mensajes, los adjuntos y los registros de acceso y aprobación |
 | `INSTAGRAM_PUBLISH_ENABLED` | Activa la publicación automática con el valor `true`. Desactivada por defecto |
+| `INSTAGRAM_IMPORT_ENABLED` | `false` desactiva la revisión al entrar al panel aunque haya una cuenta de Instagram conectada |
+| `INSTAGRAM_PUBLISH_MODE` | `stories` publica una secuencia de Stories. `feed` o dejar el valor vacío conserva la publicación en el perfil |
 | `INSTAGRAM_ACCESS_TOKEN` | Token de usuario de Instagram Login para la cuenta profesional de Liberty en ruta. Solo en el servidor de producción |
 
-Las sesiones duran ocho horas. Cerrar sesión retira la cookie de ese navegador. Cambiar cualquiera de las tres variables de acceso invalida todas las sesiones anteriores. Cada instancia limita los intentos de inicio de sesión y los envíos del formulario. Para un despliegue distribuido, conviene aplicar también límites en el perímetro.
+Las sesiones duran ocho horas. Cerrar sesión retira la cookie de ese navegador. Cambiar la contraseña o el secreto de sesión invalida todas las sesiones anteriores. Cada instancia limita los intentos de inicio de sesión y los envíos del formulario. Para un despliegue distribuido, conviene aplicar también límites en el perímetro.
 
 ## Recuperar el acceso
 
 En `/admin`, abre «¿Has olvidado tu contraseña?» y pulsa «Enviar enlace». Solo el buzón configurado recibe el usuario y el enlace. Las solicitudes en el mismo bloque de cinco minutos comparten un envío. El enlace caduca en un máximo de 15 minutos. Al guardar la nueva contraseña se invalidan todas las sesiones y todos los enlaces anteriores. Vuelve a iniciar sesión con el usuario del correo.
 
-Para habilitarlo en Vercel, configura las tres variables de acceso, las cuatro de correo y origen, y `INBOX_READ_WRITE_TOKEN` de un almacén **privado** exclusivo de producción. Desactiva el seguimiento de clics de Resend para que conserve el fragmento del enlace. Aplica límites de envío en el perímetro. La recuperación no se ofrece en Preview. Los cambios de configuración en Vercel requieren un nuevo despliegue.
+En Vercel, configura el dominio, el secreto de sesión, el correo de activación, el correo de la cuenta, el remitente, el origen, la clave de envío y un almacén privado exclusivo de producción. Desactiva el seguimiento de clics de Resend para conservar el fragmento del enlace. La membresía no se ofrece en Preview. Los cambios de configuración en Vercel requieren un nuevo despliegue.
 
-El servidor guarda la sal y el hash scrypt en `auth/` del almacén privado o en `.data/auth/` en local. Cuando existe el registro, la contraseña inicial deja de dar acceso. Cambiar solo `ADMIN_PASSWORD` invalida sesiones, pero conserva la contraseña elegida por correo. Mantén el almacén, el usuario y las variables de acceso al desplegar de nuevo. Si cambias de almacén sin migrar el registro, se vuelve a usar la contraseña inicial. Para desactivar únicamente el envío, retira la clave de Resend.
+El servidor guarda la sal y el hash scrypt en `auth/` del almacén privado o en `.data/auth/` en local. Conserva el almacén al desplegar de nuevo. Si cambias de almacén sin migrar el registro, la cuenta necesitará activarse de nuevo. Retirar la clave de envío bloquea la activación, la recuperación, las respuestas y las nuevas subidas.
+
+## Contacto y buzón
+
+`/contacto` contiene un formulario sin adjuntos. Los mensajes se guardan directamente en el buzón privado de la web. En `/admin/mensajes`, el miembro puede leer las consultas del formulario y, en otra pestaña, los correos dirigidos a `hola@libertyenruta.com`. Las respuestas se envían desde esa dirección al remitente original y se conserva una copia privada. El formulario no reenvía copias por correo.
+
+Verifica el dominio de envío y configura [la recepción de Resend](https://resend.com/docs/dashboard/receiving/introduction) para el correo de contacto. Antes de cambiar los registros MX, asegúrate de mantener la entrega y el acceso independiente al correo de administración. La recuperación y los códigos de subida requieren poder leer el correo de administración fuera del panel.
+
+## Aprobar una subida
+
+El panel solicita un código al crear una historia o añadir fotos al editarla. La cuenta autenticada recibe el código en `ADMIN_RECOVERY_EMAIL`. El navegador no elige el destinatario. Se requiere la misma configuración que para recuperar el acceso, incluido el almacén privado en Vercel. Si falta o el correo falla, la subida queda bloqueada. Para editar texto o reordenar fotos guardadas basta con iniciar sesión.
+
+1. El navegador prepara las fotos y envía a `POST /api/admin/upload-approval` la operación, la cantidad y una huella SHA-256 del formulario con `action=send`. Los archivos permanecen en el dispositivo.
+2. Introduce las seis cifras en el diálogo. Caducan a los 10 minutos o tras cinco intentos fallidos. Puedes pedir otro código pasado un minuto. Solo es válida la última solicitud de la cuenta.
+3. El servidor comprueba la sesión y el código con `action=verify`. El navegador envía automáticamente los archivos con la autorización de un solo uso en `x-upload-approval`. Dura dos minutos. El servidor coteja los datos y consume la autorización antes de guardar. Si el envío falla, solicita otra aprobación.
 
 ## Contenido
 
 - La base importada está en `content/instagram-stories.json`. Contiene 12 publicaciones públicas, 69 fotos y 68 archivos distintos alojados en Blob. Las fechas son de publicación en UTC. Los textos se redactaron a partir del contenido disponible. Las coordenadas se obtuvieron de los lugares identificados y cada referencia conserva su fuente. Una publicación carece de ubicación.
 - En `/admin` puedes publicar una historia con una a diez fotos JPEG, PNG o WebP. El navegador comprime los archivos si el conjunto supera 4 MB. El servidor valida y normaliza las fotos antes de publicarlas. Se eliminan los metadatos de las nuevas subidas.
 - Al elegir las fotos, [ExifReader](https://github.com/mattiasw/ExifReader) lee los originales en el navegador antes de comprimirlos. La primera foto es la portada. El panel propone título, relato, fecha, lugar, provincia o región, coordenadas y descripción de cada foto. Puedes corregir o borrar cualquier propuesta. Tus cambios tienen prioridad aunque la lectura siga en curso. Si faltan datos, revisa los textos sugeridos a partir de los nombres de archivo y completa los campos obligatorios.
-- Si la foto de referencia tiene GPS y falta el lugar o la región, el panel envía solo las coordenadas al servidor privado de la web. Busca la localidad más cercana en un radio de 15 km sin consultar servicios externos. Revisa la sugerencia y borra ambas coordenadas si no quieres mostrar el punto en el mapa. Las imágenes se envían al pulsar «Publicar historia».
+- Si la foto de referencia tiene GPS y falta el lugar o la región, el panel envía solo las coordenadas al servidor privado de la web. Busca la localidad más cercana en un radio de 15 km sin consultar servicios externos. Revisa la sugerencia y borra ambas coordenadas si no quieres mostrar el punto en el mapa. «Ver en el mapa» abre OpenStreetMap dentro de un diálogo. Solo se carga al abrirlo.
+- Con «Vincular los campos» activo, escribe dos o más caracteres en Título o Lugar para ver las coincidencias por páginas. Un nombre exacto único completa la ubicación. Si hay homónimos, elige una opción. Escribir las dos coordenadas conserva el punto preciso y propone la población cercana. Un título personalizado se respeta. Desmarca la casilla para usar las sugerencias por separado.
 - El catálogo de localidades procede de [GeoNames](https://www.geonames.org/) mediante [cities.json](https://github.com/lutangar/cities.json) con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Para España se prioriza la provincia y se eliminan prefijos como «Provincia de».
 - En `/admin/ubicaciones` puedes cambiar el lugar, la región y el punto del mapa. Deja ambas coordenadas vacías para retirarlo. Cada edición crea una revisión. Las revisiones anteriores de datos públicos siguen almacenadas. Para deshacer una edición, vuelve a guardar los valores previos.
-- Con `CONTACT_ENABLED = false` en `lib/features.ts`, Contacto queda fuera de la navegación, `/contacto` devuelve 404 y se rechazan los envíos. Al reactivarlo y volver a compilar, el formulario recibe propuestas privadas. Solo el miembro puede ver los mensajes en `/admin/mensajes`. Los envíos nunca se publican automáticamente.
 - Sin tokens, el servidor local escribe en `.data/`, excluido de Git. En Vercel, configura los dos almacenes por separado y las variables de acceso antes de publicar. No reutilices el almacén público para el buzón. La portada y la galería usan el mismo catálogo. El adaptador de lectura de Payload permanece aislado y no interviene en las rutas públicas.
+
+## Revisar novedades de Instagram
+
+Al entrar en `/admin` con sesión, el navegador consulta `GET /api/admin/instagram`. En producción de Vercel se necesita un token de Instagram Login con permiso `instagram_business_basic` para `@liberty_en_ruta`, los dos almacenes y la configuración del correo. La lectura funciona con la publicación automática desactivada. La cuenta y los permisos se verifican en el servidor.
+
+- La revisión incluye las [Stories activas durante 24 horas](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/stories) y las publicaciones posteriores a la última del catálogo inicial. Se recorren hasta cinco páginas de 50 elementos por tipo. Se excluyen las ya importadas y los identificadores registrados tras publicar desde la web.
+- La vista previa muestra la fecha, los textos disponibles y las imágenes. «Ahora no» descarta la selección sin guardar nada. «Comprobar de nuevo» actualiza las opciones. Las entradas con vídeos, fotos inaccesibles o álbumes de más de diez fotos se omiten.
+- Al confirmar hasta diez historias y validar el código del correo, `POST /api/admin/instagram` vuelve a consultar a Meta. Si cambia la selección, hay que revisarla de nuevo. El servidor descarga las imágenes desde la red de distribución de Instagram, con un límite de 4 MB y 40 megapíxeles por imagen. Se guardan únicamente álbumes completos. El panel indica cuántas historias se han guardado.
+- Cada Story importada queda publicada en la web aunque caduque en Instagram. Si falta texto se propone un título con la fecha. Las publicaciones del perfil conservan su enlace si está disponible. Se puede completar el título, el relato o la ubicación desde «Editar historias». Las importaciones no se reenvían a Instagram.
 
 ## Publicar también en Instagram
 
 1. Autoriza la cuenta profesional `@liberty_en_ruta` mediante [Instagram Login de Meta](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) con los permisos `instagram_business_basic` e `instagram_business_content_publish`.
 2. Configura `INSTAGRAM_ACCESS_TOKEN` como secreto de servidor y comprueba que el almacén público dispone de `BLOB_READ_WRITE_TOKEN`. Renueva el token de Meta antes de que caduque.
-3. Para activar la [publicación en el perfil](https://developers.facebook.com/documentation/instagram-platform/content-publishing), establece `INSTAGRAM_PUBLISH_ENABLED=true` en producción de Vercel y vuelve a desplegar. Para desactivarla, cambia el valor a `false` y vuelve a desplegar. El panel indica el destino antes del envío. Los formularios abiertos con la integración desactivada solo publican en la web.
+3. Elige el destino con `INSTAGRAM_PUBLISH_MODE`. Para activar la [publicación automática](https://developers.facebook.com/documentation/instagram-platform/content-publishing), establece `INSTAGRAM_PUBLISH_ENABLED=true` en producción de Vercel y vuelve a desplegar. Para desactivarla, cambia el valor a `false` y vuelve a desplegar. El panel indica el destino antes del envío. Los formularios abiertos con la integración desactivada solo publican en la web.
 
-Solo se procesan historias nuevas publicadas desde `/admin`. Tras guardar la historia en la web, el servidor comprueba el nombre de la cuenta y prepara una foto o un carrusel de hasta diez fotos en orden. Incluye el título, el lugar, la región y el relato con un máximo de 2200 caracteres. Meta recoge copias JPEG públicas temporales de Blob que el servidor intenta retirar al finalizar. Las ediciones y las historias anteriores quedan fuera de este flujo.
+Solo se procesan historias nuevas publicadas desde `/admin`. Tras guardar la historia en la web, el servidor comprueba el nombre de la cuenta y el destino indicado en el formulario. Meta recoge copias JPEG públicas temporales de Blob que el servidor intenta retirar al finalizar. Las ediciones y las historias anteriores quedan fuera de este flujo.
+
+- En modo `stories`, las fotos se envían en orden como diapositivas verticales de 1080 × 1920. Se incluyen el título, el lugar, la región, las fechas de viaje disponibles, las coordenadas públicas y el relato. El texto se integra en las imágenes y puede ocupar diapositivas adicionales. La [API de Meta](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) no ofrece un adhesivo de ubicación interactivo. Las Stories caducan a las 24 horas. Verifica que la cuenta admite publicar Stories antes de activar este modo.
+- En modo `feed`, se prepara una foto o un carrusel de hasta diez imágenes con el título, el lugar, la región y el relato hasta 2200 caracteres. Las coordenadas quedan fuera del pie de foto.
 
 Si Instagram falla, la historia se conserva en la web. Ante una confirmación incierta, comprueba los dos destinos antes de repetir el envío. El servidor no reintenta la publicación automáticamente. La integración está desactivada en desarrollo, pruebas y despliegues de vista previa de Vercel.
 

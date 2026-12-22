@@ -7,7 +7,7 @@ vi.mock("@/lib/features", () => features);
 vi.mock("@/lib/inbox", () => ({ submitDraft: vi.fn() }));
 
 const contact = {
-  tipo: "Proponer una ruta", nombre: "Mari", email: "mari@example.org",
+  tipo: "Contacto", nombre: "Mari", email: "mari@example.org",
   ruta: "Cabo de Gata", mensaje: "Nuestro mirador preferido.",
 };
 
@@ -29,22 +29,22 @@ it("rechaza envíos incluso desde formularios antiguos cuando Contacto está ocu
   expect(submitDraft).not.toHaveBeenCalled();
 });
 
-it("envía solo los campos previstos a la bandeja privada con la foto", async () => {
+it("envía solo los campos previstos a la bandeja privada", async () => {
   const form = proposal();
   form.set("published", "true");
-  form.set("foto", new File(["foto"], "playa.webp", { type: "image/webp" }));
+  form.set("tipo", "Proponer una ruta");
   expect(await submitStoryForm(null, form)).toEqual({ success: true });
-  expect(submitDraft).toHaveBeenCalledWith(contact, form.get("foto"));
+  expect(submitDraft).toHaveBeenCalledWith(contact);
 });
 
-it("admite un formulario sin foto", async () => {
+it("rechaza archivos incluso desde una versión antigua del formulario", async () => {
   const form = proposal();
-  form.set("foto", new File([], ""));
-  expect(await submitStoryForm(null, form)).toEqual({ success: true });
-  expect(submitDraft).toHaveBeenCalledWith(contact, undefined);
+  form.set("foto", new File(["foto"], "playa.webp", { type: "image/webp" }));
+  expect(await submitStoryForm(null, form)).toHaveProperty("error");
+  expect(submitDraft).not.toHaveBeenCalled();
 });
 
-it.each(["permiso", "ruta", "tipo", "nombre", "mensaje", "email"])("impide omitir %s al llamar a la acción", async (name) => {
+it.each(["permiso", "ruta", "nombre", "mensaje", "email"])("impide omitir %s al llamar a la acción", async (name) => {
   const form = proposal();
   form.delete(name);
   expect(await submitStoryForm(null, form)).toHaveProperty("error");

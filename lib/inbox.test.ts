@@ -1,3 +1,5 @@
+import { memberEmail } from "@/lib/admin-auth";
+import { provision, testPassword } from "@/test-support/member";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -43,11 +45,10 @@ it("retira la foto privada si no puede guardarse el mensaje", async () => {
 
 it("sólo entrega la foto asociada al mensaje a miembros y prohíbe almacenarla en caché", async () => {
   vi.setSystemTime(new Date("2026-05-01"));
-  const username = randomUUID();
-  const password = randomUUID();
-  vi.stubEnv("ADMIN_USERNAME", username);
-  vi.stubEnv("ADMIN_PASSWORD", password);
+  const username = memberEmail;
+  const password = testPassword;
   vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
+  await provision();
   expect(await getInbox(1)).toEqual({ messages: [], more: false });
   await submitDraft(draft, photo);
   const { messages } = await getInbox(1);

@@ -26,8 +26,8 @@ for (const path of ["/", "/historias", "/historias/orihuela-del-tremedal", ...(C
 
 test("cursor en el panel privado sin enviar formularios de contenido", async ({ page, baseURL }) => {
   const { ADMIN_USERNAME, ADMIN_PASSWORD, LIBERTY_TEST_RUN } = process.env;
-  if (baseURL !== "https://localhost:3199" || !LIBERTY_TEST_RUN ||
-      ADMIN_USERNAME !== "test-" + LIBERTY_TEST_RUN || ADMIN_PASSWORD !== LIBERTY_TEST_RUN) {
+  if (baseURL !== "https://localhost:3299" || !LIBERTY_TEST_RUN ||
+      ADMIN_USERNAME !== "admin@libertyenruta.com" || ADMIN_PASSWORD !== LIBERTY_TEST_RUN) {
     throw new Error("Se requiere la sesión temporal del servidor de pruebas local.");
   }
   await page.route("**/api/admin/stories", route => route.abort());

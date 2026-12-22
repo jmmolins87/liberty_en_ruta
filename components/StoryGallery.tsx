@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import StoryMap from "@/components/StoryMap";
 import Lightbox from "@/components/Lightbox";
 import { formatCoordinates, storyDate } from "@/content/instagram";
 import type { Story } from "@/lib/stories";
@@ -122,12 +123,7 @@ function StoryHeader({ story }: { story: Story }) {
         </dl>
         {(coordinates || story.source) && (
           <div className="flex flex-wrap justify-between gap-gutter-sm mt-gutter-md pt-gutter-sm border-t border-outline-variant text-label-sm text-primary">
-            {coordinates && (
-              <a className="py-gutter-xs hover:underline" target="_blank" rel="noopener noreferrer"
-                href={`https://www.openstreetmap.org/?mlat=${coordinates.latitude}&mlon=${coordinates.longitude}#map=13/${coordinates.latitude}/${coordinates.longitude}`}>
-                Ver en el mapa <span aria-hidden="true">↗</span><span className="sr-only"> (abre en otra pestaña)</span>
-              </a>
-            )}
+            {coordinates && <StoryMap point={coordinates} place={place || story.title} />}
             {story.source && (
               <a className="py-gutter-xs hover:underline" href={story.source} target="_blank" rel="noopener noreferrer">
                 Ver publicación en Instagram <span aria-hidden="true">↗</span><span className="sr-only"> (abre en otra pestaña)</span>
