@@ -3,6 +3,7 @@ import { typography } from "@/components/typography";
 import logo from "@/resources/liberty.png";
 import Link from "next/link";
 import Image from "next/image";
+import MobileMenu from "@/components/MobileMenu";
 
 export default function Header({ active = "/", actions }: { active?: "/" | "/historias" | "/contacto" | "/admin"; actions?: React.ReactNode }) {
   return (
@@ -31,8 +32,9 @@ export default function Header({ active = "/", actions }: { active?: "/" | "/his
             </span>
           </div>
         </Link>
+        <MobileMenu />
 
-        <nav aria-label="Navegación principal" className="order-last flex w-full flex-wrap items-center justify-center gap-gutter-xs md:order-none md:ml-auto md:w-auto lg:gap-gutter-md">
+        <nav aria-label="Navegación principal" className="hidden md:flex order-last flex w-full flex-wrap items-center justify-center gap-gutter-xs md:order-none md:ml-auto md:w-auto lg:gap-gutter-md">
           {[
             ["/", "Inicio"],
             ["/historias", "Historias"],
