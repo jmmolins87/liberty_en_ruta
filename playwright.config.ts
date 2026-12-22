@@ -8,6 +8,8 @@ const run = process.env.LIBERTY_TEST_RUN ??= randomUUID();
 const env = {
   LIBERTY_DATA_DIR: path.resolve(".data", "e2e-" + run),
   LANDING_URL: baseURL, ADMIN_USERNAME: "test-" + run, ADMIN_PASSWORD: run,
+  ADMIN_SITE_URL: baseURL, ADMIN_RECOVERY_EMAIL: "owner@example.test",
+  ADMIN_MAIL_FROM: "sender@example.test", RESEND_API_KEY: randomUUID(),
   ADMIN_SESSION_SECRET: randomUUID(), VERCEL: "", BLOB_READ_WRITE_TOKEN: "",
   INBOX_READ_WRITE_TOKEN: "", PAYLOAD_URL: "",
   INSTAGRAM_PUBLISH_ENABLED: "false", INSTAGRAM_ACCESS_TOKEN: "",

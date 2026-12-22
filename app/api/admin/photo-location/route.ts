@@ -5,7 +5,7 @@ import { nearbyPlace } from "@/lib/photo-location";
 
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return adminResponse(403, "Origen no permitido.");
-  if (!isMember(request.cookies.get(sessionCookie.name)?.value)) {
+  if (!await isMember(request.cookies.get(sessionCookie.name)?.value)) {
     return adminResponse(401, "Vuelve a iniciar sesión.");
   }
   const problem = checkForm(request, 2048);

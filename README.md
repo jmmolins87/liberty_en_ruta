@@ -18,14 +18,26 @@ Para una demostración temporal en desarrollo, `.env.development.local` permite 
 | Variable de servidor | Uso |
 | --- | --- |
 | `ADMIN_USERNAME` | Identificador de la persona que publica |
-| `ADMIN_PASSWORD` | Contraseña aleatoria de al menos 12 caracteres |
+| `ADMIN_PASSWORD` | Contraseña inicial aleatoria de al menos 12 caracteres. Sigue siendo necesaria para firmar las sesiones tras un restablecimiento |
 | `ADMIN_SESSION_SECRET` | Secreto aleatorio de al menos 32 bytes para firmar las sesiones |
+| `ADMIN_RECOVERY_EMAIL` | Buzón fijo del propietario que recibe su usuario y el enlace de recuperación |
+| `ADMIN_MAIL_FROM` | Remitente verificado en Resend |
+| `RESEND_API_KEY` | Clave de Resend con permiso de envío |
+| `ADMIN_SITE_URL` | Origen canónico de la web con HTTPS. En local admite HTTP en localhost o 127.0.0.1 |
 | `BLOB_READ_WRITE_TOKEN` | Almacén público para nuevas fotos, historias y cambios de ubicación |
 | `INBOX_READ_WRITE_TOKEN` | Almacén Blob **privado** separado para los mensajes y sus adjuntos |
 | `INSTAGRAM_PUBLISH_ENABLED` | Activa la publicación automática con el valor `true`. Desactivada por defecto |
 | `INSTAGRAM_ACCESS_TOKEN` | Token de usuario de Instagram Login para la cuenta profesional de Liberty en ruta. Solo en el servidor de producción |
 
 Las sesiones duran ocho horas. Cerrar sesión retira la cookie de ese navegador. Cambiar cualquiera de las tres variables de acceso invalida todas las sesiones anteriores. Cada instancia limita los intentos de inicio de sesión y los envíos del formulario. Para un despliegue distribuido, conviene aplicar también límites en el perímetro.
+
+## Recuperar el acceso
+
+En `/admin`, abre «¿Has olvidado tu contraseña?» y pulsa «Enviar enlace». Solo el buzón configurado recibe el usuario y el enlace. Las solicitudes en el mismo bloque de cinco minutos comparten un envío. El enlace caduca en un máximo de 15 minutos. Al guardar la nueva contraseña se invalidan todas las sesiones y todos los enlaces anteriores. Vuelve a iniciar sesión con el usuario del correo.
+
+Para habilitarlo en Vercel, configura las tres variables de acceso, las cuatro de correo y origen, y `INBOX_READ_WRITE_TOKEN` de un almacén **privado** exclusivo de producción. Desactiva el seguimiento de clics de Resend para que conserve el fragmento del enlace. Aplica límites de envío en el perímetro. La recuperación no se ofrece en Preview. Los cambios de configuración en Vercel requieren un nuevo despliegue.
+
+El servidor guarda la sal y el hash scrypt en `auth/` del almacén privado o en `.data/auth/` en local. Cuando existe el registro, la contraseña inicial deja de dar acceso. Cambiar solo `ADMIN_PASSWORD` invalida sesiones, pero conserva la contraseña elegida por correo. Mantén el almacén, el usuario y las variables de acceso al desplegar de nuevo. Si cambias de almacén sin migrar el registro, se vuelve a usar la contraseña inicial. Para desactivar únicamente el envío, retira la clave de Resend.
 
 ## Contenido
 

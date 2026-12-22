@@ -1,3 +1,5 @@
+import BrandLoader from "@/components/BrandLoader";
+
 export default function LoadingStories() {
-  return <p role="status" className="text-body-md text-primary">Cargando historias…</p>;
+  return <BrandLoader label="Cargando historias…" />;
 }

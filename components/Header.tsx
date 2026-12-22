@@ -1,6 +1,6 @@
 import { CONTACT_ENABLED } from "@/lib/features";
 import { typography } from "@/components/typography";
-import logo from "@/resources/stitch_visual_storytelling_landing_page/captura_de_pantalla_2026_12_17_a_las_20_dd1d0e.png/screen.png";
+import logo from "@/resources/liberty.png";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -14,7 +14,7 @@ export default function Header({ active = "/" }: { active?: "/" | "/historias" |
             alt=""
             width={40}
             height={40}
-            className="w-10 h-10 md:w-11 md:h-11 rounded-full object-cover border border-outline-variant shrink-0"
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full object-cover shrink-0"
           />
           <div className="flex flex-col min-w-0">
             <span

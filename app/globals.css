@@ -242,3 +242,16 @@
   line-height: 1;
   pointer-events: none;
 }
+
+.brand-loader {
+  visibility: hidden;
+}
+
+body:has([data-brand-loading]:not([hidden] *)) > .brand-loader {
+  visibility: visible;
+  animation: brand-loader-start 1ms;
+}
+
+@keyframes brand-loader-start {
+  from, to { visibility: visible; }
+}

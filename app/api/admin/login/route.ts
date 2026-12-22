@@ -11,7 +11,8 @@ export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const username = form?.get("username");
   const password = form?.get("password");
-  const token = typeof username === "string" && typeof password === "string" && signIn(username, password);
+  const token = typeof username === "string" && typeof password === "string" && await signIn(username, password).catch(() => undefined);
+  if (token === undefined) return adminResponse(503, "No se pudo comprobar el acceso. Inténtalo más tarde.");
   if (!token) return adminResponse(401, "Usuario o contraseña incorrectos.");
 
   clearLoginAttempts(request.headers);

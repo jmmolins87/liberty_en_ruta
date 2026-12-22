@@ -56,7 +56,7 @@ it("sólo entrega la foto asociada al mensaje a miembros y prohíbe almacenarla 
   const request = new NextRequest("https://viaje.test/api/admin/adjuntos/" + id);
   const context = { params: Promise.resolve({ id }) };
   expect((await GET(request, context)).status).toBe(401);
-  request.cookies.set(sessionCookie.name, signIn(username, password)!);
+  request.cookies.set(sessionCookie.name, (await signIn(username, password))!);
   const response = await GET(request, context);
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("private, no-store");

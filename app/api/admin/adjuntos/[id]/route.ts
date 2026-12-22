@@ -4,7 +4,7 @@ import { privateFile } from "@/lib/storage";
 
 export async function GET(request: NextRequest, { params }: RouteContext<"/api/admin/adjuntos/[id]">) {
   const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
-  if (!isMember(request.cookies.get(sessionCookie.name)?.value)) return new Response(null, { status: 401, headers });
+  if (!await isMember(request.cookies.get(sessionCookie.name)?.value)) return new Response(null, { status: 401, headers });
   const { id } = await params;
   if (/^[a-f\d-]{36}$/.test(id)) {
     const data = await privateFile("attachments/" + id + ".webp").catch(() => null);

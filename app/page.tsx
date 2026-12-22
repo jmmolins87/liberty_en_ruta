@@ -1,3 +1,4 @@
+import BrandLoader from "@/components/BrandLoader";
 import { getStories } from "@/lib/stories";
 import { storyCovers } from "@/content/instagram";
 import Link from "next/link";
@@ -77,12 +78,12 @@ export default function Home() {
             </Suspense>
           }
           snapshot={
-            <Suspense fallback={<div className="aspect-square rounded-xl bg-surface-container-low" />}>
+            <Suspense fallback={<div className="grid aspect-square place-items-center rounded-xl bg-surface-container-low"><BrandLoader label="Cargando historias…" /></div>}>
               <Snapshot />
             </Suspense>
           }
         />
-        <Suspense fallback={<p role="status" className="min-h-dvh p-section text-center">Cargando historias…</p>}>
+        <Suspense fallback={<div aria-hidden="true" className="min-h-dvh bg-surface-container-low" />}>
           <Landing />
         </Suspense>
       </main>

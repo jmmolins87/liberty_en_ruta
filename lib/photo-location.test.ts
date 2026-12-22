@@ -20,7 +20,7 @@ async function lookup(latitude: string, longitude: string, member = true, origin
   const request = new NextRequest("https://ruta.test/api/admin/photo-location", {
     method: "POST", headers: { origin }, body: form,
   });
-  if (member) request.cookies.set(sessionCookie.name, signIn(username, password)!);
+  if (member) request.cookies.set(sessionCookie.name, (await signIn(username, password))!);
   request.headers.set("content-length", String((await request.clone().arrayBuffer()).byteLength));
   return POST(request);
 }

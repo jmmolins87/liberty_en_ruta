@@ -77,7 +77,7 @@ async function submit(body: FormData, member = true, source = origin) {
     method: "POST", headers: { origin: source }, body,
   });
   request.headers.set("content-length", String((await request.clone().arrayBuffer()).byteLength));
-  if (member) request.cookies.set(sessionCookie.name, signIn(user, password)!);
+  if (member) request.cookies.set(sessionCookie.name, (await signIn(user, password))!);
   return POST(request);
 }
 

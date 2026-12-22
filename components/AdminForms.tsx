@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import RecoveryForm from "@/components/RecoveryForm";
 import StoryFields from "@/components/StoryFields";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import type { InstagramResult } from "@/lib/instagram-publish";
@@ -59,8 +60,9 @@ function useAdminForm(endpoint: "login" | "logout" | "stories", onPublished?: (r
   return { busy, submit, message, expired };
 }
 
-export function AdminLogin({ enabled }: { enabled: boolean }) {
+export function AdminLogin({ enabled, recovery }: { enabled: boolean; recovery: boolean }) {
   const { busy, submit, message } = useAdminForm("login");
+  const [recovering, setRecovering] = useState(false);
   return (
     <section className={`${panel} mx-auto max-w-md`}>
       <svg className="mb-4 text-primary" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -76,6 +78,21 @@ export function AdminLogin({ enabled }: { enabled: boolean }) {
           <button className={action} disabled={busy}>{busy ? "Entrando…" : "Entrar"}</button>
         </form>
       ) : <p className="mt-4 text-on-surface-variant">El acceso de miembros está desactivado.</p>}
+      {enabled && (
+        <div className="mt-4 border-t border-outline-variant pt-2">
+          <button type="button" className="py-3 text-left text-label-lg text-primary hover:underline"
+            aria-expanded={recovering} aria-controls="recovery" onClick={() => setRecovering(!recovering)}>
+            ¿Has olvidado tu contraseña?
+          </button>
+          <div id="recovery" hidden={!recovering}>
+            {recovery ? <RecoveryForm action="request" /> : (
+              <p className="text-body-md text-on-surface-variant">
+                La recuperación por correo aún no está configurada. Contacta con quien administra la web.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

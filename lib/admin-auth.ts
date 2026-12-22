@@ -1,5 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
+import { matchesPassword, passwordSnapshot } from "@/lib/admin-password";
+
 const secure = process.env.NODE_ENV === "production";
 const lifetime = 8 * 60 * 60;
 
@@ -28,28 +30,42 @@ function credentials() {
   if (!username || !password || password.trim().length < (localDemo() ? 4 : 12) ||
       !secret || Buffer.byteLength(secret.trim()) < 32) return null;
   // Changing any of the three settings invalidates existing sessions.
-  return { secret, key: digest(secret, JSON.stringify([username, password])) };
+  return { username, secret, key: digest(secret, JSON.stringify([username, password])) };
 }
 
 export function adminConfigured() {
   return credentials() !== null;
 }
 
-export function signIn(username: string, password: string) {
+export async function currentAccount() {
   const config = credentials();
   if (!config) return null;
-  const candidate = digest(config.secret, JSON.stringify([username.trim(), password]));
-  if (!timingSafeEqual(config.key, candidate)) return null;
+  const snapshot = await passwordSnapshot(config.username);
+  const key = snapshot.record ? digest(config.key, snapshot.record.hash) : config.key;
+  return { ...config, snapshot, key };
+}
+
+export async function signIn(username: string, password: string) {
+  const config = await currentAccount();
+  if (!config) return null;
+  if (config.snapshot.record) {
+    const valid = await matchesPassword(password, config.snapshot.record);
+    if (!valid || username.trim() !== config.username) return null;
+  } else {
+    const candidate = digest(config.secret, JSON.stringify([username.trim(), password]));
+    if (!timingSafeEqual(config.key, candidate)) return null;
+  }
 
   const payload = `${Date.now() + lifetime * 1000}.${randomBytes(24).toString("base64url")}`;
   return `${payload}.${digest(config.key, payload).toString("base64url")}`;
 }
 
-export function isMember(token: string | undefined) {
+export async function isMember(token: string | undefined) {
   if (!token || !/^\d{13}\.[\w-]{32}\.[\w-]{43}$/.test(token)) return false;
-  const config = credentials();
   const [expires, nonce, signature] = token.split(".");
-  if (!config || Number(expires) <= Date.now()) return false;
+  if (Number(expires) <= Date.now()) return false;
+  const config = await currentAccount().catch(() => null);
+  if (!config) return false;
   const expected = digest(config.key, `${expires}.${nonce}`).toString("base64url");
   return timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
 }
@@ -62,11 +78,11 @@ function loginKey(headers: Headers) {
 }
 
 export function clearLoginAttempts(headers: Headers) {
-  attempts.delete(loginKey(headers));
+  attempts.delete("login:" + loginKey(headers));
 }
 
-export function loginAllowed(headers: Headers) {
-  const key = loginKey(headers);
+export function loginAllowed(headers: Headers, scope: "login" | "request" | "reset" = "login") {
+  const key = scope + ":" + loginKey(headers);
   const now = Date.now();
   const current = attempts.get(key);
   if (current && current.until > now) return ++current.count <= 8;

@@ -123,11 +123,16 @@ function StoryHeader({ story }: { story: Story }) {
         {(coordinates || story.source) && (
           <div className="flex flex-wrap justify-between gap-gutter-sm mt-gutter-md pt-gutter-sm border-t border-outline-variant text-label-sm text-primary">
             {coordinates && (
-              <a className="py-gutter-xs hover:underline" href={`https://www.openstreetmap.org/?mlat=${coordinates.latitude}&mlon=${coordinates.longitude}#map=13/${coordinates.latitude}/${coordinates.longitude}`}>
-                Ver en el mapa ↗
+              <a className="py-gutter-xs hover:underline" target="_blank" rel="noopener noreferrer"
+                href={`https://www.openstreetmap.org/?mlat=${coordinates.latitude}&mlon=${coordinates.longitude}#map=13/${coordinates.latitude}/${coordinates.longitude}`}>
+                Ver en el mapa <span aria-hidden="true">↗</span><span className="sr-only"> (abre en otra pestaña)</span>
               </a>
             )}
-            {story.source && <a className="py-gutter-xs hover:underline" href={story.source}>Ver publicación en Instagram ↗</a>}
+            {story.source && (
+              <a className="py-gutter-xs hover:underline" href={story.source} target="_blank" rel="noopener noreferrer">
+                Ver publicación en Instagram <span aria-hidden="true">↗</span><span className="sr-only"> (abre en otra pestaña)</span>
+              </a>
+            )}
           </div>
         )}
       </div>

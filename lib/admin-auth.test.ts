@@ -15,25 +15,25 @@ beforeEach(() => {
   vi.stubEnv("ADMIN_LOCAL_DEMO", undefined);
 });
 
-it("solo admite la clave corta si se activa la demo de desarrollo local", () => {
+it("solo admite la clave corta si se activa la demo de desarrollo local", async () => {
   const short = password.slice(0, 4);
   vi.stubEnv("ADMIN_PASSWORD", short);
   vi.stubEnv("NODE_ENV", "development");
   expect(adminConfigured()).toBe(false);
   vi.stubEnv("ADMIN_LOCAL_DEMO", "true");
-  expect(signIn(username, password)).toBeNull();
-  const token = signIn(username, short);
-  expect(isMember(token!)).toBe(true);
+  expect(await signIn(username, password)).toBeNull();
+  const token = await signIn(username, short);
+  expect(await isMember(token!)).toBe(true);
   vi.stubEnv("VERCEL", "1");
   expect(adminConfigured()).toBe(false);
-  expect(isMember(token!)).toBe(false);
+  expect(await isMember(token!)).toBe(false);
   vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("VERCEL_ENV", "preview");
   expect(adminConfigured()).toBe(false);
   vi.stubEnv("VERCEL_ENV", undefined);
   vi.stubEnv("NODE_ENV", "production");
-  expect(signIn(username, short)).toBeNull();
-  expect(isMember(token!)).toBe(false);
+  expect(await signIn(username, short)).toBeNull();
+  expect(await isMember(token!)).toBe(false);
 });
 
 it("limita los envíos de la demo a orígenes locales", () => {
@@ -51,41 +51,41 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("rechaza configuraciones incompletas incluso si el visitante conoce la contraseña", () => {
-  const token = signIn(username, password);
+it("rechaza configuraciones incompletas incluso si el visitante conoce la contraseña", async () => {
+  const token = await signIn(username, password);
   vi.stubEnv("ADMIN_SESSION_SECRET", undefined);
   expect(adminConfigured()).toBe(false);
-  expect(signIn(username, password)).toBeNull();
-  expect(isMember(token!)).toBe(false);
+  expect(await signIn(username, password)).toBeNull();
+  expect(await isMember(token!)).toBe(false);
   vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
   vi.stubEnv("ADMIN_PASSWORD", password.slice(0, 10));
   expect(adminConfigured()).toBe(false);
 });
 
-it("exige ambas credenciales y firma sesiones distintas, opacas y caducables", () => {
+it("exige ambas credenciales y firma sesiones distintas, opacas y caducables", async () => {
   vi.useFakeTimers();
   expect(adminConfigured()).toBe(true);
   expect(sessionCookie).toMatchObject({ httpOnly: true, sameSite: "strict", path: "/" });
-  expect(signIn(username, randomUUID())).toBeNull();
-  expect(signIn(randomUUID(), password)).toBeNull();
-  const token = signIn(username, password)!;
-  expect(isMember(token)).toBe(true);
+  expect(await signIn(username, randomUUID())).toBeNull();
+  expect(await signIn(randomUUID(), password)).toBeNull();
+  const token = (await signIn(username, password))!;
+  expect(await isMember(token)).toBe(true);
   expect(token).not.toContain(password);
-  expect(token).not.toBe(signIn(username, password));
-  expect(isMember(undefined)).toBe(false);
-  expect(isMember(token.slice(1))).toBe(false);
-  expect(isMember(token.slice(0, -1) + (token.endsWith("a") ? "b" : "a"))).toBe(false);
+  expect(token).not.toBe(await signIn(username, password));
+  expect(await isMember(undefined)).toBe(false);
+  expect(await isMember(token.slice(1))).toBe(false);
+  expect(await isMember(token.slice(0, -1) + (token.endsWith("a") ? "b" : "a"))).toBe(false);
   vi.advanceTimersByTime(sessionCookie.maxAge * 1000 - 1);
-  expect(isMember(token)).toBe(true);
+  expect(await isMember(token)).toBe(true);
   vi.advanceTimersByTime(1);
-  expect(isMember(token)).toBe(false);
+  expect(await isMember(token)).toBe(false);
 });
 
-it.each(["ADMIN_USERNAME", "ADMIN_PASSWORD", "ADMIN_SESSION_SECRET"])("invalida la sesión al rotar %s", (key) => {
-  const token = signIn(username, password)!;
-  expect(isMember(token)).toBe(true);
+it.each(["ADMIN_USERNAME", "ADMIN_PASSWORD", "ADMIN_SESSION_SECRET"])("invalida la sesión al rotar %s", async (key) => {
+  const token = (await signIn(username, password))!;
+  expect(await isMember(token)).toBe(true);
   vi.stubEnv(key, randomUUID());
-  expect(isMember(token)).toBe(false);
+  expect(await isMember(token)).toBe(false);
 });
 
 it("limita intentos por minuto sin confiar en IP declarada por el navegador", () => {

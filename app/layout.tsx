@@ -1,3 +1,4 @@
+import { BrandOverlay } from "@/components/BrandLoader";
 import type { Metadata } from "next";
 import { Crimson_Pro, Merriweather_Sans, Spline_Sans_Mono } from "next/font/google";
 import "./globals.css";
@@ -33,7 +34,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
       className={`${crimsonPro.variable} ${merriweatherSans.variable} ${splineSansMono.variable} h-full antialiased`}
     >
-      <body className="bg-surface text-on-surface font-body antialiased min-h-full flex flex-col">{children}</body>
+      <body className="bg-surface text-on-surface font-body antialiased min-h-full flex flex-col">
+        <BrandOverlay />
+        {children}
+      </body>
     </html>
   );
 }

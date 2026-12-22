@@ -45,6 +45,24 @@ test("cada publicación conserva su álbum, ubicación, enlace y orden de fotos"
   }
 });
 
+test("mapa e Instagram se abren en otra pestaña y conservan la historia", async ({ page, context }) => {
+  const story = `${gallery}/${first.slug}`;
+  await context.route(url => ["www.openstreetmap.org", "www.instagram.com"].includes(url.hostname),
+    route => route.fulfill({ contentType: "text/html", body: "<title>Destino externo</title>" }));
+  await page.goto(story);
+  for (const name of [/Ver en el mapa/, /Ver publicación en Instagram/]) {
+    const link = page.getByRole("tabpanel").getByRole("link", { name });
+    await expect(link).toHaveAttribute("target", "_blank");
+    const href = await link.getAttribute("href");
+    const [external] = await Promise.all([context.waitForEvent("page"), link.click()]);
+    await expect(external).toHaveURL(href!);
+    expect(await external.evaluate(() => window.opener === null && !document.referrer)).toBe(true);
+    await external.close();
+    await expect(page).toHaveURL(story);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(first.title);
+  }
+});
+
 test("teclado, historial, enlaces directos y accesibilidad", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${gallery}/${second.slug}`);

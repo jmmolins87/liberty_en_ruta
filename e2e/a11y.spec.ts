@@ -11,7 +11,7 @@ async function expectPointers(page: Page) {
   )).toEqual([]);
 }
 
-for (const path of ["/", "/historias", "/historias/orihuela-del-tremedal", ...(CONTACT_ENABLED ? ["/contacto"] : []), "/admin"]) {
+for (const path of ["/", "/historias", "/historias/orihuela-del-tremedal", ...(CONTACT_ENABLED ? ["/contacto"] : []), "/admin", "/admin/restablecer"]) {
   test("accesibilidad de " + path, async ({ page }) => {
     await page.route(url => url.hostname.endsWith(".vercel-storage.com") ||
       (url.pathname === "/_next/image" && /^https?:/.test(url.searchParams.get("url") ?? "")),

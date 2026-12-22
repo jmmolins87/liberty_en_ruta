@@ -5,5 +5,5 @@ import { isMember, sessionCookie } from "@/lib/admin-auth";
 
 export async function requireMember() {
   await io();
-  if (!isMember((await cookies()).get(sessionCookie.name)?.value)) redirect("/admin");
+  if (!await isMember((await cookies()).get(sessionCookie.name)?.value)) redirect("/admin");
 }
