@@ -30,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es"
+      data-scroll-behavior="smooth"
       className={`${crimsonPro.variable} ${merriweatherSans.variable} ${splineSansMono.variable} h-full antialiased`}
     >
       <body className="bg-surface text-on-surface font-body antialiased min-h-full flex flex-col">{children}</body>

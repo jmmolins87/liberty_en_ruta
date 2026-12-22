@@ -1,5 +1,6 @@
 allowBuilds:
   esbuild: true
+  exifreader: false
 minimumReleaseAgeExclude:
   - '@next/env@16.5.3'
   - '@next/eslint-plugin-next@16.5.3'

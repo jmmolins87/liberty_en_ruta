@@ -1,9 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  serverExternalPackages: ["cities.json"],
+  outputFileTracingExcludes: {
+    "/*": ["./.data/**/*", "./.env.local"],
+    "next-server": ["./.data/**/*", "./.env.local"],
+  },
   experimental: {
     agentFeedback: true,
+    serverActions: { bodySizeLimit: "4mb" },
   },
   cacheComponents: true,
   partialPrefetching: true,

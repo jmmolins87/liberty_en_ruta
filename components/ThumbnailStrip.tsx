@@ -1,17 +1,17 @@
+import StoryCardCarousel from "@/components/StoryCardCarousel";
 import { typography } from "@/components/typography";
 import Image from "next/image";
 import type { LandingStory } from "@/lib/landing-stories";
 
 export default function ThumbnailStrip({ stories }: { stories: LandingStory[] }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+    <StoryCardCarousel>
       {stories.map((story, i) => (
-        <button
+        <a
           key={story.slug}
-          type="button"
-          data-jump={i}
-          aria-current={i === 0}
-          className={`group h-full text-left rounded-lg p-gutter-sm flex items-center gap-gutter-md bg-surface-container-lowest hover:bg-surface-container transition-colors duration-state-change ease-state-change border hover:border-primary ${i === 0 ? "border-primary" : "border-outline-variant"}`}
+          href={`/historias/${story.slug}`}
+          data-story-link={i}
+          className="group snap-start focus-visible:-outline-offset-4 min-w-0 [overflow-wrap:anywhere] h-full text-left rounded-lg p-gutter-sm flex items-center gap-gutter-md bg-surface-container-lowest hover:bg-surface-container transition-colors duration-state-change ease-state-change border hover:border-primary border-outline-variant"
         >
           <span className="relative w-16 h-12 rounded overflow-hidden shrink-0">
             <Image
@@ -25,15 +25,15 @@ export default function ThumbnailStrip({ stories }: { stories: LandingStory[] })
             />
           </span>
           <span className="flex flex-col min-w-0">
-            <span className="font-mono text-mono-sm text-on-surface-variant group-aria-current:text-primary" {...typography("mono-sm")}>
-              {String(i + 1).padStart(2, "0")} · {story.region}
+            <span className="font-mono text-mono-sm text-on-surface-variant" {...typography("mono-sm")}>
+              {String(i + 1).padStart(2, "0")} · {story.region || story.dateLabel}
             </span>
             <span className="font-body text-label-lg text-on-surface" {...typography("label-lg")}>
               {story.title}
             </span>
           </span>
-        </button>
+        </a>
       ))}
-    </div>
+    </StoryCardCarousel>
   );
 }

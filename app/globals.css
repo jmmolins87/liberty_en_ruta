@@ -163,6 +163,18 @@
 }
 
 @layer base {
+  :where(a[href], button, summary, [role="button"], [role="link"],
+    input[type="button"], input[type="submit"], input[type="reset"], input[type="image"]),
+  input[type="file"]::file-selector-button {
+    cursor: pointer;
+  }
+
+  :where(button, input):disabled,
+  input[type="file"]:disabled::file-selector-button,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
@@ -170,19 +182,41 @@
   }
 }
 
-/* Keep the grid sized to its tallest story while hiding inactive content. */
-@layer base {
-  [data-slide-index][hidden] {
-    display: block !important;
-    visibility: hidden;
-    pointer-events: none;
-  }
+#story-cards {
+  --card-gap: 1rem;
+  column-gap: var(--card-gap);
+  grid-auto-columns: calc((100% + var(--card-gap)) / var(--cards) - var(--card-gap));
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-slide-index][hidden] {
-    transform: translateX(1rem);
+  html:has(#carrusel-historias) { scroll-behavior: smooth; }
+
+  [data-direction="previous"] { --slide-offset: -6%; }
+  [data-direction] [data-slide-index]:not([hidden]) {
+    animation: story-arrive var(--duration-carousel-slide) var(--ease-carousel-slide);
   }
+
+  [data-component-type="button"], [data-story-link] {
+    transition-property: background-color, border-color, color, transform;
+  }
+  [data-component-type="button"]:active, [data-story-link]:active {
+    transform: scale(.97);
+  }
+  [data-component-type="button"] [data-icon] {
+    transition: transform var(--duration-state-change) var(--ease-surface-enter);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    a[href="#carrusel-historias"]:hover { transform: translateY(-2px); }
+    a:hover [data-icon="arrow_downward"] { transform: translateY(3px); }
+    :is(a, button):hover [data-icon="arrow_forward"] { transform: translateX(3px); }
+    button:hover [data-icon="arrow_back"] { transform: translateX(-3px); }
+    [data-story-link]:hover { transform: translateY(-3px); }
+  }
+}
+
+@keyframes story-arrive {
+  from { opacity: .25; transform: translateX(var(--slide-offset, 6%)); }
 }
 
 /* A focus ring must be visible from the first frame. */

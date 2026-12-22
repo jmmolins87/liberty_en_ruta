@@ -1,47 +1,67 @@
-import { latestPublications } from "@/content/instagram";
-import { Suspense } from "react";
+import { getStories } from "@/lib/stories";
+import { storyCovers } from "@/content/instagram";
+import Link from "next/link";
+import { cache, Suspense } from "react";
 import { connection } from "next/server";
 import Header from "@/components/Header";
-import Hero from "@/components/Hero";
+import FeaturedSnapshot from "@/components/FeaturedSnapshot";
+import Hero, { HeroStats } from "@/components/Hero";
 import ThumbnailStrip from "@/components/ThumbnailStrip";
 import Footer from "@/components/Footer";
 import Carousel from "@/components/Carousel";
-import { fetchLandingStories } from "@/lib/landing-stories";
 
-async function loadStories() {
+const loadStories = cache(async () => {
   await connection();
-  const origin = process.env.PAYLOAD_URL;
-  if (!origin) return latestPublications();
   try {
-    return await fetchLandingStories(origin);
+    const catalog = await getStories();
+    return {
+      stories: storyCovers(catalog),
+      latestPhotos: catalog[0]?.photos.map(({ url, alt }) => ({ url, alt })) ?? [],
+      photos: catalog.reduce((sum, story) => sum + story.photos.length, 0),
+    };
   } catch {
-    console.error("No se pudieron leer las historias publicadas de Payload.");
+    console.error("No se pudieron leer las historias publicadas.");
     return null;
   }
+});
+
+async function Stats() {
+  const data = await loadStories();
+  return data ? <HeroStats total={data.stories.length} photos={data.photos} /> : null;
+}
+
+async function Snapshot() {
+  const story = (await loadStories())?.stories[0];
+  return story ? <FeaturedSnapshot story={story} /> : null;
 }
 
 async function Landing() {
-  const stories = await loadStories();
+  const data = await loadStories();
+  const stories = data?.stories;
   return (
-    <>
-      <Hero stories={stories ?? []} />
-      <section
-        id="carrusel-historias"
-        className="scroll-mt-32 bg-surface-container-low border-y border-outline-variant py-section-lg"
-      >
-        <div className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin">
-          {stories?.length ? (
-            <Carousel stories={stories}>
-              <ThumbnailStrip stories={stories} />
-            </Carousel>
-          ) : (
-            <p role="status" className="font-body text-body-md">
-              {stories ? "Todavía no hay historias publicadas." : "No se han podido cargar las historias. Inténtalo más tarde."}
-            </p>
-          )}
-        </div>
-      </section>
-    </>
+    <section
+      id="carrusel-historias"
+      className="scroll-mt-32 bg-surface-container-low border-y border-outline-variant py-section-lg"
+    >
+      <div className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin">
+        {data && stories?.length ? (
+          <Carousel key={stories[0].slug} story={stories[0]} photos={data.latestPhotos}>
+            <ThumbnailStrip stories={stories} />
+            <Link
+              href="/historias"
+              className="self-center text-label-lg text-primary hover:underline underline-offset-4 flex flex-wrap items-center justify-center gap-2"
+            >
+              Ver las {stories.length} historias · {data.photos} fotografías
+              <span className="material-symbols-outlined" data-icon="arrow_forward" aria-hidden="true">&#xe5c8;</span>
+            </Link>
+          </Carousel>
+        ) : (
+          <p role="status" className="font-body text-body-md">
+            {stories ? "Todavía no hay historias publicadas." : "No se han podido cargar las historias. Inténtalo más tarde."}
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -50,7 +70,19 @@ export default function Home() {
     <div className="min-h-dvh flex flex-col">
       <Header />
       <main className="flex-1">
-        <Suspense fallback={<p role="status" className="p-section text-center">Cargando historias…</p>}>
+        <Hero
+          stats={
+            <Suspense fallback={<span className="h-10 w-56 rounded-full bg-surface-container-low" />}>
+              <Stats />
+            </Suspense>
+          }
+          snapshot={
+            <Suspense fallback={<div className="aspect-square rounded-xl bg-surface-container-low" />}>
+              <Snapshot />
+            </Suspense>
+          }
+        />
+        <Suspense fallback={<p role="status" className="min-h-dvh p-section text-center">Cargando historias…</p>}>
           <Landing />
         </Suspense>
       </main>

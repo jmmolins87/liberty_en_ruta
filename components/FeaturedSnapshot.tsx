@@ -5,12 +5,12 @@ import Image from "next/image";
 
 export default function FeaturedSnapshot({ story }: { story: LandingStory }) {
   return (
-    <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+    <a href={`/historias/${story.slug}`} className="group [overflow-wrap:anywhere] bg-surface-container-lowest hover:border-primary rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
       <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-surface-container-low">
         <Image
           src={story.image}
           alt={story.alt}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover motion-safe:transition-transform duration-carousel-slide motion-safe:group-hover:scale-[1.03]"
           fill
           sizes="(max-width: 768px) 100vw, 50vw"
           preload
@@ -38,6 +38,6 @@ export default function FeaturedSnapshot({ story }: { story: LandingStory }) {
           {story.coordinates}
         </span>
       </div>
-    </div>
+    </a>
   );
 }

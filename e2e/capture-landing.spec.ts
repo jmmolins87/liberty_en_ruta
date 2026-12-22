@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('capture landing page screenshot', async ({ page }) => {
   await page.goto(process.env.LANDING_URL ?? 'http://localhost:3000');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Siguiente historia' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Indicadores de foto' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: '/tmp/landing-capture.png', fullPage: true });
   console.log('Screenshot saved');

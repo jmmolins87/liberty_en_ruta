@@ -7,6 +7,8 @@ export type LandingStory = {
   description: string;
   distance?: string;
   publishedAt?: string;
+  startDate?: string;
+  endDate?: string;
   dateLabel?: string;
   image: string;
   alt: string;

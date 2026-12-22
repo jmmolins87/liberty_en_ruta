@@ -1,9 +1,10 @@
+import { CONTACT_ENABLED } from "@/lib/features";
 import { typography } from "@/components/typography";
 import logo from "@/resources/stitch_visual_storytelling_landing_page/captura_de_pantalla_2026_12_17_a_las_20_dd1d0e.png/screen.png";
 import Link from "next/link";
 import Image from "next/image";
 
-export default function Header({ active = "/" }: { active?: "/" | "/historias" }) {
+export default function Header({ active = "/" }: { active?: "/" | "/historias" | "/contacto" | "/admin" }) {
   return (
     <header className="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
       <div className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
@@ -35,7 +36,7 @@ export default function Header({ active = "/" }: { active?: "/" | "/historias" }
           {[
             ["/", "Inicio"],
             ["/historias", "Historias"],
-            ["/contacto", "Contacto"],
+            ...(CONTACT_ENABLED ? [["/contacto", "Contacto"]] : []),
           ].map(([href, label]) => (
             <Link
               key={href}

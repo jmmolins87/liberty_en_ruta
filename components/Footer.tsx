@@ -1,5 +1,6 @@
 import { typography } from "@/components/typography";
 import logo from "@/resources/stitch_visual_storytelling_landing_page/captura_de_pantalla_2026_12_17_a_las_20_dd1d0e.png/screen.png";
+import Link from "next/link";
 import Image from "next/image";
 
 export default function Footer() {
@@ -18,9 +19,12 @@ export default function Footer() {
             Liberty en ruta · Historias en autocaravana
           </p>
         </div>
-        <span className="font-mono text-mono-sm text-primary" {...typography("mono-sm")}>
-          @Liberty_en_ruta
-        </span>
+        <div className="flex items-center gap-gutter-md">
+          <Link className="text-label-lg text-on-surface-variant hover:underline" prefetch={false} href="/admin">Acceso privado</Link>
+          <a href="https://www.instagram.com/liberty_en_ruta/" rel="noreferrer" className="font-mono text-mono-sm text-primary hover:underline" {...typography("mono-sm")}>
+            @Liberty_en_ruta
+          </a>
+        </div>
       </div>
     </footer>
   );

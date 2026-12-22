@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Liberty en ruta
 
-## Getting Started
+Diario de viajes en autocaravana. Los puntos bajo la última historia permiten elegir qué foto ver en la portada. El carrusel de tarjetas «Historias en el camino» muestra cuatro historias en escritorio, dos en tablet y una en móvil. Las flechas avanzan un grupo y también se puede deslizar la fila o usar el teclado. Debajo están los totales de la [galería completa](http://localhost:3000/historias). Cada álbum importado conserva el orden de las fotos y su enlace de origen. La navegación pública funciona sin conexión a la API de Instagram.
 
-First, run the development server:
+## Desarrollo
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
+Usa Node 24, pnpm 12 y OpenSSL para el servidor HTTPS de pruebas.
+
+```sh
+pnpm install --frozen-lockfile
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+En [el panel privado](http://localhost:3000/admin), entra con el usuario y la contraseña de tu archivo local `.env.local`. Si faltan las variables de acceso, la autenticación queda deshabilitada. En un entorno nuevo hay que generar credenciales distintas de las de desarrollo.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Para una demostración temporal en desarrollo, `.env.development.local` permite sustituir el usuario y la contraseña y activar `ADMIN_LOCAL_DEMO=true`. Solo en desarrollo fuera de Vercel se admiten claves de al menos cuatro caracteres con esta opción. `pnpm dev` limita el servidor a este equipo en `127.0.0.1`. Retira las tres variables de ese archivo y reinicia el servidor para volver a la configuración habitual.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable de servidor | Uso |
+| --- | --- |
+| `ADMIN_USERNAME` | Identificador de la persona que publica |
+| `ADMIN_PASSWORD` | Contraseña aleatoria de al menos 12 caracteres |
+| `ADMIN_SESSION_SECRET` | Secreto aleatorio de al menos 32 bytes para firmar las sesiones |
+| `BLOB_READ_WRITE_TOKEN` | Almacén público para nuevas fotos, historias y cambios de ubicación |
+| `INBOX_READ_WRITE_TOKEN` | Almacén Blob **privado** separado para los mensajes y sus adjuntos |
+| `INSTAGRAM_PUBLISH_ENABLED` | Activa la publicación automática con el valor `true`. Desactivada por defecto |
+| `INSTAGRAM_ACCESS_TOKEN` | Token de usuario de Instagram Login para la cuenta profesional de Liberty en ruta. Solo en el servidor de producción |
 
-## Learn More
+Las sesiones duran ocho horas. Cerrar sesión retira la cookie de ese navegador. Cambiar cualquiera de las tres variables de acceso invalida todas las sesiones anteriores. Cada instancia limita los intentos de inicio de sesión y los envíos del formulario. Para un despliegue distribuido, conviene aplicar también límites en el perímetro.
 
-To learn more about Next.js, take a look at the following resources:
+## Contenido
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- La base importada está en `content/instagram-stories.json`. Contiene 12 publicaciones públicas, 69 fotos y 68 archivos distintos alojados en Blob. Las fechas son de publicación en UTC. Los textos se redactaron a partir del contenido disponible. Las coordenadas se obtuvieron de los lugares identificados y cada referencia conserva su fuente. Una publicación carece de ubicación.
+- En `/admin` puedes publicar una historia con una a diez fotos JPEG, PNG o WebP. El navegador comprime los archivos si el conjunto supera 4 MB. El servidor valida y normaliza las fotos antes de publicarlas. Se eliminan los metadatos de las nuevas subidas.
+- Al elegir las fotos, [ExifReader](https://github.com/mattiasw/ExifReader) lee los originales en el navegador antes de comprimirlos. La primera foto es la portada. El panel propone título, relato, fecha, lugar, provincia o región, coordenadas y descripción de cada foto. Puedes corregir o borrar cualquier propuesta. Tus cambios tienen prioridad aunque la lectura siga en curso. Si faltan datos, revisa los textos sugeridos a partir de los nombres de archivo y completa los campos obligatorios.
+- Si la foto de referencia tiene GPS y falta el lugar o la región, el panel envía solo las coordenadas al servidor privado de la web. Busca la localidad más cercana en un radio de 15 km sin consultar servicios externos. Revisa la sugerencia y borra ambas coordenadas si no quieres mostrar el punto en el mapa. Las imágenes se envían al pulsar «Publicar historia».
+- El catálogo de localidades procede de [GeoNames](https://www.geonames.org/) mediante [cities.json](https://github.com/lutangar/cities.json) con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Para España se prioriza la provincia y se eliminan prefijos como «Provincia de».
+- En `/admin/ubicaciones` puedes cambiar el lugar, la región y el punto del mapa. Deja ambas coordenadas vacías para retirarlo. Cada edición crea una revisión. Las revisiones anteriores de datos públicos siguen almacenadas. Para deshacer una edición, vuelve a guardar los valores previos.
+- Con `CONTACT_ENABLED = false` en `lib/features.ts`, Contacto queda fuera de la navegación, `/contacto` devuelve 404 y se rechazan los envíos. Al reactivarlo y volver a compilar, el formulario recibe propuestas privadas. Solo el miembro puede ver los mensajes en `/admin/mensajes`. Los envíos nunca se publican automáticamente.
+- Sin tokens, el servidor local escribe en `.data/`, excluido de Git. En Vercel, configura los dos almacenes por separado y las variables de acceso antes de publicar. No reutilices el almacén público para el buzón. La portada y la galería usan el mismo catálogo. El adaptador de lectura de Payload permanece aislado y no interviene en las rutas públicas.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Publicar también en Instagram
 
-## Deploy on Vercel
+1. Autoriza la cuenta profesional `@liberty_en_ruta` mediante [Instagram Login de Meta](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) con los permisos `instagram_business_basic` e `instagram_business_content_publish`.
+2. Configura `INSTAGRAM_ACCESS_TOKEN` como secreto de servidor y comprueba que el almacén público dispone de `BLOB_READ_WRITE_TOKEN`. Renueva el token de Meta antes de que caduque.
+3. Para activar la [publicación en el perfil](https://developers.facebook.com/documentation/instagram-platform/content-publishing), establece `INSTAGRAM_PUBLISH_ENABLED=true` en producción de Vercel y vuelve a desplegar. Para desactivarla, cambia el valor a `false` y vuelve a desplegar. El panel indica el destino antes del envío. Los formularios abiertos con la integración desactivada solo publican en la web.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Solo se procesan historias nuevas publicadas desde `/admin`. Tras guardar la historia en la web, el servidor comprueba el nombre de la cuenta y prepara una foto o un carrusel de hasta diez fotos en orden. Incluye el título, el lugar, la región y el relato con un máximo de 2200 caracteres. Meta recoge copias JPEG públicas temporales de Blob que el servidor intenta retirar al finalizar. Las ediciones y las historias anteriores quedan fuera de este flujo.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Si Instagram falla, la historia se conserva en la web. Ante una confirmación incierta, comprueba los dos destinos antes de repetir el envío. El servidor no reintenta la publicación automáticamente. La integración está desactivada en desarrollo, pruebas y despliegues de vista previa de Vercel.
+
+## Pruebas
+
+Con `pnpm dev` en el puerto 3000, ejecuta `pnpm test:gallery:dev` en otra terminal para detectar avisos de navegación de Next.js en la galería y el detalle. Esta prueba usa Chromium sin interceptar las peticiones, ya que desactivar la caché del navegador hace que Next.js omita la validación en desarrollo.
+
+```sh
+pnpm exec playwright install chromium firefox webkit
+pnpm test:all
+```
+
+Este comando ejecuta lint, tipos, Vitest con cobertura, compilación y Playwright con axe. Para repetir solo las pruebas de navegador tras compilar, usa `pnpm test:e2e`. Cada ejecución crea un servidor HTTPS de prueba en localhost, puerto 3199, con credenciales aleatorias, un certificado efímero y un directorio aislado en `.data/`. Las pruebas de almacenamiento remoto simulan Blob.
