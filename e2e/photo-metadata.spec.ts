@@ -47,7 +47,8 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
     ["Provincia o región", "Teruel", "Aragón"],
     ["Latitud (opcional)", "40.55", "40.6"],
     ["Longitud (opcional)", "-1.65", "-1.7"],
-    ["Fecha del viaje (opcional)", "2026-09-17", "2026-09-18"],
+    ["Fecha de inicio", "2026-09-17", "2026-09-16"],
+    ["Fecha de fin", "2026-09-17", "2026-09-18"],
     ["Descripción de la foto 1", "Paseo por el pinar", "El sendero"],
     ["Descripción de la foto 2", "La vuelta al pueblo", "El pueblo"],
   ];
@@ -73,7 +74,7 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
   });
   await expect(page.getByRole("button", { name: "Publicar historia" })).toBeEnabled();
   await expect(page.getByLabel("Descripción de la foto 1")).toHaveValue("El pueblo");
-  for (const [label, , edit] of fields.slice(0, 7)) {
+  for (const [label, , edit] of fields.slice(0, 8)) {
     await expect(page.getByLabel(label, { exact: true })).toHaveValue(edit);
   }
 

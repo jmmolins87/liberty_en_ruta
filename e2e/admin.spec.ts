@@ -52,7 +52,8 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
   await page.getByLabel("Historia", { exact: true }).fill("El viaje de ida y vuelta.");
   await page.getByLabel("Lugar").fill("Cádiz");
   await page.getByLabel("Provincia o región").fill("Andalucía");
-  await page.getByLabel("Fecha del viaje").fill("2010-01-01");
+  await page.getByLabel("Fecha de inicio").fill("2010-01-01");
+  await page.getByLabel("Fecha de fin").fill("2010-01-01");
   await page.getByLabel("Latitud").fill("36,5");
   await page.getByLabel("Longitud").fill("-6.25");
   await page.getByLabel("Fotos", { exact: true }).setInputFiles([
