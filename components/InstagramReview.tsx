@@ -1,0 +1,123 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useState } from "react";
+import { useUploadApproval } from "@/components/UploadApproval";
+import type { InstagramPreview } from "@/lib/instagram-import";
+
+type Review = { items: InstagramPreview[]; skipped: number; truncated: boolean };
+const endpoint = "/api/admin/instagram";
+const control = "min-h-11 px-2 py-2 text-label-lg text-primary underline disabled:opacity-50";
+
+export default function InstagramReview() {
+  const [review, setReview] = useState<Review | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("Buscando novedades en Instagram…");
+  const [refresh, setRefresh] = useState(0);
+  const { approve, dialog } = useUploadApproval();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function check() {
+      try {
+        const response = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (!response.ok) {
+          setNotice("");
+          return setError(data.error || "No se pudo consultar Instagram.");
+        }
+        if (data.disabled) return setNotice("La sincronización con Instagram está desactivada.");
+        setReview(data);
+        setSelected(data.items.slice(0, 10).map((item: InstagramPreview) => item.key));
+        setNotice(data.items.length ? "" : "Sin historias nuevas para importar.");
+      } catch {
+        if (!controller.signal.aborted) {
+          setNotice("");
+          setError("No se pudo consultar Instagram. Puedes seguir utilizando el panel.");
+        }
+      }
+    }
+    void check();
+    return () => controller.abort();
+  }, [refresh]);
+
+  async function confirm() {
+    if (busy || !selected.length || !review) return;
+    const body = new FormData();
+    for (const key of selected) body.append("selection", key);
+    setBusy(true);
+    setError("");
+    try {
+      const result = await approve("import", body);
+      if (!result) return;
+      if ("error" in result) return setError(result.error);
+      const response = await fetch(endpoint, { method: "POST", body, headers: { "x-upload-approval": result.grant } });
+      const data = await response.json();
+      if (!response.ok) return setError(data.error);
+      const saved: string[] = data.saved;
+      setReview({ ...review, items: review.items.filter(item => !saved.includes(item.key)) });
+      setSelected(selected.filter(key => !saved.includes(key)));
+      setNotice("Historias añadidas a la web: " + saved.length + " de " + selected.length + ".");
+      if (saved.length !== selected.length) setError("Algunas historias no se guardaron. Revisa las fotos y vuelve a comprobar las novedades.");
+    } catch {
+      setError("Se perdió la conexión. Comprueba las novedades antes de volver a importar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-label="Novedades de Instagram" className="mb-6 grid gap-3 rounded-xl bg-surface-container-low p-4 text-body-md">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-headline text-title-lg">@liberty_en_ruta</h2>
+        {(review || error) && <button type="button" className={control} disabled={busy} onClick={() => {
+          setReview(null);
+          setError("");
+          setNotice("Buscando novedades en Instagram…");
+          setRefresh(value => value + 1);
+        }}>Comprobar de nuevo</button>}
+      </div>
+      {notice && <p aria-live="polite">{notice}</p>}
+      {review?.truncated && <p>Solo se han podido revisar las primeras páginas de Instagram.</p>}
+      {Boolean(review?.skipped) && <p>Se han omitido {review?.skipped} entradas con vídeo, imágenes inaccesibles o álbumes incompatibles.</p>}
+      {review && review.items.length > 0 && <>
+        <p>¿Quieres añadir estas historias a la web? Se publicarán las que selecciones, sin modificar las anteriores. Las Stories seguirán en la web al caducar en Instagram.</p>
+        <p>Puedes elegir hasta diez por envío. Podrás completar la ubicación después.</p>
+        <div className="grid min-w-0 gap-3 max-h-[50dvh] overflow-y-auto p-1">
+          {review.items.map(item => (
+            <label key={item.key} className="flex items-start gap-3 rounded-md bg-surface-container-lowest p-3">
+              <input type="checkbox" className="mt-1 size-5 shrink-0 accent-primary" checked={selected.includes(item.key)}
+                disabled={busy || (selected.length >= 10 && !selected.includes(item.key))}
+                onChange={event => setSelected(event.target.checked ? [...selected, item.key] : selected.filter(key => key !== item.key))} />
+              <span className="grid min-w-0 flex-1 gap-2 [overflow-wrap:anywhere]">
+                <span className="text-label-lg">{item.kind} · {item.publishedAt.slice(0, 10)} · {item.images.length} {item.images.length === 1 ? "foto" : "fotos"}</span>
+                <strong>{item.title}</strong>
+                {item.summary !== item.title && <span className="whitespace-pre-line">{item.summary}</span>}
+                <span className="flex flex-wrap gap-2">
+                  {item.images.map((src, index) => <Image key={src} src={src} width={100} height={120} unoptimized
+                    referrerPolicy="no-referrer" alt={"Foto " + (index + 1) + " de " + item.title} className="rounded-md object-contain" />)}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={confirm} disabled={!selected.length || busy}
+            className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary disabled:opacity-50">
+            {busy ? "Esperando confirmación…" : "Importar selección (" + selected.length + ")"}
+          </button>
+          <button type="button" className={control} disabled={busy} onClick={() => {
+            setReview({ ...review, items: [] });
+            setError("");
+            setNotice("No se ha importado nada de esta selección.");
+          }}>Ahora no</button>
+        </div>
+      </>}
+      {error && <p role="alert" className="text-error">{error}</p>}
+      {dialog}
+    </section>
+  );
+}

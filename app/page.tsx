@@ -1,69 +1,93 @@
-import Image from "next/image";
+import BrandLoader from "@/components/BrandLoader";
+import { getStories } from "@/lib/stories";
+import { storyCovers } from "@/content/instagram";
+import Link from "next/link";
+import { cache, Suspense } from "react";
+import { connection } from "next/server";
+import Header from "@/components/Header";
+import FeaturedSnapshot from "@/components/FeaturedSnapshot";
+import Hero, { HeroStats } from "@/components/Hero";
+import ThumbnailStrip from "@/components/ThumbnailStrip";
+import Footer from "@/components/Footer";
+import Carousel from "@/components/Carousel";
+
+const loadStories = cache(async () => {
+  await connection();
+  try {
+    const catalog = await getStories();
+    return {
+      stories: storyCovers(catalog),
+      latestPhotos: catalog[0]?.photos.map(({ url, alt }) => ({ url, alt })) ?? [],
+      photos: catalog.reduce((sum, story) => sum + story.photos.length, 0),
+    };
+  } catch {
+    console.error("No se pudieron leer las historias publicadas.");
+    return null;
+  }
+});
+
+async function Stats() {
+  const data = await loadStories();
+  return data ? <HeroStats total={data.stories.length} photos={data.photos} /> : null;
+}
+
+async function Snapshot() {
+  const story = (await loadStories())?.stories[0];
+  return story ? <FeaturedSnapshot story={story} /> : null;
+}
+
+async function Landing() {
+  const data = await loadStories();
+  const stories = data?.stories;
+  return (
+    <section
+      id="carrusel-historias"
+      className="scroll-mt-32 bg-surface-container-low border-y border-outline-variant py-section-lg"
+    >
+      <div className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin">
+        {data && stories?.length ? (
+          <Carousel key={stories[0].slug} story={stories[0]} photos={data.latestPhotos}>
+            <ThumbnailStrip stories={stories} />
+            <Link
+              href="/historias"
+              className="self-center text-label-lg text-primary hover:underline underline-offset-4 flex flex-wrap items-center justify-center gap-2"
+            >
+              Ver las {stories.length} historias · {data.photos} fotografías
+              <span className="material-symbols-outlined" data-icon="arrow_forward" aria-hidden="true">&#xe5c8;</span>
+            </Link>
+          </Carousel>
+        ) : (
+          <p role="status" className="font-body text-body-md">
+            {stories ? "Todavía no hay historias publicadas." : "No se han podido cargar las historias. Inténtalo más tarde."}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="min-h-dvh flex flex-col">
+      <Header />
+      <main className="flex-1">
+        <Hero
+          stats={
+            <Suspense fallback={<span className="h-10 w-56 rounded-full bg-surface-container-low" />}>
+              <Stats />
+            </Suspense>
+          }
+          snapshot={
+            <Suspense fallback={<div className="grid aspect-square place-items-center rounded-xl bg-surface-container-low"><BrandLoader label="Cargando historias…" /></div>}>
+              <Snapshot />
+            </Suspense>
+          }
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        <Suspense fallback={<div aria-hidden="true" className="min-h-dvh bg-surface-container-low" />}>
+          <Landing />
+        </Suspense>
       </main>
+      <Footer />
     </div>
   );
 }

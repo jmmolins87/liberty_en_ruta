@@ -1,0 +1,418 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Galería de Historia — Liberty en ruta</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#005284',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0E6BA8',
+        'on-primary-container': '#D5E8FF',
+        'secondary': '#306C00',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#ADF67D',
+        'on-secondary-container': '#337201',
+        'tertiary': '#6C4700',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#8C5D00',
+        'on-tertiary-container': '#FFE1BB',
+        'sun-amber': '#F4A922',
+        'meadow-green': '#5C9E31',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'background': '#F5FAFF',
+        'on-background': '#121D24',
+        'surface': '#F5FAFF',
+        'surface-dim': '#D0DBE5',
+        'surface-bright': '#F5FAFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EAF5FF',
+        'surface-container': '#E4EFF9',
+        'surface-container-high': '#DEEAF3',
+        'surface-container-highest': '#D9E4ED',
+        'on-surface': '#121D24',
+        'surface-variant': '#DCE3EE',
+        'on-surface-variant': '#404750',
+        'outline': '#717881',
+        'outline-variant': '#C0C7D1',
+        'inverse-surface': '#273239',
+        'inverse-on-surface': '#E7F2FC',
+        'inverse-primary': '#99CBFF',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'section-lg': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Merriweather Sans"', 'sans-serif'],
+        'body': ['"Merriweather Sans"', 'sans-serif'],
+        'label': ['"Merriweather Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-lg': ['17px', { lineHeight: '27px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'carousel-slide': '300ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'carousel-slide': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'carousel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Merriweather+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+      <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+        <a href="../landing/Landing.html" class="flex items-center gap-gutter-sm md:gap-gutter-md group min-w-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAf9t_1ggMCV-UlzTZxbBVjvWJdQ6vOPSLGs7rlvWQo-odSSl5IefC56ZwdxxEJybgxYsElJzIttLUscA3YSJ-VjuyUeLYlSr8L21TA8HXkpAWcdelXKIzzAN4WmEDG2zubarY5E4qfjSsk2uK0iOwiL1IhSJhBio-osczMNXsAYigAPy4QgBPqICB0Xy9S27u7Uvx_l5CbYyAHK7fCVS_1qoWFYnclpIZjtufhYBvvXG3c0v2XMnVEFQ" alt="Logotipo Liberty en ruta" class="w-10 h-10 md:w-11 md:h-11 rounded-full object-cover border border-outline-variant shrink-0">
+          <div class="flex flex-col min-w-0">
+            <span class="font-headline text-title-md md:text-title-lg text-on-surface group-hover:text-primary transition-colors duration-state-change" data-design-text-token="title-lg">Liberty en ruta</span>
+            <span class="hidden sm:block font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">@Liberty_en_ruta</span>
+          </div>
+        </a>
+
+        <nav aria-label="Navegación principal" class="flex items-center gap-gutter-xs md:gap-gutter-md shrink-0">
+          <a href="../landing/Landing.html" class="px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-body text-label-lg transition-colors duration-state-change whitespace-nowrap" data-design-text-token="label-lg">Inicio</a>
+          <a href="../story-gallery/HistoriaGaleria.html" aria-current="page" class="px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full bg-primary text-on-primary font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Historias</a>
+          <a href="../contact/ContactoParticipacion.html" class="px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-body text-label-lg transition-colors duration-state-change whitespace-nowrap" data-design-text-token="label-lg">Contacto</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-section flex flex-col gap-gutter-xl">
+
+        <!-- Contextual Back Bar & Story Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <a href="../landing/Landing.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-surface-container-lowest text-primary border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">Volver al inicio</span>
+          </a>
+
+          <div role="tablist" aria-label="Seleccionar historia" class="flex flex-wrap items-center gap-gutter-sm">
+            <button type="button" role="tab" aria-selected="true" data-story-tab="costa-da-morte" class="px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-body text-label-sm transition-colors duration-state-change">
+              Costa da Morte
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-story-tab="pirineos-aragoneses" class="px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:border-primary font-body text-label-sm transition-colors duration-state-change">
+              Pirineos Aragoneses
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-story-tab="algarve-atlantico" class="px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:border-primary font-body text-label-sm transition-colors duration-state-change">
+              Algarve Atlántico
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-story-tab="picos-de-europa" class="px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:border-primary font-body text-label-sm transition-colors duration-state-change">
+              Picos de Europa
+            </button>
+          </div>
+        </div>
+
+        <!-- Story Header -->
+        <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-lg md:p-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-end">
+          <div class="lg:col-span-8 flex flex-col gap-gutter-md">
+            <div class="inline-flex items-center self-start gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container">
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">location_on</span>
+              <span id="story-region" class="font-mono text-mono-sm" data-design-text-token="mono-sm">GALICIA · OCTUBRE 2025</span>
+            </div>
+
+            <h1 id="story-title" data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-headline text-display-lg-mobile md:text-display-lg text-on-surface text-balance">
+              Costa da Morte y sus faros
+            </h1>
+
+            <p id="story-summary" class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty" data-design-text-token="body-lg">
+              Cinco días recorriendo la costa gallega en autocaravana, siguiendo faros batidos por el viento, pinares frente al mar y atardeceres dorados desde la puerta lateral.
+            </p>
+          </div>
+
+          <div class="lg:col-span-4 grid grid-cols-3 gap-gutter-sm bg-surface-container-low rounded-lg p-gutter-md border border-outline-variant">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Distancia</span>
+              <span id="story-km" class="font-mono text-title-md text-primary tabular-nums" data-design-text-token="title-md">680 km</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Duración</span>
+              <span id="story-days" class="font-mono text-title-md text-primary tabular-nums" data-design-text-token="title-md">5 días</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Imágenes</span>
+              <span id="story-count" class="font-mono text-title-md text-primary tabular-nums" data-design-text-token="title-md">6 fotos</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Complete Photo Gallery Grid -->
+        <section aria-label="Todas las imágenes de la historia" class="flex flex-col gap-gutter-lg">
+          <div class="flex items-center justify-between gap-gutter-md">
+            <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">
+              Álbum completo de la ruta
+            </h2>
+            <span class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+              Pulsa cualquier imagen para ampliarla
+            </span>
+          </div>
+
+          <div id="gallery-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+            <!-- Populated cleanly with initial Costa da Morte cards and updated dynamically by story switcher -->
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-surface-container-lowest border-t border-outline-variant">
+      <div class="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-xl flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAf9t_1ggMCV-UlzTZxbBVjvWJdQ6vOPSLGs7rlvWQo-odSSl5IefC56ZwdxxEJybgxYsElJzIttLUscA3YSJ-VjuyUeLYlSr8L21TA8HXkpAWcdelXKIzzAN4WmEDG2zubarY5E4qfjSsk2uK0iOwiL1IhSJhBio-osczMNXsAYigAPy4QgBPqICB0Xy9S27u7Uvx_l5CbYyAHK7fCVS_1qoWFYnclpIZjtufhYBvvXG3c0v2XMnVEFQ" alt="Logotipo Liberty en ruta" class="w-9 h-9 rounded-full object-cover border border-outline-variant">
+          <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+            Liberty en ruta · Historias en autocaravana
+          </p>
+        </div>
+        <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Instagram @Liberty_en_ruta</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox" role="dialog" aria-modal="true" aria-label="Vista ampliada de fotografía" hidden class="fixed inset-0 z-50 bg-inverse-surface/90 flex items-center justify-center p-gutter-md md:p-gutter-xl">
+    <div class="bg-surface-container-lowest rounded-xl border border-outline-variant max-w-4xl w-full overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-outline-variant">
+        <span id="lightbox-stop" class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Parada 01</span>
+        <button type="button" id="lightbox-close" aria-label="Cerrar vista ampliada" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="bg-surface-container flex items-center justify-center max-h-[665px] overflow-hidden" data-stitch-vh="max-h-[665px]===max-h-[65vh]">
+        <img id="lightbox-img" src alt class="w-full h-full object-contain max-h-[665px]" data-stitch-vh="max-h-[665px]===max-h-[65vh]">
+      </div>
+      <div class="p-gutter-lg flex flex-col gap-gutter-xs">
+        <h3 id="lightbox-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md"></h3>
+        <p id="lightbox-caption" class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md"></p>
+      </div>
+    </div>
+  </div>
+
+  <script data-stitch-original-script="b77a373a823ed884===../../images/story_galicia_cliffs.jpg|||38b48287aa180680===../../images/story_galicia_lighthouse.jpg|||84dd340c13925329===../../images/story_galicia_campsite.jpg|||48724c87fa86477f===../../images/story_algarve_coast.jpg|||8c4d339a06eb047e===../../images/story_picos_meadow.jpg|||a7d55e0c0a282362===../../images/story_pyrenees_valley.jpg|||a7d55e0c0a282362===../../images/story_pyrenees_valley.jpg|||8c4d339a06eb047e===../../images/story_picos_meadow.jpg|||84dd340c13925329===../../images/story_galicia_campsite.jpg|||b77a373a823ed884===../../images/story_galicia_cliffs.jpg|||48724c87fa86477f===../../images/story_algarve_coast.jpg|||38b48287aa180680===../../images/story_galicia_lighthouse.jpg|||48724c87fa86477f===../../images/story_algarve_coast.jpg|||b77a373a823ed884===../../images/story_galicia_cliffs.jpg|||38b48287aa180680===../../images/story_galicia_lighthouse.jpg|||84dd340c13925329===../../images/story_galicia_campsite.jpg|||a7d55e0c0a282362===../../images/story_pyrenees_valley.jpg|||8c4d339a06eb047e===../../images/story_picos_meadow.jpg|||8c4d339a06eb047e===../../images/story_picos_meadow.jpg|||a7d55e0c0a282362===../../images/story_pyrenees_valley.jpg|||84dd340c13925329===../../images/story_galicia_campsite.jpg|||b77a373a823ed884===../../images/story_galicia_cliffs.jpg|||38b48287aa180680===../../images/story_galicia_lighthouse.jpg|||48724c87fa86477f===../../images/story_algarve_coast.jpg">
+    (function () {
+      var STORIES = {
+        'costa-da-morte': {
+          region: 'GALICIA · OCTUBRE 2025',
+          title: 'Costa da Morte y sus faros',
+          summary: 'Cinco días recorriendo la costa gallega en autocaravana, siguiendo faros batidos por el viento, pinares frente al mar y atardeceres dorados desde la puerta lateral.',
+          km: '680 km',
+          days: '5 días',
+          photos: [
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBRa3E9DPRCY_PyK7CBZq854NgK3nnaN4FnTM9h_A0rM_B2tN7t-p76MrJp9ZAGGVy5LtOOC5KeQjeQrsoVZOubxlzHMqL5Wk9lvcDeRg3P5IGc8pnGnMfJV1_w2j79nPfEtYpRNP5X-itY7b9lcxiJ-FTBhgzSw3w5lKS-zJlo3Xa_ljP-56QVcbfe5ZXnmSBaDnkSKXgwZ12o_1JnmOOdopZjQubZ55IWgMt9SzW6DSRL8ZrlWQSxU_Bla4M', stop: 'Parada 01', coords: '43°44\'N · 7°49\'O', title: 'Acantilados de Loiba', caption: 'Llegamos al caer la tarde para aparcar frente al Atlántico y ver cómo la luz dorada cubría el prado.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBWGtKPIt6zD5HYDJYgjoV0SjVJFcfLMTmgXZWnjaNqCFn3oBOzx5EA43Nn-7xJZby7Y2kvoAeh3A-WACWxxg53XU0jjSEeV6amOlxPj4ECwADOxCnNRfPWonvJsGIljwNadAb83wLGcqcWtb4tlHUZA77ig6pRppI1nuRqKwwiD3IwEvEb8mLx8Mt6bqfMp8O26ul6B3Ln8HaRLL3Zq9mhq8QpbmOly1GaOEyuaKn0EHNNW_t1GE1PI6bL0lZHoW1C', stop: 'Parada 02', coords: '43°09\'N · 9°13\'O', title: 'Faro de Cabo Vilán', caption: 'Olas rompiendo con fuerza contra la roca mientras el viento norte limpiaba el cielo de nubes.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrCUbC4O37val3b97yWi1pd_Oqptd4n2QN1lCF0kLGJdi8iGRAsfUcsUEd9DgJnAM2d9Ti4FrM5yMG39rlSO-NAlZoXzAmSjRvMMzoffcswj_JSJGSaYH4Hr4R5iWoVNEFIk0Xz19n6Dlaia3W3HFSf5YAXs2SrK5pUDrSwwFhnk8oQAf0cZjwPFZQR4Rloc2iDTIV69fws9tUK6SYElP0aa90GKZ5pTbgiU4RI8h9NPPY_Ljzn87pLKnKK55JGEUf0', stop: 'Parada 03', coords: '42°54\'N · 9°16\'O', title: 'Café entre pinos en Louro', caption: 'Desayuno tranquilo con la puerta abierta hacia el pinar costero antes de volver a la carretera.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDHJA9rWhG9GLOCZGnZdlJ-_l0vj-BmDW57-gjWoqvBK7itoL8SoRGy7X3u_W_y870HwoiPhJHEEhsRQV3VvOvyoFHQAPw08P3yDsSQJ3jJuTWBP9uisL2m1vTlypVbt98IMvAoeWfvCe8gK0YbdCdZTQWkzzBA1VxZPJuxpnxw1OtJtxST3ICsxU94RjgPM_YMLm7auJAT-Zzv3VmVQh18FHOl1pkx4f4GLY4NhrjnfbASHt07xNtz14imoPU', stop: 'Parada 04', coords: '42°53\'N · 9°16\'O', title: 'Última luz en Carnota', caption: 'Paseo al atardecer por la arena antes de preparar la cena dentro de la autocaravana.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDU3RbW2CcO-IEKegkTP9ebHxvsL7TYFsZWsrrRaslk7iDmjeS-BrNJpkHl3C2EbDIX1dklHrduyiGsAQSQC8Dif99ecSRClRgEZ3zEX8BGcCxJCwnzOPEc8wO5RgvOaqEfLNIVIhFs850cOYH_jNiWR9RfvyyWOvY_HBB6FPz7EDxGU9LSCELIsTIZ-3mvI3cu_MdJ01ghSgBLR-b15HrMlJrBlh82hvMM4ysL5RrU5FBlToHYe1Abn2CF-g', stop: 'Parada 05', coords: '43°20\'N · 8°49\'O', title: 'Prados de Caión', caption: 'Mañana húmeda y verde mirando al horizonte antes de emprender el regreso.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDQtwx0yfwdC_vapc4xz_6OGZQiOKK1Md3_-Arulq2W7t-SgPEMZe7QtFHaQehwHmoS1blxFu0DNbpIP7olcwiO8QgUrMV4f3fMa5YDmsiSvC7BCGsfDMVghdnWVBRGnEas-N3ihzTYU0AUJqLgypCQ9wTPImYMiv_VXPLxRbmPWRYXYUAnR-xMrCveWeUQiaZBtNFdUfXFcza-F9Sv5nX4bgGyyvcDSSE6fEt2nhweDTIv4RYlTUWG-iMS_Go7FA', stop: 'Parada 06', coords: '43°15\'N · 8°32\'O', title: 'Carretera interior de regreso', caption: 'Vuelta por carreteras secundarias rodeadas de eucaliptos y aldeas tranquilas.' }
+          ]
+        },
+        'pirineos-aragoneses': {
+          region: 'ARAGÓN · NOVIEMBRE 2025',
+          title: 'Pirineos Aragoneses en otoño',
+          summary: 'Puertos de montaña teñidos de ocre, ríos de deshielo en Ordesa y noches estrelladas bajo temperaturas frescas en altura.',
+          km: '890 km',
+          days: '6 días',
+          photos: [
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDQtwx0yfwdC_vapc4xz_6OGZQiOKK1Md3_-Arulq2W7t-SgPEMZe7QtFHaQehwHmoS1blxFu0DNbpIP7olcwiO8QgUrMV4f3fMa5YDmsiSvC7BCGsfDMVghdnWVBRGnEas-N3ihzTYU0AUJqLgypCQ9wTPImYMiv_VXPLxRbmPWRYXYUAnR-xMrCveWeUQiaZBtNFdUfXFcza-F9Sv5nX4bgGyyvcDSSE6fEt2nhweDTIv4RYlTUWG-iMS_Go7FA', stop: 'Parada 01', coords: '42°38\'N · 0°06\'O', title: 'Valle de Broto', caption: 'Subida lenta entre hayas y robles dorados con la autocaravana.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDU3RbW2CcO-IEKegkTP9ebHxvsL7TYFsZWsrrRaslk7iDmjeS-BrNJpkHl3C2EbDIX1dklHrduyiGsAQSQC8Dif99ecSRClRgEZ3zEX8BGcCxJCwnzOPEc8wO5RgvOaqEfLNIVIhFs850cOYH_jNiWR9RfvyyWOvY_HBB6FPz7EDxGU9LSCELIsTIZ-3mvI3cu_MdJ01ghSgBLR-b15HrMlJrBlh82hvMM4ysL5RrU5FBlToHYe1Abn2CF-g', stop: 'Parada 02', coords: '42°40\'N · 0°03\'O', title: 'Pradera de Ordesa', caption: 'Despertar con escarcha ligera y vistas limpias hacia las paredes calizas.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrCUbC4O37val3b97yWi1pd_Oqptd4n2QN1lCF0kLGJdi8iGRAsfUcsUEd9DgJnAM2d9Ti4FrM5yMG39rlSO-NAlZoXzAmSjRvMMzoffcswj_JSJGSaYH4Hr4R5iWoVNEFIk0Xz19n6Dlaia3W3HFSf5YAXs2SrK5pUDrSwwFhnk8oQAf0cZjwPFZQR4Rloc2iDTIV69fws9tUK6SYElP0aa90GKZ5pTbgiU4RI8h9NPPY_Ljzn87pLKnKK55JGEUf0', stop: 'Parada 03', coords: '42°42\'N · 0°16\'O', title: 'Mañana de café en Biescas', caption: 'Calor dentro de la cabina mientras fuera caían las primeras hojas del día.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBRa3E9DPRCY_PyK7CBZq854NgK3nnaN4FnTM9h_A0rM_B2tN7t-p76MrJp9ZAGGVy5LtOOC5KeQjeQrsoVZOubxlzHMqL5Wk9lvcDeRg3P5IGc8pnGnMfJV1_w2j79nPfEtYpRNP5X-itY7b9lcxiJ-FTBhgzSw3w5lKS-zJlo3Xa_ljP-56QVcbfe5ZXnmSBaDnkSKXgwZ12o_1JnmOOdopZjQubZ55IWgMt9SzW6DSRL8ZrlWQSxU_Bla4M', stop: 'Parada 04', coords: '42°45\'N · 0°24\'O', title: 'Mirador del Portalet', caption: 'Último rayo de sol sobre la cresta fronteriza antes de bajar al valle.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDHJA9rWhG9GLOCZGnZdlJ-_l0vj-BmDW57-gjWoqvBK7itoL8SoRGy7X3u_W_y870HwoiPhJHEEhsRQV3VvOvyoFHQAPw08P3yDsSQJ3jJuTWBP9uisL2m1vTlypVbt98IMvAoeWfvCe8gK0YbdCdZTQWkzzBA1VxZPJuxpnxw1OtJtxST3ICsxU94RjgPM_YMLm7auJAT-Zzv3VmVQh18FHOl1pkx4f4GLY4NhrjnfbASHt07xNtz14imoPU', stop: 'Parada 05', coords: '42°34\'N · 0°08\'E', title: 'Luz cálida en Aínsa', caption: 'Tarde dorada paseando por el casco antiguo tras aparcar a las afueras.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBWGtKPIt6zD5HYDJYgjoV0SjVJFcfLMTmgXZWnjaNqCFn3oBOzx5EA43Nn-7xJZby7Y2kvoAeh3A-WACWxxg53XU0jjSEeV6amOlxPj4ECwADOxCnNRfPWonvJsGIljwNadAb83wLGcqcWtb4tlHUZA77ig6pRppI1nuRqKwwiD3IwEvEb8mLx8Mt6bqfMp8O26ul6B3Ln8HaRLL3Zq9mhq8QpbmOly1GaOEyuaKn0EHNNW_t1GE1PI6bL0lZHoW1C', stop: 'Parada 06', coords: '42°31\'N · 0°12\'E', title: 'Embalse de Mediano', caption: 'Aguas tranquilas reflejando el cielo azul limpio del mediodía.' }
+          ]
+        },
+        'algarve-atlantico': {
+          region: 'PORTUGAL · SEPTIEMBRE 2025',
+          title: 'Acantilados del Algarve',
+          summary: 'Desde Sagres hasta Tavira buscando la última luz de la tarde sobre la piedra caliza dorada y el Atlántico en calma.',
+          km: '1.150 km',
+          days: '7 días',
+          photos: [
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDHJA9rWhG9GLOCZGnZdlJ-_l0vj-BmDW57-gjWoqvBK7itoL8SoRGy7X3u_W_y870HwoiPhJHEEhsRQV3VvOvyoFHQAPw08P3yDsSQJ3jJuTWBP9uisL2m1vTlypVbt98IMvAoeWfvCe8gK0YbdCdZTQWkzzBA1VxZPJuxpnxw1OtJtxST3ICsxU94RjgPM_YMLm7auJAT-Zzv3VmVQh18FHOl1pkx4f4GLY4NhrjnfbASHt07xNtz14imoPU', stop: 'Parada 01', coords: '37°00\'N · 8°56\'O', title: 'Punta de Sagres', caption: 'Atardecer naranja sobre los acantilados de piedra caliza frente al océano.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBRa3E9DPRCY_PyK7CBZq854NgK3nnaN4FnTM9h_A0rM_B2tN7t-p76MrJp9ZAGGVy5LtOOC5KeQjeQrsoVZOubxlzHMqL5Wk9lvcDeRg3P5IGc8pnGnMfJV1_w2j79nPfEtYpRNP5X-itY7b9lcxiJ-FTBhgzSw3w5lKS-zJlo3Xa_ljP-56QVcbfe5ZXnmSBaDnkSKXgwZ12o_1JnmOOdopZjQubZ55IWgMt9SzW6DSRL8ZrlWQSxU_Bla4M', stop: 'Parada 02', coords: '37°05\'N · 8°24\'O', title: 'Praia da Marinha', caption: 'Aparcamiento temprano para caminar por los senderos altos sobre el mar.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBWGtKPIt6zD5HYDJYgjoV0SjVJFcfLMTmgXZWnjaNqCFn3oBOzx5EA43Nn-7xJZby7Y2kvoAeh3A-WACWxxg53XU0jjSEeV6amOlxPj4ECwADOxCnNRfPWonvJsGIljwNadAb83wLGcqcWtb4tlHUZA77ig6pRppI1nuRqKwwiD3IwEvEb8mLx8Mt6bqfMp8O26ul6B3Ln8HaRLL3Zq9mhq8QpbmOly1GaOEyuaKn0EHNNW_t1GE1PI6bL0lZHoW1C', stop: 'Parada 03', coords: '37°01\'N · 8°59\'O', title: 'Cabo de San Vicente', caption: 'El faro más suroccidental de Europa vigilando el tráfico marítimo.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrCUbC4O37val3b97yWi1pd_Oqptd4n2QN1lCF0kLGJdi8iGRAsfUcsUEd9DgJnAM2d9Ti4FrM5yMG39rlSO-NAlZoXzAmSjRvMMzoffcswj_JSJGSaYH4Hr4R5iWoVNEFIk0Xz19n6Dlaia3W3HFSf5YAXs2SrK5pUDrSwwFhnk8oQAf0cZjwPFZQR4Rloc2iDTIV69fws9tUK6SYElP0aa90GKZ5pTbgiU4RI8h9NPPY_Ljzn87pLKnKK55JGEUf0', stop: 'Parada 04', coords: '37°08\'N · 7°39\'O', title: 'Desayuno en Tavira', caption: 'Brisa cálida desde la puerta lateral antes de cruzar hacia la isla.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDQtwx0yfwdC_vapc4xz_6OGZQiOKK1Md3_-Arulq2W7t-SgPEMZe7QtFHaQehwHmoS1blxFu0DNbpIP7olcwiO8QgUrMV4f3fMa5YDmsiSvC7BCGsfDMVghdnWVBRGnEas-N3ihzTYU0AUJqLgypCQ9wTPImYMiv_VXPLxRbmPWRYXYUAnR-xMrCveWeUQiaZBtNFdUfXFcza-F9Sv5nX4bgGyyvcDSSE6fEt2nhweDTIv4RYlTUWG-iMS_Go7FA', stop: 'Parada 05', coords: '37°15\'N · 8°35\'O', title: 'Sierra de Monchique', caption: 'Desvío por carretera de interior entre alcornoques y curvas suaves.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDU3RbW2CcO-IEKegkTP9ebHxvsL7TYFsZWsrrRaslk7iDmjeS-BrNJpkHl3C2EbDIX1dklHrduyiGsAQSQC8Dif99ecSRClRgEZ3zEX8BGcCxJCwnzOPEc8wO5RgvOaqEfLNIVIhFs850cOYH_jNiWR9RfvyyWOvY_HBB6FPz7EDxGU9LSCELIsTIZ-3mvI3cu_MdJ01ghSgBLR-b15HrMlJrBlh82hvMM4ysL5RrU5FBlToHYe1Abn2CF-g', stop: 'Parada 06', coords: '37°20\'N · 8°45\'O', title: 'Costa Vicentina', caption: 'Última parada verde y abierta antes de volver hacia el norte.' }
+          ]
+        },
+        'picos-de-europa': {
+          region: 'ASTURIAS Y CANTABRIA · AGOSTO 2025',
+          title: 'Picos de Europa entre niebla',
+          summary: 'Desfiladeros estrechos, prados verdes al alba y cafés calientes con vistas a las cumbres calizas del macizo central.',
+          km: '700 km',
+          days: '4 días',
+          photos: [
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDU3RbW2CcO-IEKegkTP9ebHxvsL7TYFsZWsrrRaslk7iDmjeS-BrNJpkHl3C2EbDIX1dklHrduyiGsAQSQC8Dif99ecSRClRgEZ3zEX8BGcCxJCwnzOPEc8wO5RgvOaqEfLNIVIhFs850cOYH_jNiWR9RfvyyWOvY_HBB6FPz7EDxGU9LSCELIsTIZ-3mvI3cu_MdJ01ghSgBLR-b15HrMlJrBlh82hvMM4ysL5RrU5FBlToHYe1Abn2CF-g', stop: 'Parada 01', coords: '43°16\'N · 4°59\'O', title: 'Lagos de Covadonga', caption: 'Niebla matinal levantándose poco a poco sobre las praderas verdes.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDQtwx0yfwdC_vapc4xz_6OGZQiOKK1Md3_-Arulq2W7t-SgPEMZe7QtFHaQehwHmoS1blxFu0DNbpIP7olcwiO8QgUrMV4f3fMa5YDmsiSvC7BCGsfDMVghdnWVBRGnEas-N3ihzTYU0AUJqLgypCQ9wTPImYMiv_VXPLxRbmPWRYXYUAnR-xMrCveWeUQiaZBtNFdUfXFcza-F9Sv5nX4bgGyyvcDSSE6fEt2nhweDTIv4RYlTUWG-iMS_Go7FA', stop: 'Parada 02', coords: '43°09\'N · 4°48\'O', title: 'Subida a Fuente Dé', caption: 'Carretera rodeada de bosque atlántico rumbo al circo glaciar.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrCUbC4O37val3b97yWi1pd_Oqptd4n2QN1lCF0kLGJdi8iGRAsfUcsUEd9DgJnAM2d9Ti4FrM5yMG39rlSO-NAlZoXzAmSjRvMMzoffcswj_JSJGSaYH4Hr4R5iWoVNEFIk0Xz19n6Dlaia3W3HFSf5YAXs2SrK5pUDrSwwFhnk8oQAf0cZjwPFZQR4Rloc2iDTIV69fws9tUK6SYElP0aa90GKZ5pTbgiU4RI8h9NPPY_Ljzn87pLKnKK55JGEUf0', stop: 'Parada 03', coords: '43°18\'N · 4°50\'O', title: 'Desayuno en Arenas de Cabrales', caption: 'Café recién hecho escuchando el río Cares desde la autocaravana.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBRa3E9DPRCY_PyK7CBZq854NgK3nnaN4FnTM9h_A0rM_B2tN7t-p76MrJp9ZAGGVy5LtOOC5KeQjeQrsoVZOubxlzHMqL5Wk9lvcDeRg3P5IGc8pnGnMfJV1_w2j79nPfEtYpRNP5X-itY7b9lcxiJ-FTBhgzSw3w5lKS-zJlo3Xa_ljP-56QVcbfe5ZXnmSBaDnkSKXgwZ12o_1JnmOOdopZjQubZ55IWgMt9SzW6DSRL8ZrlWQSxU_Bla4M', stop: 'Parada 04', coords: '43°25\'N · 4°45\'O', title: 'Mirador de Llanes', caption: 'Salto rápido a la costa cantábrica para ver caer la tarde.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBWGtKPIt6zD5HYDJYgjoV0SjVJFcfLMTmgXZWnjaNqCFn3oBOzx5EA43Nn-7xJZby7Y2kvoAeh3A-WACWxxg53XU0jjSEeV6amOlxPj4ECwADOxCnNRfPWonvJsGIljwNadAb83wLGcqcWtb4tlHUZA77ig6pRppI1nuRqKwwiD3IwEvEb8mLx8Mt6bqfMp8O26ul6B3Ln8HaRLL3Zq9mhq8QpbmOly1GaOEyuaKn0EHNNW_t1GE1PI6bL0lZHoW1C', stop: 'Parada 05', coords: '43°28\'N · 5°03\'O', title: 'Ribadesella', caption: 'Paseo por el espigón con el mar en calma al final del día.' },
+            { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDHJA9rWhG9GLOCZGnZdlJ-_l0vj-BmDW57-gjWoqvBK7itoL8SoRGy7X3u_W_y870HwoiPhJHEEhsRQV3VvOvyoFHQAPw08P3yDsSQJ3jJuTWBP9uisL2m1vTlypVbt98IMvAoeWfvCe8gK0YbdCdZTQWkzzBA1VxZPJuxpnxw1OtJtxST3ICsxU94RjgPM_YMLm7auJAT-Zzv3VmVQh18FHOl1pkx4f4GLY4NhrjnfbASHt07xNtz14imoPU', stop: 'Parada 06', coords: '43°22\'N · 4°30\'O', title: 'San Vicente de la Barquera', caption: 'Luz cálida de verano despidiendo el viaje por el norte.' }
+          ]
+        }
+      };
+
+      var grid = document.getElementById('gallery-grid');
+      var regionEl = document.getElementById('story-region');
+      var titleEl = document.getElementById('story-title');
+      var summaryEl = document.getElementById('story-summary');
+      var kmEl = document.getElementById('story-km');
+      var daysEl = document.getElementById('story-days');
+      var countEl = document.getElementById('story-count');
+      var tabs = document.querySelectorAll('[data-story-tab]');
+
+      var lightbox = document.getElementById('lightbox');
+      var lightboxImg = document.getElementById('lightbox-img');
+      var lightboxStop = document.getElementById('lightbox-stop');
+      var lightboxTitle = document.getElementById('lightbox-title');
+      var lightboxCaption = document.getElementById('lightbox-caption');
+      var lightboxClose = document.getElementById('lightbox-close');
+
+      function openLightbox(photo) {
+        lightboxImg.src = photo.src;
+        lightboxImg.alt = photo.title;
+        lightboxStop.textContent = photo.stop + ' · ' + photo.coords;
+        lightboxTitle.textContent = photo.title;
+        lightboxCaption.textContent = photo.caption;
+        lightbox.removeAttribute('hidden');
+      }
+
+      if (lightboxClose) {
+        lightboxClose.addEventListener('click', function () {
+          lightbox.setAttribute('hidden', '');
+        });
+      }
+      if (lightbox) {
+        lightbox.addEventListener('click', function (e) {
+          if (e.target === lightbox) lightbox.setAttribute('hidden', '');
+        });
+      }
+
+      function renderStory(slug) {
+        var story = STORIES[slug] || STORIES['costa-da-morte'];
+        regionEl.textContent = story.region;
+        titleEl.textContent = story.title;
+        summaryEl.textContent = story.summary;
+        kmEl.textContent = story.km;
+        daysEl.textContent = story.days;
+        countEl.textContent = story.photos.length + ' fotos';
+
+        tabs.forEach(function (tab) {
+          var active = tab.getAttribute('data-story-tab') === slug;
+          tab.setAttribute('aria-selected', active ? 'true' : 'false');
+          tab.className = active
+            ? 'px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-body text-label-sm transition-colors duration-state-change'
+            : 'px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:border-primary font-body text-label-sm transition-colors duration-state-change';
+        });
+
+        grid.innerHTML = '';
+        story.photos.forEach(function (photo) {
+          var card = document.createElement('article');
+          card.setAttribute('data-component-id', 'card-elevated');
+          card.setAttribute('data-component-type', 'card');
+          card.setAttribute('data-component-variant', 'elevated');
+          card.className = 'h-full bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col hover:border-primary transition-colors duration-state-change cursor-pointer';
+
+          card.innerHTML =
+            '<div class="aspect-[4/3] bg-surface-container-low overflow-hidden">' +
+              '<img src="' + photo.src + '" alt="' + photo.title + '" class="w-full h-full object-cover" />' +
+            '</div>' +
+            '<div class="p-gutter-lg flex flex-col gap-gutter-sm flex-1">' +
+              '<header class="flex items-center justify-between gap-gutter-sm">' +
+                '<span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">' + photo.stop + '</span>' +
+                '<span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">' + photo.coords + '</span>' +
+              '</header>' +
+              '<h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">' + photo.title + '</h3>' +
+              '<p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">' + photo.caption + '</p>' +
+            '</div>';
+
+          card.addEventListener('click', function () {
+            openLightbox(photo);
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          renderStory(tab.getAttribute('data-story-tab'));
+        });
+      });
+
+      var params = new URLSearchParams(window.location.search);
+      var initialSlug = params.get('story');
+      renderStory(STORIES[initialSlug] ? initialSlug : 'costa-da-morte');
+    })();
+  </script>
+
+
+</body></html>

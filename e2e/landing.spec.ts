@@ -1,0 +1,271 @@
+import stories from "../content/instagram-stories.json";
+import { readFile } from "node:fs/promises";
+import { CONTACT_ENABLED } from "../lib/features";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const landing = new URL(process.env.LANDING_URL ?? "http://localhost:3000");
+const [latest] = stories;
+const total = latest.photos.length;
+
+async function openLanding(page: Page) {
+  // Keep the original markup and responsive sizing, isolating remote media.
+  await page.route(
+    (url) => url.origin !== landing.origin ||
+      (url.pathname === "/_next/image" && /^https?:/.test(url.searchParams.get("url") ?? "")),
+    (route) => {
+      if (route.request().resourceType() === "stylesheet") {
+        return route.fulfill({ contentType: "text/css", body: "" });
+      }
+      return route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"/>',
+      });
+    },
+  );
+  await page.goto(landing.href);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Viajar sin prisas, despertar frente al horizonte",
+  );
+}
+
+async function expectPhoto(page: Page, number: number) {
+  const carousel = page.getByRole("region", { name: "Fotos de la última historia" });
+  await expect(carousel.locator("[data-slide-index]:visible")).toHaveCount(1);
+  const slide = carousel.getByRole("group", { name: `${number} de ${total}`, exact: true });
+  const photo = latest.photos[number - 1];
+  const image = slide.getByRole("img", { name: photo.alt, exact: true });
+  await expect(image).toBeVisible();
+  const source = new URL(await image.getAttribute("src") ?? "", landing);
+  expect(source.pathname === "/_next/image" ? source.searchParams.get("url") : source.href).toBe(photo.url);
+  await expect(carousel.getByRole("heading", { level: 3 })).toHaveText(latest.title);
+  await expect(carousel.getByRole("link", { name: /Ver historia completa/ })).toHaveAttribute(
+    "href", "/historias/" + latest.slug,
+  );
+  await expect(page.locator("#carousel-counter")).toHaveCount(1);
+  await expect(page.locator("#carousel-counter")).toHaveText(
+    `Foto ${String(number).padStart(2, "0")} / ${String(total).padStart(2, "0")}`,
+  );
+  await expect(carousel.locator('[data-dot][aria-current="true"]')).toHaveAccessibleName("Foto " + number);
+  await expect(carousel.getByRole("slider")).toHaveCount(0);
+  await expect(carousel.getByRole("button")).toHaveCount(total);
+  const target = carousel.getByRole("button", { name: "Foto " + number, exact: true });
+  await expect.poll(async () => (await target.boundingBox())?.width).toBeGreaterThanOrEqual(32);
+  await expect.poll(async () => (await target.boundingBox())?.height).toBeGreaterThanOrEqual(32);
+}
+
+test("metadatos, navegación, portada y pie de página", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await openLanding(page);
+  await expect(page).toHaveTitle("Liberty en ruta — Diario de viajes en autocaravana");
+  const icon = page.locator('link[rel="icon"][href*="favicon.ico"]').first();
+  const href = await icon.getAttribute("href");
+  expect(href).toBeTruthy();
+  const favicon = await page.request.get(new URL(href!, landing).href);
+  expect(favicon.ok()).toBe(true);
+  expect((await favicon.body()).equals(await readFile("app/favicon.ico"))).toBe(true);
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.locator("meta[charset]")).toHaveAttribute("charset", /^utf-8$/i);
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    "content", /width=device-width,\s*initial-scale=1(?:\.0)?/,
+  );
+  const nav = page.getByRole("navigation", { name: "Navegación principal" });
+  await expect(nav.getByRole("link")).toHaveText(CONTACT_ENABLED ? ["Inicio", "Historias", "Contacto"] : ["Inicio", "Historias"]);
+  await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("DIARIO DE AUTOCARAVANA")).toBeVisible();
+  await expect(page.getByText("Última salida · Orihuela del Tremedal")).toBeVisible();
+  await expect(page.getByText("40.5504° N · 1.6499° O")).toHaveCount(2);
+  await expect(page.getByText("16 de diciembre de 2026")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("img").first()).toHaveAttribute("src", /DhB0a7ngH1n-01.jpg/);
+  expect(await page.evaluate(async () => (await document.fonts.load('20px "Material Symbols Outlined"')).length)).toBe(1);
+  const main = page.getByRole("main");
+  const totals = main.getByRole("group", { name: "Totales del diario" });
+  await expect(totals).toContainText(/12\s*historias/);
+  await expect(main.getByRole("link", { name: /Ver las 12 historias · 69 fotografías/ })).toHaveAttribute("href", "/historias");
+  await expect(totals).toContainText(/69\s*fotografías/);
+  await expect(main).not.toContainText(/3\.420\s*km/);
+  await page.getByRole("link", { name: "Explorar el carrusel" }).click();
+  await expect(page).toHaveURL(/#carrusel-historias$/);
+  await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+  const footer = page.getByRole("contentinfo");
+  await expect(footer).toContainText("Liberty en ruta · Historias en autocaravana");
+  await expect(footer).toContainText("@Liberty_en_ruta");
+  await footer.scrollIntoViewIfNeeded();
+  // Bring each group into view so browsers can load the offscreen thumbnails.
+  const next = page.getByRole("button", { name: "Historias siguientes" });
+  for (let start = 4; start < stories.length; start += 4) {
+    await next.click();
+    await expect.poll(() => visibleCards(page)).toContain(Math.min(start + 3, stories.length - 1));
+  }
+  await expect(next).toBeDisabled();
+  await expect.poll(() => page.locator("img:visible").evaluateAll((images) =>
+    images.filter((img) => img instanceof HTMLImageElement && !img.naturalWidth)
+      .map((img) => img.getAttribute("src")),
+  )).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("los puntos son el único control de las fotos de la última historia", async ({ page }) => {
+  await openLanding(page);
+  await expectPhoto(page, 1);
+  const controls = page.getByRole("group", { name: "Indicadores de foto" });
+  await expect(controls.getByRole("button")).toHaveCount(total);
+  await expect(page.getByRole("button", { name: /Foto (anterior|siguiente)/ })).toHaveCount(0);
+  for (const number of [2, 1, 3, 4, total, 1]) {
+    await controls.getByRole("button", { name: "Foto " + number, exact: true }).click();
+    await expectPhoto(page, number);
+  }
+});
+
+test("cada miniatura abre su álbum y el carrusel conserva la última historia", async ({ page }) => {
+  await openLanding(page);
+  const links = page.getByRole("navigation", { name: "Todas las historias" }).getByRole("link");
+  await expect(links).toHaveCount(stories.length);
+  for (const [i, story] of stories.entries()) {
+    await expect(links.nth(i)).toContainText(story.title);
+    await expect(links.nth(i)).toHaveAttribute("href", "/historias/" + story.slug);
+  }
+  await expectPhoto(page, 1);
+  await links.last().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(stories.at(-1)!.title);
+});
+
+test("los puntos se activan con Enter o espacio y conservan el foco visible", async ({ page, browserName }) => {
+  await openLanding(page);
+  await page.getByRole("link", { name: "Inicio" }).press("ArrowRight");
+  await expectPhoto(page, 1);
+  const previous = page.getByRole("button", { name: "Foto 1", exact: true });
+  const next = page.getByRole("button", { name: "Foto 2", exact: true });
+  await previous.focus();
+  // WebKit on macOS uses Option+Tab to include buttons in sequential navigation.
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(next).toBeFocused();
+  await expect(next).toHaveCSS("outline-width", "2px");
+  await expect(next).toHaveCSS("outline-offset", "2px");
+  await expect(next).toHaveCSS("outline-color", "rgb(0, 82, 132)");
+  await page.keyboard.press("Enter");
+  await expectPhoto(page, 2);
+  await expect(next).toBeFocused();
+  await previous.press("Space");
+  await expectPhoto(page, 1);
+  await expect(previous).toBeFocused();
+  await page.getByRole("link", { name: /Ver historia completa/ }).press("ArrowRight");
+  await expect(page.getByRole("link", { name: /Ver historia completa/ })).toBeFocused();
+  await expectPhoto(page, 1);
+});
+
+async function visibleCards(page: Page) {
+  const strip = page.getByRole("navigation", { name: "Todas las historias" });
+  return strip.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll("a")).flatMap((card, index) => {
+      const { left, right, top } = card.getBoundingClientRect();
+      if (right <= bounds.left + 1 || left >= bounds.right - 1) return [];
+      return left >= bounds.left - 1 && right <= bounds.right + 1 && Math.abs(top - bounds.top) <= 8
+        ? [index] : [-1];
+    });
+  });
+}
+
+for (const [width, columns] of [[375, 1], [768, 2], [1440, 4]]) {
+  test("distribución de portada y miniaturas a " + width + " px", async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openLanding(page);
+    const thumbnails = page.locator("[data-story-link]");
+    await expect(thumbnails).toHaveCount(stories.length);
+    // Streamed elements can exist in a hidden segment before React reveals them.
+    await expect(thumbnails.last()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const first = Array.from({ length: columns }, (_, i) => i);
+    await expect.poll(() => visibleCards(page)).toEqual(first);
+    const previous = page.getByRole("button", { name: "Historias anteriores" });
+    const next = page.getByRole("button", { name: "Historias siguientes" });
+    await page.getByRole("button", { name: "Foto 2", exact: true }).click();
+    await expectPhoto(page, 2);
+    await expect(previous).toBeDisabled();
+    await next.click();
+    await expect.poll(() => visibleCards(page)).toEqual(first.map(i => i + columns));
+    await previous.click();
+    await expect.poll(() => visibleCards(page)).toEqual(first);
+    await expectPhoto(page, 2);
+    const carousel = page.getByRole("region", { name: "Fotos de la última historia" });
+    const initialHeight = await carousel.evaluate((element) => element.getBoundingClientRect().height);
+    for (let i = 1; i <= total; i++) {
+      await carousel.getByRole("button", { name: "Foto " + i, exact: true }).click();
+      await expect(carousel.getByRole("group", { name: i + " de " + total, exact: true })).toBeVisible();
+      expect(await carousel.evaluate((element) => element.getBoundingClientRect().height)).toBe(initialHeight);
+    }
+    const snapshot = page.getByRole("main").getByRole("img").first();
+    const photo = await snapshot.boundingBox();
+    const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+    if (!photo || !title) throw new Error("Falta la imagen destacada o el titular");
+    expect(photo.width / photo.height).toBeCloseTo(4 / 3, 2);
+    if (width >= 1024) expect(photo.x).toBeGreaterThan(title.x + title.width);
+    else expect(photo.y).toBeGreaterThan(title.y + title.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test("el carrusel de tarjetas permite llegar al último álbum y volver con el teclado", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openLanding(page);
+  const links = page.getByRole("navigation", { name: "Todas las historias" }).getByRole("link");
+  await links.first().press("End");
+  await expect(links.last()).toBeFocused();
+  await expect.poll(() => visibleCards(page)).toEqual([8, 9, 10, 11]);
+  await expect(page.getByRole("button", { name: "Historias siguientes" })).toBeDisabled();
+  await page.keyboard.press("ArrowLeft");
+  await expect(links.nth(stories.length - 2)).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(links.first()).toBeFocused();
+  await expect.poll(() => visibleCards(page)).toEqual([0, 1, 2, 3]);
+});
+
+test("movimiento reducido elimina la transición y la escala de la imagen", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openLanding(page);
+  await page.getByRole("button", { name: "Foto 2", exact: true }).click();
+  const slide = page.getByRole("group", { name: "2 de " + total });
+  await expect(slide).toHaveCSS("transition-duration", "0s");
+  const photo = slide.getByRole("img");
+  await photo.hover();
+  await expect(photo).toHaveCSS("transition-duration", "0s");
+  await expect(photo).toHaveCSS("scale", /^(none|1)$/);
+  await expect(photo).toHaveCSS("transform", "none");
+});
+
+test("axe no detecta infracciones graves o críticas en la landing", async ({ page }) => {
+  await openLanding(page);
+  await expect(page.getByRole("button", { name: "Foto 2", exact: true })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.filter(({ impact }) => impact === "critical" || impact === "serious")).toEqual([]);
+});
+
+test.describe("portada táctil", () => {
+  test.use({ hasTouch: true });
+  test("deslizar no cambia la foto y tocar un punto respeta el movimiento reducido", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openLanding(page);
+    const cta = page.getByRole("link", { name: "Explorar el carrusel" });
+    await expect(page.locator("html")).toHaveCSS("scroll-behavior", "smooth");
+    await cta.click();
+    const panel = page.getByRole("group", { name: "1 de " + total });
+    await expect(panel).toBeInViewport();
+    await panel.dispatchEvent("touchstart", { touches: [{ identifier: 0, clientX: 275, clientY: 260 }] });
+    await panel.dispatchEvent("touchend", { changedTouches: [{ identifier: 0, clientX: 42, clientY: 266 }] });
+    await expectPhoto(page, 1);
+    await page.getByRole("button", { name: "Foto 2", exact: true }).tap();
+    await expectPhoto(page, 2);
+    const visiblePhoto = page.getByRole("group", { name: "2 de " + total });
+    await expect(visiblePhoto).toHaveCSS("animation-name", "story-arrive");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(visiblePhoto).toHaveCSS("animation-name", "none");
+    await expect(page.locator("html")).toHaveCSS("scroll-behavior", "auto");
+  });
+});

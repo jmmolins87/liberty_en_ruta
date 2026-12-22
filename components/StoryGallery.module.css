@@ -1,0 +1,138 @@
+.arrow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 50%;
+  color: var(--color-primary);
+  background: var(--color-surface-container-lowest);
+  cursor: pointer;
+}
+
+.arrow:hover {
+  border-color: currentColor;
+  background: var(--color-surface-container-low);
+}
+
+.dialog::backdrop {
+  background: rgb(18 29 36 / .88);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel {
+    animation: reveal var(--duration-surface-enter) var(--ease-surface-enter);
+  }
+
+  .arrow {
+    transition: background-color 150ms, border-color 150ms, transform 150ms;
+  }
+
+  .arrow:active {
+    transform: scale(.93);
+  }
+
+  .dialog[open] {
+    animation: expand var(--duration-surface-enter) var(--ease-surface-enter);
+  }
+
+  .dialog[open]::backdrop {
+    animation: dim var(--duration-surface-enter) ease-out;
+  }
+
+  .dialog[data-closing] {
+    animation: collapse 150ms ease-in forwards;
+  }
+
+  .dialog[data-closing]::backdrop {
+    animation: dim 150ms ease-in reverse forwards;
+  }
+
+  .photo[data-direction="1"],
+  .photo[data-direction="-1"] {
+    animation: slide var(--duration-carousel-slide) var(--ease-carousel-slide);
+  }
+
+  .photo[data-direction="-1"] {
+    --offset: -12%;
+  }
+}
+
+@keyframes reveal {
+  from { transform: translateY(6px); }
+}
+
+@keyframes dim {
+  from { opacity: 0; }
+}
+
+@keyframes expand {
+  from { opacity: 0; transform: scale(.94); }
+}
+
+@keyframes collapse {
+  to { opacity: 0; transform: scale(.96); }
+}
+
+@keyframes slide {
+  from { opacity: 0; transform: translateX(var(--offset, 12%)); }
+}
+
+.scrubber {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  align-items: center;
+}
+
+.scrubber::before, .scrubber span {
+  content: "";
+  position: absolute;
+  height: 5px;
+  inset-inline: 8px;
+  background: var(--color-outline-variant);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.scrubber span {
+  transform-origin: left;
+  background: var(--color-primary);
+}
+
+.scrubber input {
+  position: relative;
+  appearance: none;
+  background: transparent;
+  margin: 0;
+}
+
+.scrubber input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.scrubber input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scrubber:not(:active) span {
+    transition: transform var(--duration-state-change) var(--ease-carousel-slide);
+  }
+}
+
+@media (forced-colors: active) {
+  .scrubber input { appearance: auto; }
+  .scrubber::before, .scrubber span { display: none; }
+}
