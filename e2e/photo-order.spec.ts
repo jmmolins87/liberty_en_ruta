@@ -49,15 +49,32 @@ test("la portada sigue el orden con teclado y arrastre y los controles permanece
   await expect(cover).toHaveAttribute("src", stories[0].photos[1].url);
   if (browserName === "chromium") {
     const session = await page.context().newCDPSession(page);
-    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [second] });
-    // Wait until the drag has actually started (row dimmed) before moving,
-    // then interpolate: a single instantaneous jump can outrun the drag
-    // setup on slower runners and the drop is lost.
-    await expect(rows.nth(1)).toHaveCSS("opacity", "0.4");
+    // On slower runners the touch can land while the scroll from
+    // scrollIntoView is still settling, missing the thumbnail entirely.
+    // Retry with fresh coordinates until the drag actually starts
+    // (row dimmed), then interpolate the move instead of jumping.
+    let from = second;
+    let to = first;
+    let started = false;
+    for (let attempt = 0; attempt < 3 && !started; attempt++) {
+      await rows.nth(1).scrollIntoViewIfNeeded();
+      [to, from] = await rows.evaluateAll(items => items.slice(0, 2).map(row => {
+        const rect = row.querySelector("img")!.getBoundingClientRect();
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      }));
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+      started = await expect(rows.nth(1)).toHaveCSS("opacity", "0.4", { timeout: 2_000 })
+        .then(() => true).catch(() => false);
+      if (!started) {
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await page.waitForTimeout(250);
+      }
+    }
+    expect(started).toBe(true);
     for (let i = 1; i <= 4; i++) {
       await session.send("Input.dispatchTouchEvent", {
         type: "touchMove",
-        touchPoints: [{ x: second.x + (first.x - second.x) * i / 4, y: second.y + (first.y - second.y) * i / 4 }],
+        touchPoints: [{ x: from.x + (to.x - from.x) * i / 4, y: from.y + (to.y - from.y) * i / 4 }],
       });
       await page.waitForTimeout(50);
     }

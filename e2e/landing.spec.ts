@@ -334,9 +334,13 @@ test.describe("portada táctil", () => {
       await swipeLeft(tabs);
       await expect.poll(() => tabs.evaluate(track => track.scrollLeft)).toBeGreaterThan(50);
       await expect(page.getByRole("heading", { name: latest.title })).toBeVisible();
-      await page.getByRole("button", { name: /^Ampliar foto 1 / }).tap();
       const viewer = page.getByRole("dialog", { name: "Vista ampliada de fotografía" });
-      await expect(viewer).toBeVisible();
+      // The story page arrives via client navigation; a tap that lands
+      // before its hydration completes is lost, so retry until it opens.
+      await expect.poll(async () => {
+        await page.getByRole("button", { name: /^Ampliar foto 1 / }).tap({ timeout: 3_000 }).catch(() => {});
+        return viewer.isVisible().catch(() => false);
+      }, { timeout: 15_000, intervals: [500] }).toBe(true);
       const photo = viewer.getByRole("img");
       await swipeLeft(photo);
       await expect(photo).toHaveAttribute("src", latest.photos[1].url);
