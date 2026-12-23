@@ -8,6 +8,9 @@ export function usePhotoDrag(move: (from: number, to: number) => void) {
   const list = useRef<HTMLOListElement>(null);
   const preview = useRef<HTMLImageElement>(null);
   const position = useRef({ x: 0, y: 0 });
+  // Mirror of `drag` updated synchronously: pointermove/up can arrive before
+  // React re-renders after pointerdown, and handlers must not miss them.
+  const active = useRef<Drag | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const pointer = drag?.pointer;
 
@@ -25,7 +28,7 @@ export function usePhotoDrag(move: (from: number, to: number) => void) {
 
   useEffect(() => {
     if (pointer === undefined) return;
-    const cancel = () => setDrag(null);
+    const cancel = () => { active.current = null; setDrag(null); };
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") cancel(); };
     window.addEventListener("keydown", escape);
     window.addEventListener("blur", cancel);
@@ -58,24 +61,27 @@ export function usePhotoDrag(move: (from: number, to: number) => void) {
   function handle(from: number) {
     return {
       onPointerDown(event: PointerEvent<HTMLSpanElement>) {
-        if (drag || !event.isPrimary || event.button !== 0) return;
+        if (active.current || !event.isPrimary || event.button !== 0) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         position.current = { x: event.clientX, y: event.clientY };
-        setDrag({ from, over: from, pointer: event.pointerId });
+        active.current = { from, over: from, pointer: event.pointerId };
+        setDrag(active.current);
       },
       onPointerMove(event: PointerEvent<HTMLSpanElement>) {
-        if (drag?.pointer !== event.pointerId) return;
+        if (active.current?.pointer !== event.pointerId) return;
         position.current = { x: event.clientX, y: event.clientY };
       },
       onPointerUp(event: PointerEvent<HTMLSpanElement>) {
-        if (drag?.pointer !== event.pointerId) return;
+        const current = active.current;
+        if (current?.pointer !== event.pointerId) return;
+        active.current = null;
         const to = target(event.clientX, event.clientY);
         setDrag(null);
-        if (to >= 0 && to !== drag.from) move(drag.from, to);
+        if (to >= 0 && to !== current.from) move(current.from, to);
       },
-      onLostPointerCapture() { setDrag(null); },
-      onPointerCancel() { setDrag(null); },
+      onLostPointerCapture() { active.current = null; setDrag(null); },
+      onPointerCancel() { active.current = null; setDrag(null); },
     };
   }
 

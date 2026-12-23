@@ -276,6 +276,9 @@ test("axe no detecta infracciones graves o críticas en la landing", async ({ pa
 test.describe("portada táctil", () => {
   test.use({ hasTouch: true });
   test("deslizar cambia la foto sin abrir la historia y respeta el movimiento reducido", async ({ page, browserName }) => {
+    // Long multi-step touch journey (synthetic events + CDP swipes across three
+    // pages); CI runners are much slower than local machines.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 375, height: 812 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await openLanding(page);
@@ -333,6 +336,7 @@ test.describe("portada táctil", () => {
       await expect(page.getByRole("heading", { name: latest.title })).toBeVisible();
       await page.getByRole("button", { name: /^Ampliar foto 1 / }).tap();
       const viewer = page.getByRole("dialog", { name: "Vista ampliada de fotografía" });
+      await expect(viewer).toBeVisible();
       const photo = viewer.getByRole("img");
       await swipeLeft(photo);
       await expect(photo).toHaveAttribute("src", latest.photos[1].url);
@@ -353,10 +357,13 @@ for (const width of [375, 1440]) {
     await page.getByRole("link", { name: "Explorar el carrusel" }).click();
     await expect(page).toHaveURL(/#carrusel-historias$/);
     await expect(heading).toBeInViewport({ ratio: 1 });
+    // Fonts/layout can settle after the smooth scroll on slower runners;
+    // measure only once the header height is final.
+    await page.evaluate(() => document.fonts.ready);
     await expect.poll(async () => {
       const header = (await page.getByRole("banner").boundingBox())!;
       const gap = (await heading.boundingBox())!.y - header.y - header.height;
       return gap >= 0 && gap <= 32;
-    }).toBe(true);
+    }, { timeout: 15_000, intervals: [250] }).toBe(true);
   });
 }

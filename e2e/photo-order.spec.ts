@@ -50,7 +50,17 @@ test("la portada sigue el orden con teclado y arrastre y los controles permanece
   if (browserName === "chromium") {
     const session = await page.context().newCDPSession(page);
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [second] });
-    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [first] });
+    // Wait until the drag has actually started (row dimmed) before moving,
+    // then interpolate: a single instantaneous jump can outrun the drag
+    // setup on slower runners and the drop is lost.
+    await expect(rows.nth(1)).toHaveCSS("opacity", "0.4");
+    for (let i = 1; i <= 4; i++) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: second.x + (first.x - second.x) * i / 4, y: second.y + (first.y - second.y) * i / 4 }],
+      });
+      await page.waitForTimeout(50);
+    }
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   } else {
     await rows.nth(1).locator("img").dragTo(cover);
