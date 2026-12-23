@@ -1,6 +1,6 @@
 # Liberty en ruta
 
-Diario de viajes en autocaravana. Los puntos bajo la última historia permiten elegir qué foto ver en la portada. El carrusel de tarjetas «Historias en el camino» muestra cuatro historias en escritorio, dos en tablet y una en móvil. Las flechas avanzan un grupo y también se puede deslizar la fila o usar el teclado. Debajo están los totales de la [galería completa](http://localhost:3000/historias). Cada álbum importado conserva el orden de las fotos y su enlace de origen. La navegación pública funciona sin conexión a la API de Instagram.
+Diario de viajes en autocaravana. Puedes deslizar la foto de la última historia o usar los puntos para cambiarla. El carrusel de tarjetas «Historias en el camino» muestra cuatro historias en escritorio, dos en tablet y una en móvil. Las flechas avanzan un grupo y también se puede deslizar la fila o usar el teclado. Al final, la flecha siguiente vuelve al primer grupo. Debajo están los totales de la [galería completa](http://localhost:3000/historias). Cada álbum importado conserva el orden de las fotos y su enlace de origen. La navegación pública funciona sin conexión a la API de Instagram.
 
 ## Desarrollo
 
@@ -11,6 +11,23 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
+## Privacidad y cookies
+
+El pie enlaza a `/aviso-legal`, `/privacidad` y `/cookies`. Antes de publicar, configura `LEGAL_OWNER` con el nombre público del titular y, cuando corresponda, `LEGAL_ADDRESS`, `LEGAL_TAX_ID` y `LEGAL_REGISTRY`. Se incluyen en el HTML al compilar. Nunca uses las credenciales de administración como datos del titular. Revisa las bases jurídicas, los plazos, los contratos de los proveedores y las transferencias aplicables al despliegue. El buzón no realiza borrado automático.
+
+Los mapas incrustados de OpenStreetMap requieren autorización. La cookie propia `liberty-consent` conserva la elección 180 días. El pie permite cambiarla. Si añades finalidades o servicios, revisa los textos y cambia la versión de las opciones en `components/CookiePreferences.tsx` para volver a solicitar permiso.
+
+## reCAPTCHA para acceso y contacto
+
+Antes de compilar para producción crea una clave web basada en puntuación en [Google Cloud](https://docs.cloud.google.com/recaptcha/docs/create-key-website) para el dominio de la web. Activa la API reCAPTCHA Enterprise y limita la clave de API a ese servicio. Define las siguientes variables en el entorno de compilación y ejecución.
+
+- `RECAPTCHA_SITE_KEY` contiene la clave pública web. Vuelve a compilar al cambiarla.
+- `RECAPTCHA_PROJECT_ID` identifica el proyecto de Google Cloud.
+- `RECAPTCHA_API_KEY` es privada y solo se usa en el servidor.
+- `ADMIN_SITE_URL` debe coincidir con el origen canónico, por ejemplo `https://www.libertyenruta.com`.
+
+La web carga el script de recaptcha.net al enviar y pide un token nuevo por intento. El servidor comprueba validez, dominio, acción y puntuación mínima de 0,5. Revisa el umbral con los datos del sitio. En producción pública, si faltan claves o falla la verificación, se rechazan ambos envíos. En desarrollo y pruebas locales sin claves se puede trabajar sin contactar con Google. Comprueba las condiciones de tratamiento y las transferencias aplicables antes de publicar.
+
 ## Activar la cuenta
 
 El único usuario de la membresía es `admin@libertyenruta.com`. Los antiguos valores de `ADMIN_USERNAME` y `ADMIN_PASSWORD` ya no dan acceso. El despliegue no borra registros antiguos.
@@ -20,7 +37,7 @@ El único usuario de la membresía es `admin@libertyenruta.com`. Los antiguos va
 3. En el mismo navegador, escribe el código de seis cifras y dos veces la contraseña elegida, de 12 a 128 caracteres. Pulsa «Activar mi cuenta». El código caduca en 10 minutos o tras cinco fallos. Se puede solicitar otro pasado un minuto.
 4. Entra con `admin@libertyenruta.com` y la contraseña elegida. La dirección invitada deja de servir para la activación y nunca permite iniciar sesión. La demo y sus sesiones quedan invalidadas al crear la cuenta. Las recuperaciones y aprobaciones de subidas solo se envían a la dirección de Liberty.
 
-Para probar la interfaz en desarrollo, activa `ADMIN_LOCAL_DEMO=true` en `.env.development.local` y configura la firma de las sesiones. `pnpm dev` limita el servidor a `127.0.0.1`. La demo permite preparar un borrador local, sin acceso a los mensajes, a Instagram ni a la publicación.
+Para probar la interfaz en desarrollo, activa `ADMIN_LOCAL_DEMO=true` en `.env.development.local` y configura la firma de las sesiones. `pnpm dev` limita el servidor a `127.0.0.1`. La demo muestra los formularios del panel, el catálogo público, las ubicaciones y ejemplos de mensajes y novedades de Instagram. Permite buscar localidades y preparar borradores, sin publicar, guardar cambios ni consultar el buzón real.
 
 | Variable de servidor | Uso |
 | --- | --- |
@@ -39,7 +56,7 @@ Para probar la interfaz en desarrollo, activa `ADMIN_LOCAL_DEMO=true` en `.env.d
 | `INSTAGRAM_PUBLISH_MODE` | `stories` publica una secuencia de Stories. `feed` o dejar el valor vacío conserva la publicación en el perfil |
 | `INSTAGRAM_ACCESS_TOKEN` | Token de usuario de Instagram Login para la cuenta profesional de Liberty en ruta. Solo en el servidor de producción |
 
-Las sesiones duran ocho horas. Cerrar sesión retira la cookie de ese navegador. Cambiar la contraseña o el secreto de sesión invalida todas las sesiones anteriores. Cada instancia limita los intentos de inicio de sesión y los envíos del formulario. Para un despliegue distribuido, conviene aplicar también límites en el perímetro.
+Las sesiones duran ocho horas. Con la sesión iniciada, la inicial del usuario sustituye a «Acceder» y abre el panel. «Cerrar sesión» retira la cookie de ese navegador y vuelve a la portada. Cambiar la contraseña o el secreto de sesión invalida todas las sesiones anteriores. Cada instancia limita los intentos de inicio de sesión y los envíos del formulario. Para un despliegue distribuido, conviene aplicar también límites en el perímetro.
 
 ## Recuperar el acceso
 
@@ -65,13 +82,14 @@ El panel solicita un código al crear una historia o añadir fotos al editarla. 
 
 ## Contenido
 
-- La base importada está en `content/instagram-stories.json`. Contiene 12 publicaciones públicas, 69 fotos y 68 archivos distintos alojados en Blob. Las fechas son de publicación en UTC. Los textos se redactaron a partir del contenido disponible. Las coordenadas se obtuvieron de los lugares identificados y cada referencia conserva su fuente. Una publicación carece de ubicación.
-- En `/admin` puedes publicar una historia con una a diez fotos JPEG, PNG o WebP. El navegador comprime los archivos si el conjunto supera 4 MB. El servidor valida y normaliza las fotos antes de publicarlas. Se eliminan los metadatos de las nuevas subidas.
-- Al elegir las fotos, [ExifReader](https://github.com/mattiasw/ExifReader) lee los originales en el navegador antes de comprimirlos. La primera foto es la portada. El panel propone título, relato, fecha, lugar, provincia o región, coordenadas y descripción de cada foto. Puedes corregir o borrar cualquier propuesta. Tus cambios tienen prioridad aunque la lectura siga en curso. Si faltan datos, revisa los textos sugeridos a partir de los nombres de archivo y completa los campos obligatorios.
+- La base importada está en `content/instagram-stories.json`. Contiene 12 publicaciones públicas, 69 fotos y 68 archivos distintos alojados en Blob. Las fechas son de publicación en UTC. Los textos se redactaron a partir del contenido disponible. Las coordenadas se obtuvieron de los lugares identificados y cada referencia conserva su fuente. El mapa de «Un paseo entre murallas y soportales» toma como referencia el Parador de Sigüenza, visible en la cuarta foto.
+- En `/admin` puedes publicar una historia con una o más fotos JPEG, PNG o WebP. No hay un máximo de fotos por álbum. El navegador comprime las fotos nuevas si superan 4 MB por envío. Para conservar más detalle en álbumes grandes, puedes añadir fotos en varios envíos desde «Editar historias». El servidor valida y normaliza las fotos antes de publicarlas. Se eliminan los metadatos de las nuevas subidas.
+- En «Editar historias», arrastra una miniatura o usa «Subir» y «Bajar» para moverla con su descripción. El borde verde indica la portada. Confirma «Quitar» para retirar una foto del borrador y «Guardar cambios» para aplicar la edición a la web.
+- Al elegir las fotos, [ExifReader](https://github.com/mattiasw/ExifReader) lee los originales en el navegador antes de comprimirlos. La primera foto es la portada. Las coordenadas de cada fotografía se pueden revisar, modificar o borrar antes de publicar. El mapa reúne el punto de la historia y los de las fotos. Leaflet agrupa las fotos con coordenadas idénticas y muestra las distintas ubicaciones sobre teselas de OpenStreetMap tras obtener permiso. El panel propone título, relato, fecha, lugar, provincia o región, coordenadas y descripción de cada foto. Puedes corregir o borrar cualquier propuesta. Tus cambios tienen prioridad aunque la lectura siga en curso. Si faltan datos, revisa los textos sugeridos a partir de los nombres de archivo y completa los campos obligatorios.
 - Si la foto de referencia tiene GPS y falta el lugar o la región, el panel envía solo las coordenadas al servidor privado de la web. Busca la localidad más cercana en un radio de 15 km sin consultar servicios externos. Revisa la sugerencia y borra ambas coordenadas si no quieres mostrar el punto en el mapa. «Ver en el mapa» abre OpenStreetMap dentro de un diálogo. Solo se carga al abrirlo.
 - Con «Vincular los campos» activo, escribe dos o más caracteres en Título o Lugar para ver las coincidencias por páginas. Un nombre exacto único completa la ubicación. Si hay homónimos, elige una opción. Escribir las dos coordenadas conserva el punto preciso y propone la población cercana. Un título personalizado se respeta. Desmarca la casilla para usar las sugerencias por separado.
 - El catálogo de localidades procede de [GeoNames](https://www.geonames.org/) mediante [cities.json](https://github.com/lutangar/cities.json) con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Para España se prioriza la provincia y se eliminan prefijos como «Provincia de».
-- En `/admin/ubicaciones` puedes cambiar el lugar, la región y el punto del mapa. Deja ambas coordenadas vacías para retirarlo. Cada edición crea una revisión. Las revisiones anteriores de datos públicos siguen almacenadas. Para deshacer una edición, vuelve a guardar los valores previos.
+- En `/admin/ubicaciones` puedes cambiar el lugar, la región y el punto del mapa. Deja ambas coordenadas vacías para retirarlo. Cada edición crea una revisión. Para que desaparezca el mapa, elimina también los puntos individuales en «Editar historia completa». Las revisiones anteriores de datos públicos siguen almacenadas. Para deshacer una edición, vuelve a guardar los valores previos.
 - Sin tokens, el servidor local escribe en `.data/`, excluido de Git. En Vercel, configura los dos almacenes por separado y las variables de acceso antes de publicar. No reutilices el almacén público para el buzón. La portada y la galería usan el mismo catálogo. El adaptador de lectura de Payload permanece aislado y no interviene en las rutas públicas.
 
 ## Revisar novedades de Instagram
@@ -79,7 +97,7 @@ El panel solicita un código al crear una historia o añadir fotos al editarla. 
 Al entrar en `/admin` con sesión, el navegador consulta `GET /api/admin/instagram`. En producción de Vercel se necesita un token de Instagram Login con permiso `instagram_business_basic` para `@liberty_en_ruta`, los dos almacenes y la configuración del correo. La lectura funciona con la publicación automática desactivada. La cuenta y los permisos se verifican en el servidor.
 
 - La revisión incluye las [Stories activas durante 24 horas](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/stories) y las publicaciones posteriores a la última del catálogo inicial. Se recorren hasta cinco páginas de 50 elementos por tipo. Se excluyen las ya importadas y los identificadores registrados tras publicar desde la web.
-- La vista previa muestra la fecha, los textos disponibles y las imágenes. «Ahora no» descarta la selección sin guardar nada. «Comprobar de nuevo» actualiza las opciones. Las entradas con vídeos, fotos inaccesibles o álbumes de más de diez fotos se omiten.
+- La vista previa muestra la fecha, los textos disponibles y las imágenes. «Ahora no» descarta la selección sin guardar nada. «Comprobar de nuevo» actualiza las opciones. Las entradas con vídeos, fotos inaccesibles o álbumes incompletos se omiten.
 - Al confirmar hasta diez historias y validar el código del correo, `POST /api/admin/instagram` vuelve a consultar a Meta. Si cambia la selección, hay que revisarla de nuevo. El servidor descarga las imágenes desde la red de distribución de Instagram, con un límite de 4 MB y 40 megapíxeles por imagen. Se guardan únicamente álbumes completos. El panel indica cuántas historias se han guardado.
 - Cada Story importada queda publicada en la web aunque caduque en Instagram. Si falta texto se propone un título con la fecha. Las publicaciones del perfil conservan su enlace si está disponible. Se puede completar el título, el relato o la ubicación desde «Editar historias». Las importaciones no se reenvían a Instagram.
 
@@ -92,9 +110,17 @@ Al entrar en `/admin` con sesión, el navegador consulta `GET /api/admin/instagr
 Solo se procesan historias nuevas publicadas desde `/admin`. Tras guardar la historia en la web, el servidor comprueba el nombre de la cuenta y el destino indicado en el formulario. Meta recoge copias JPEG públicas temporales de Blob que el servidor intenta retirar al finalizar. Las ediciones y las historias anteriores quedan fuera de este flujo.
 
 - En modo `stories`, las fotos se envían en orden como diapositivas verticales de 1080 × 1920. Se incluyen el título, el lugar, la región, las fechas de viaje disponibles, las coordenadas públicas y el relato. El texto se integra en las imágenes y puede ocupar diapositivas adicionales. La [API de Meta](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) no ofrece un adhesivo de ubicación interactivo. Las Stories caducan a las 24 horas. Verifica que la cuenta admite publicar Stories antes de activar este modo.
-- En modo `feed`, se prepara una foto o un carrusel de hasta diez imágenes con el título, el lugar, la región y el relato hasta 2200 caracteres. Las coordenadas quedan fuera del pie de foto.
+- En modo `feed`, se intenta enviar el álbum completo como una foto o un carrusel con el título, el lugar, la región y el relato hasta 2200 caracteres. Las coordenadas quedan fuera del pie de foto.
 
 Si Instagram falla, la historia se conserva en la web. Ante una confirmación incierta, comprueba los dos destinos antes de repetir el envío. El servidor no reintenta la publicación automáticamente. La integración está desactivada en desarrollo, pruebas y despliegues de vista previa de Vercel.
+
+## Preparar el despliegue
+
+1. Ejecuta las pruebas completas con el mismo código que se vaya a publicar. Comprueba los cambios del esquema de fotos y que los álbumes antiguos se leen sin tener que migrarlos.
+2. En un entorno con las variables de producción ya inyectadas, ejecuta `pnpm check:production`. La comprobación no muestra los valores ni contacta con terceros. Los errores señalan configuración ausente o incompatible. Los avisos dependen del estado de activación, la identificación del titular y las opciones de Instagram.
+3. Revisa los datos públicos de `/aviso-legal` y `/privacidad` antes de compilar. Comprueba si hay actividad económica y qué datos del titular corresponden. Valida el dominio para reCAPTCHA y la recepción del buzón de la cuenta antes de abrir el acceso.
+4. Tras autorizar el despliegue, comprueba los enlaces, la sesión, el envío de prueba a un buzón controlado y los mapas con y sin permiso. No publiques una historia real en Instagram para probar el panel sin autorización.
+5. Para volver a una versión anterior, conserva ambos almacenes y sus registros. Una versión que solo admite diez fotos no puede leer los álbumes más grandes. Antes de volver atrás, comprueba la compatibilidad con los datos ya guardados.
 
 ## Pruebas
 
@@ -105,4 +131,4 @@ pnpm exec playwright install chromium firefox webkit
 pnpm test:all
 ```
 
-Este comando ejecuta lint, tipos, Vitest con cobertura, compilación y Playwright con axe. Para repetir solo las pruebas de navegador tras compilar, usa `pnpm test:e2e`. Cada ejecución crea un servidor HTTPS de prueba en localhost, puerto 3199, con credenciales aleatorias, un certificado efímero y un directorio aislado en `.data/`. Las pruebas de almacenamiento remoto simulan Blob.
+Este comando ejecuta lint, tipos, Vitest con cobertura, compilación y Playwright con axe. Para repetir solo las pruebas de navegador tras compilar, usa `pnpm test:e2e`. Cada ejecución crea un servidor HTTPS de prueba en localhost, puerto 3299 (3300 para la activación), con credenciales aleatorias, un certificado efímero y un directorio aislado en `.data/`. Las pruebas de almacenamiento remoto simulan Blob.

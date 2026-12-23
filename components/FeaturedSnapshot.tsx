@@ -2,12 +2,13 @@ import { typography } from "@/components/typography";
 import logo from "@/resources/stitch_visual_storytelling_landing_page/captura_de_pantalla_2026_12_17_a_las_20_dd1d0e.png/screen.png";
 import type { LandingStory } from "@/lib/landing-stories";
 import Image from "next/image";
+import Photo from "@/components/Photo";
 
 export default function FeaturedSnapshot({ story }: { story: LandingStory }) {
   return (
-    <a href={`/historias/${story.slug}`} className="group [overflow-wrap:anywhere] bg-surface-container-lowest hover:border-primary rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+    <a tabIndex={0} href={`/historias/${story.slug}`} className="group [overflow-wrap:anywhere] bg-surface-container-lowest hover:border-primary rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
       <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-surface-container-low">
-        <Image
+        <Photo
           src={story.image}
           alt={story.alt}
           className="w-full h-full object-cover motion-safe:transition-transform duration-carousel-slide motion-safe:group-hover:scale-[1.03]"

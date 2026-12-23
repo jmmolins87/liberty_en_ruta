@@ -66,7 +66,7 @@ export default function RecoveryForm({ action }: { action: "request" | "reset" }
         </p>
       )}
       {error && <p role="alert" className="text-error">{error}</p>}
-      <button disabled={busy} className="rounded-full bg-primary px-6 py-3 text-label-lg text-on-primary hover:bg-primary-container disabled:opacity-60">
+      <button tabIndex={0} disabled={busy} className="rounded-full bg-primary px-6 py-3 text-label-lg text-on-primary hover:bg-primary-container disabled:opacity-60">
         {reset ? (busy ? "Guardando…" : "Guardar contraseña") : (busy ? "Enviando…" : "Enviar enlace")}
       </button>
     </form>

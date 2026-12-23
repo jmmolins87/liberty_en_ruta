@@ -61,12 +61,13 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
   }
   await picker.evaluate((input: HTMLInputElement) => {
     const original = input.files![1];
-    const invalid = new DataTransfer();
-    for (let index = 0; index < 11; index++) invalid.items.add(original);
-    input.files = invalid.files;
+    const album = new DataTransfer();
+    for (let index = 0; index < 11; index++) album.items.add(original);
+    input.files = album.files;
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("Selecciona de una a diez fotos");
+  await expect(page.getByLabel("Descripción de la foto 11", { exact: true })).toHaveValue("La vuelta al pueblo");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   await picker.evaluate((input: HTMLInputElement) => {
     const files = new DataTransfer();
     files.items.add(input.files![0]);
@@ -125,8 +126,8 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   const title = page.getByLabel("Título");
   const place = page.getByLabel("Lugar");
-  const latitude = page.getByLabel("Latitud");
-  const longitude = page.getByLabel("Longitud");
+  const latitude = page.getByLabel("Latitud (opcional)", { exact: true });
+  const longitude = page.getByLabel("Longitud (opcional)", { exact: true });
   const choices = page.getByRole("combobox", { name: /Coincidencias/ });
   await title.fill("San");
   await expect(choices).toBeVisible();

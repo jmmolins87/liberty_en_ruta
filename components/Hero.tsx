@@ -39,6 +39,7 @@ export default function Hero({ stats, snapshot }: { stats: ReactNode; snapshot: 
 
           <div className="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
             <a
+              tabIndex={0}
               href="#carrusel-historias"
               className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-full bg-primary text-on-primary hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change"
               data-component-id="button-primary"

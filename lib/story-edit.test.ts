@@ -106,8 +106,9 @@ async function readEdited() {
   return matches[0];
 }
 
-it("edita una importada sin ubicación, intercala fotos nuevas y conserva el origen y el orden elegido", async () => {
+it("retira la ubicación de una importada, intercala fotos nuevas y conserva el origen y el orden elegido", async () => {
   const form = formFor(original, ["3", "new", "0"]);
+  for (const field of ["latitude", "longitude", "location", "region"]) form.set(field, "");
   const png = await sharp({ create: { width: 7, height: 4, channels: 3, background: "blue" } }).png().toBuffer();
   form.append("photos", new File([png], "plaza.png", { type: "image/png" }));
   expect((await submit(form)).status).toBe(403);
@@ -115,7 +116,7 @@ it("edita una importada sin ubicación, intercala fotos nuevas y conserva el ori
   expect((await submit(form, true, origin, true)).ok).toBe(true);
 
   const story = await readEdited();
-  expect(story).toMatchObject({ ...edited, slug: original.slug, source: original.source });
+  expect(story).toMatchObject({ ...edited, slug: original.slug, source: original.source, coordinates: null, location: null, region: null });
   expect(story.photos).toEqual([
     { ...original.photos[3], alt: "Parada 1" },
     expect.objectContaining({ width: 7, height: 4, alt: "Parada 2" }),
@@ -171,4 +172,27 @@ it("rechaza un intervalo de viaje invertido", async () => {
   form.set("endDate", "2026-11-05");
   expect((await submit(form)).status).toBe(400);
   expect(blob.put).not.toHaveBeenCalled();
+});
+
+it("conserva los puntos al mover una foto y permite borrarlos sin perder la descripción", async () => {
+  const form = formFor(original, ["2", "0"]);
+  for (const [latitude, longitude] of [["41,06461", "-2.64137"], ["40.55", "-1.65"]]) {
+    form.append("photoLatitude", latitude);
+    form.append("photoLongitude", longitude);
+  }
+  expect((await submit(form)).ok).toBe(true);
+  const updated = await readEdited();
+  expect(updated.photos[0]).toMatchObject({ url: original.photos[2].url, point: { latitude: 41.06461, longitude: -2.64137 } });
+  expect(updated.photos[1]).toMatchObject({ url: original.photos[0].url, point: { latitude: 40.55, longitude: -1.65 } });
+
+  const moved = formFor(updated, ["1", "0"]);
+  moved.append("photoLatitude", "40.55");
+  moved.append("photoLongitude", "-1.65");
+  moved.append("photoLatitude", "");
+  moved.append("photoLongitude", "");
+  expect((await submit(moved)).ok).toBe(true);
+  const final = await readEdited();
+  expect(final.photos[0]).toMatchObject({ url: original.photos[0].url, point: { latitude: 40.55, longitude: -1.65 } });
+  expect(final.photos[1].point).toBeUndefined();
+  expect(final.photos[1]).toMatchObject({ url: original.photos[2].url, alt: "Parada 2" });
 });

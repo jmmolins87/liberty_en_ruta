@@ -1,18 +1,44 @@
-import { useRef, useState } from "react";
-import type { Story } from "@/lib/stories";
+import { CookieSettings, useMapsAllowed } from "@/components/CookiePreferences";
+import BrandSpinner, { minimumDuration } from "@/components/BrandSpinner";
+import { useEffect, useRef, useState } from "react";
+import AlbumMap from "@/components/AlbumMap";
+import type { GeoPoint, Story } from "@/lib/stories";
 
-export default function StoryMap({ point, place }: { point: NonNullable<Story["coordinates"]>; place: string }) {
-  const { latitude: lat, longitude: lon } = point;
+export type MapPoint = GeoPoint & { label: string };
+
+export function mapPoints(story: Pick<Story, "coordinates" | "photos">): MapPoint[] {
+  const grouped = new Map<string, GeoPoint & { numbers: number[] }>();
+  function add({ latitude, longitude }: GeoPoint, number?: number) {
+    const key = latitude + "," + longitude;
+    const entry = grouped.get(key) ?? { latitude, longitude, numbers: [] as number[] };
+    if (number) entry.numbers.push(number);
+    grouped.set(key, entry);
+  }
+  if (story.coordinates) add(story.coordinates);
+  story.photos.forEach(({ point }, index) => { if (point) add(point, index + 1); });
+  return Array.from(grouped.values(), ({ latitude, longitude, numbers }) => ({
+    latitude, longitude,
+    label: numbers.length ? (numbers.length === 1 ? "Foto " : "Fotos ") + numbers.join(", ") : "Ubicación de la historia",
+  }));
+}
+
+function mapLink({ latitude, longitude }: GeoPoint) {
+  return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=13/${latitude}/${longitude}`;
+}
+
+export default function StoryMap({ points, place }: { points: MapPoint[]; place: string }) {
+  const { latitude: lat, longitude: lon } = points[0];
+  const mapsAllowed = useMapsAllowed();
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLAnchorElement>(null);
-  const href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}`;
+  const href = mapLink(points[0]);
   const bbox = [Math.max(-180, lon - 0.04), Math.max(-90, lat - 0.025), Math.min(180, lon + 0.04), Math.min(90, lat + 0.025)];
   const params = new URLSearchParams({ bbox: bbox.join(","), layer: "mapnik", marker: lat + "," + lon });
 
   return (
     <>
-      <a href={href} ref={trigger} aria-haspopup="dialog" className="py-gutter-xs hover:underline" onClick={event => {
+      <a tabIndex={0} href={href} ref={trigger} aria-haspopup="dialog" className="py-gutter-xs hover:underline" onClick={event => {
         event.preventDefault();
         setOpen(true);
         dialog.current?.showModal();
@@ -21,20 +47,64 @@ export default function StoryMap({ point, place }: { point: NonNullable<Story["c
         setOpen(false);
         trigger.current?.focus({ preventScroll: true });
       }} onClick={event => { if (event.currentTarget === event.target) dialog.current?.close(); }}
-        className="m-auto w-[calc(100%-1rem)] max-w-4xl max-h-[94dvh] rounded-xl bg-surface-container-lowest text-on-surface backdrop:bg-black/45 backdrop:backdrop-blur-md">
-        <div>
-          <div className="flex items-center justify-between gap-3 p-gutter-md">
+        className="m-auto h-[94dvh] max-h-none w-[96vw] max-w-none rounded-xl bg-surface-container-lowest text-on-surface backdrop:bg-black/45 backdrop:backdrop-blur-md">
+        <div className="grid h-full grid-rows-[auto_minmax(8rem,1fr)_auto]">
+          <div className="flex items-center justify-between gap-3 px-4 py-2">
             <h2 id="map-title" className="font-headline text-title-lg [overflow-wrap:anywhere]">Mapa de {place}</h2>
-            <button type="button" className="min-h-11 px-3 text-primary text-label-lg" onClick={() => dialog.current?.close()}>Cerrar mapa</button>
+            <button tabIndex={0} type="button" className="min-h-11 shrink-0 px-3 text-primary text-label-lg" onClick={() => dialog.current?.close()}>Cerrar mapa</button>
           </div>
-          {open && <iframe className="block h-[60dvh] w-full border-0" title={"Ubicación de " + place}
-            src={"https://www.openstreetmap.org/export/embed.html?" + params} referrerPolicy="no-referrer" />}
-          <div className="flex flex-wrap justify-between gap-3 p-gutter-md">
+          {open && !mapsAllowed ? (
+            <div className="grid place-items-center overflow-y-auto bg-surface-container-low p-4 text-center">
+              <div className="max-w-sm">
+                <p className="font-headline text-headline-md">Mapa externo desactivado</p>
+                <p className="my-3 text-body-md">Para mostrar este mapa, permite que OpenStreetMap reciba tu IP y la zona consultada. Puedes consultar las coordenadas sin activarlo.</p>
+                <CookieSettings label="Configurar mapas y cookies" />
+              </div>
+            </div>
+          ) : open && (points.length > 1 ? <AlbumMap points={points} /> :
+            <MapFrame place={place} src={"https://www.openstreetmap.org/export/embed.html?" + params} />)}
+          {points.length > 1 ? (
+            <details className="max-h-[25dvh] overflow-auto px-4 py-1 text-body-md">
+              <summary tabIndex={0} className="cursor-pointer py-3 text-primary">{points.length} ubicaciones · Ver coordenadas</summary>
+              <ol className="list-decimal pl-6">
+                {points.map(point => (
+                  <li key={mapLink(point)}>
+                    <a tabIndex={0} href={mapLink(point)} className="inline-block py-3 text-primary underline">
+                      {point.label} · {point.latitude}, {point.longitude}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          ) : <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 text-body-md">
             <span className="font-mono">{lat}, {lon}</span>
-            <a className="text-primary underline" href={href}>Ver en OpenStreetMap</a>
-          </div>
+            <a tabIndex={0} className="text-primary underline" href={href}>Ver en OpenStreetMap</a>
+          </div>}
         </div>
       </dialog>
     </>
+  );
+}
+
+function MapFrame({ place, src }: { place: string; src: string }) {
+  const [loaded, setLoaded] = useState(false);
+  const [elapsed, setElapsed] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setElapsed(true), minimumDuration);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const pending = !loaded || !elapsed;
+  return (
+    <div className="relative min-h-0 overflow-hidden bg-surface">
+      <iframe className="block h-full w-full border-0" title={"Ubicación de " + place}
+        src={src} referrerPolicy="no-referrer" tabIndex={pending ? -1 : 0}
+        aria-busy={pending} onLoad={() => setLoaded(true)} />
+      {pending && (
+        <div role="status" aria-label="Cargando mapa" className="absolute inset-0 grid place-items-center bg-surface">
+          <BrandSpinner />
+        </div>
+      )}
+    </div>
   );
 }

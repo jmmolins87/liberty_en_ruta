@@ -1,11 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { isMember, sameOrigin, sessionCookie } from "@/lib/admin-auth";
+import { sessionRole, sameOrigin, sessionCookie } from "@/lib/admin-auth";
 import { adminResponse, checkForm } from "@/lib/admin-response";
 import { nearbyPlace, placesByName, placesNear } from "@/lib/photo-location";
 
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return adminResponse(403, "Origen no permitido.");
-  if (!await isMember(request.cookies.get(sessionCookie.name)?.value)) {
+  if (!await sessionRole(request.cookies.get(sessionCookie.name)?.value)) {
     return adminResponse(401, "Vuelve a iniciar sesión.");
   }
   const problem = checkForm(request, 2048);

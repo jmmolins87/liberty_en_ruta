@@ -216,3 +216,10 @@ it("rechaza un permiso solicitado para editar cuando se pretende crear otra hist
   expect((await publish(approved)).status).toBe(403);
   expect(await readdir(directory)).toEqual(["auth"]);
 });
+
+it("reCAPTCHA impide crear la sesión incluso con credenciales correctas si falta el token", async () => {
+  vi.stubEnv("RECAPTCHA_SITE_KEY", "local-test");
+  const response = await login(await request("login", credentials()));
+  expect(response.status).toBe(403);
+  expect(response.headers.has("set-cookie")).toBe(false);
+});

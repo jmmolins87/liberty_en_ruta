@@ -5,7 +5,7 @@ export default function MissingStoryNotice() {
   return (
     <>
       <Header active="/historias" />
-      <main className="max-w-3xl mx-auto px-gutter-md py-section"><MissingStory /></main>
+      <main id="contenido" tabIndex={-1} className="max-w-3xl mx-auto px-gutter-md py-section"><MissingStory /></main>
     </>
   );
 }

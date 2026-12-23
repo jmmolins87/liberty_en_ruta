@@ -9,6 +9,7 @@ export default function CarouselControls({ total }: { total: number }) {
     >
       {Array.from({ length: total }, (_, i) => (
         <button
+          tabIndex={0}
           type="button"
           key={i}
           data-dot={i}

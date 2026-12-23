@@ -1,6 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { readFile, readdir, unlink } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { readFile, readdir, rm, unlink } from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
 import { expect, test } from "@playwright/test";
 import type { Story } from "../lib/stories";
 
@@ -57,6 +58,8 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
 
   const logout = page.getByRole("banner").getByRole("button", { name: "Cerrar sesión" });
   await expect(logout).toBeVisible();
+  await expect(logout).toHaveText("");
+  await expect(logout.locator("svg")).toBeVisible();
   await page.getByLabel("Vincular los campos").uncheck();
   await page.getByLabel("Título").fill(title);
   await page.getByLabel("Historia", { exact: true }).fill("El viaje de ida y vuelta.");
@@ -66,6 +69,8 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
   await page.getByLabel("Fecha de fin").fill("2010-01-01");
   await page.getByLabel("Latitud").fill("36,5");
   await page.getByLabel("Longitud").fill("-6.25");
+  // The coordinate suggestions insert a row above the submit button.
+  await expect(page.getByRole("combobox", { name: /Coincidencias/ })).toContainText("San Fernando");
   await page.getByLabel("Fotos", { exact: true }).setInputFiles([
     { name: "ida.png", mimeType: "image/png", buffer },
     { name: "vuelta.png", mimeType: "image/png", buffer },
@@ -101,6 +106,11 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
     await modal.getByRole("button", { name: "Aprobar y subir" }).click();
     await page.getByRole("link", { name: "Ver historia" }).click();
     expect(uploads).toHaveLength(1);
+    const header = page.getByRole("banner");
+    const avatar = header.getByRole("link", { name: "Área de miembros" });
+    await expect(avatar).toHaveText("A");
+    await expect(avatar).toHaveAttribute("href", "/admin");
+    await expect(header.getByRole("link", { name: "Acceder" })).toHaveCount(0);
     const panel = page.getByRole("tabpanel");
     await expect(panel.getByRole("heading", { level: 1 })).toHaveText(title);
     await expect(panel.getByRole("link", { name: /Ver en el mapa/ })).toHaveAttribute("href", /mlat=36\.5&mlon=-6\.25/);
@@ -126,25 +136,48 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(origin + "/admin/historias?editar=" + new URL(published).pathname.split("/").pop());
     await expect(page.getByLabel("Añadir fotos")).toBeEnabled();
-    await page.getByLabel("Añadir fotos").setInputFiles({ name: "tercera.png", mimeType: "image/png", buffer });
-    await page.getByLabel("Descripción de la foto 3").fill("Última parada");
+    const thumbnail = await sharp(buffer).resize(60).png().toBuffer();
+    await page.getByLabel("Añadir fotos").setInputFiles(Array.from({ length: 11 }, (_, i) => ({
+      name: "parada-" + i + ".png", mimeType: "image/png", buffer: thumbnail,
+    })));
+    await page.getByLabel("Descripción de la foto 13").fill("Última parada");
+    await expect(page.getByLabel("Añadir fotos")).toBeEnabled();
+    const rows = page.getByRole("list", { name: "Orden de las fotos" }).getByRole("listitem");
+    await rows.nth(1).evaluate(row => row.scrollIntoView({ block: "center" }));
+    await rows.nth(1).locator("img").dragTo(rows.first().locator("img"));
+    await expect(rows.first().getByRole("textbox")).toHaveValue("Viaje de vuelta");
+    await expect(rows.first().getByRole("img", { name: "Portada" })).toBeVisible();
+    await expect(rows.nth(1).getByRole("textbox")).toHaveValue("Viaje de ida");
     await page.getByRole("button", { name: "Guardar cambios" }).click();
-    await expect(modal).toContainText("1 foto.");
+    const confirm = page.getByRole("dialog", { name: "¿Guardar los cambios?" });
+    await confirm.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(modal).toContainText("11 fotos.");
     expect(await modal.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     await input.fill(await readFile(mail, "utf8"));
     await unlink(mail);
     await input.press("Enter");
     await expect(page.getByRole("status")).toContainText("Cambios guardados");
     await page.getByRole("link", { name: "Ver historia", exact: true }).click();
-    await expect(photos).toHaveCount(3);
+    await expect(photos).toHaveCount(13);
+    await expect(photos.first()).toHaveAttribute("alt", "Viaje de vuelta");
     await expect(photos.last()).toHaveAttribute("alt", "Última parada");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(origin + "/admin/mensajes");
     await expect(page.getByRole("heading", { name: "Mensajes" })).toBeVisible();
     await logout.click();
+    await expect(page).toHaveURL(origin + "/");
+    const access = header.getByRole("link", { name: "Acceder" });
+    await expect(access).toBeVisible();
+    await expect(avatar).toHaveCount(0);
+    await access.click();
     await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Publicar historia" })).toHaveCount(0);
   } finally {
+    // All browsers share this isolated mailbox. A failed edit must not leave
+    // a pending, rate-limited challenge for the next browser.
+    const account = createHash("sha256").update(ADMIN_USERNAME).digest("hex");
+    await rm(path.join(directory, "auth", "upload-" + account + ".json"), { force: true });
+    await rm(path.join(directory, "upload-code.txt"), { force: true });
     await cleanStory(directory, title);
   }
 });
@@ -172,12 +205,23 @@ test("al entrar se revisa Instagram y se puede rechazar la actualización sin en
   });
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/admin");
-  const logout = page.getByRole("banner").getByRole("button", { name: "Cerrar sesión" });
+  const trigger = page.getByRole("banner").getByRole("button", { name: "Abrir menú" });
+  const menu = page.getByRole("dialog", { name: "Menú principal" });
+  const logout = menu.getByRole("button", { name: "Cerrar sesión" });
+  await trigger.click();
+  await expect(menu).toBeVisible();
   await expect(logout).toHaveCount(0);
+  await menu.getByRole("button", { name: "Cerrar menú" }).click();
+  await expect(menu).toBeHidden();
   await page.getByLabel("Usuario").fill(ADMIN_USERNAME);
   await page.getByLabel("Contraseña").fill(ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Nueva historia" })).toBeVisible();
+  await trigger.click();
   await expect(logout).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Acceder" })).toHaveCount(0);
+  await menu.getByRole("button", { name: "Cerrar menú" }).click();
+  await expect(menu).toBeHidden();
   const review = page.getByRole("region", { name: "Novedades de Instagram" });
   await expect(review).toContainText("Viaje a Teruel");
   await expect(review).toContainText("Un paseo junto al río.");
@@ -187,4 +231,179 @@ test("al entrar se revisa Instagram y se puede rechazar la actualización sin en
   await expect(review).toContainText("No se ha importado nada");
   expect(writes).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("el avatar abre el panel al pulsar y ofrece cerrar sesión con ratón y teclado", async ({ page, baseURL }) => {
+  const { ADMIN_USERNAME, ADMIN_PASSWORD, LIBERTY_TEST_RUN } = process.env;
+  if (baseURL !== "https://localhost:3299" || !LIBERTY_TEST_RUN ||
+      ADMIN_USERNAME !== "admin@libertyenruta.com" || ADMIN_PASSWORD !== LIBERTY_TEST_RUN) {
+    throw new Error("Se requiere la sesión temporal del servidor de pruebas local.");
+  }
+  await page.route(url => url.hostname !== "localhost" ||
+    (url.pathname === "/_next/image" && /^https?:/.test(url.searchParams.get("url") ?? "")),
+    route => route.abort());
+  await page.goto("/admin");
+  const username = page.getByLabel("Usuario");
+  const password = page.getByLabel("Contraseña");
+  const enter = page.getByRole("button", { name: "Entrar" });
+  await expect(page.locator(".brand-loader")).toBeHidden();
+  await username.focus();
+  await expect(username).toBeFocused();
+  await page.keyboard.insertText(ADMIN_USERNAME);
+  await page.keyboard.press("Tab");
+  await expect(password).toBeFocused();
+  await page.keyboard.insertText(ADMIN_PASSWORD);
+  await page.keyboard.press("Tab");
+  await expect(enter).toBeFocused();
+  await expect(enter).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Shift+Tab");
+  await expect(password).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(enter).toBeFocused();
+  await page.keyboard.press("Enter");
+  const header = page.getByRole("banner");
+  const logout = header.getByRole("button", { name: "Cerrar sesión" });
+  const avatar = header.getByRole("link", { name: "Área de miembros" });
+  const contact = header.getByRole("link", { name: "Contacto" });
+  await expect(logout).toHaveText("");
+  await contact.click();
+  await expect(avatar).toHaveText("A");
+  await expect(logout).toBeHidden();
+  await avatar.hover();
+  await expect(logout).toHaveText("Cerrar sesión");
+  await logout.hover();
+  await expect(logout).toBeVisible();
+  await contact.hover();
+  await expect(logout).toBeHidden();
+  await avatar.click();
+  await expect(page.getByRole("heading", { name: "Nueva historia" })).toBeVisible();
+  await contact.click();
+  await expect(avatar).toBeVisible();
+  await contact.focus();
+  await page.keyboard.press("Tab");
+  await expect(avatar).toBeFocused();
+  await expect(logout).toBeVisible();
+  await avatar.press("Tab");
+  await expect(logout).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(logout).toBeHidden();
+  await expect(avatar).toBeFocused();
+  await contact.focus();
+  await avatar.hover();
+  await logout.click();
+  await expect(page).toHaveURL("/");
+  await expect(header.getByRole("link", { name: "Acceder" })).toBeVisible();
+});
+
+test("el mapa móvil agrupa puntos GPS y manuales y requiere permiso antes de cargar el mapa", async ({ page, baseURL }) => {
+  const { ADMIN_USERNAME, ADMIN_PASSWORD, LIBERTY_TEST_RUN, LIBERTY_DATA_DIR } = process.env;
+  if (baseURL !== "https://localhost:3299" || !LIBERTY_TEST_RUN ||
+      ADMIN_USERNAME !== "admin@libertyenruta.com" || ADMIN_PASSWORD !== LIBERTY_TEST_RUN ||
+      LIBERTY_DATA_DIR !== path.resolve(".data", "e2e-" + LIBERTY_TEST_RUN)) throw new Error("Se requiere el panel local de pruebas.");
+  const title = "Mapa E2E " + randomUUID().slice(0, 8);
+  const mail = path.join(LIBERTY_DATA_DIR, "upload-code.txt");
+  let tiles = 0;
+  let fail = true;
+  await page.route(url => url.origin !== baseURL, route => {
+    if (new URL(route.request().url()).hostname === "tile.openstreetmap.org") {
+      tiles++;
+      if (fail) return route.abort();
+    }
+    return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>' });
+  });
+  const image = () => sharp({ create: { width: 40, height: 30, channels: 3, background: "blue" } });
+  const geo = await image().withExif({ IFD3: {
+    GPSLatitudeRef: "N", GPSLatitude: "40/1 33/1 0/1", GPSLongitudeRef: "W", GPSLongitude: "1/1 39/1 0/1",
+  } }).jpeg().toBuffer();
+  const plain = await image().jpeg().toBuffer();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/admin");
+  await page.getByLabel("Usuario").fill(ADMIN_USERNAME);
+  await page.getByLabel("Contraseña").fill(ADMIN_PASSWORD);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByLabel("Fotos", { exact: true })).toBeEnabled();
+  await page.getByLabel("Fotos", { exact: true }).setInputFiles([
+    { name: "Pinar.jpg", mimeType: "image/jpeg", buffer: geo },
+    { name: "Sendero.jpg", mimeType: "image/jpeg", buffer: geo },
+    { name: "Castillo.jpg", mimeType: "image/jpeg", buffer: plain },
+  ]);
+  await expect(page.getByLabel("Lugar")).toHaveValue("Orihuela del Tremedal");
+  await page.getByLabel("Vincular los campos").uncheck();
+  await page.getByLabel("Título").fill(title);
+  await page.getByLabel("Fecha de inicio").fill("2010-01-02");
+  await page.getByLabel("Fecha de fin").fill("2010-01-02");
+  await page.getByText("Ubicación de la foto 3", { exact: false }).click();
+  await page.getByLabel("Latitud de la foto 3").fill("41,06461");
+  await page.getByLabel("Longitud de la foto 3").fill("-2.64137");
+  try {
+    await page.getByRole("button", { name: "Publicar historia" }).click();
+    const code = page.getByLabel("Código de seis cifras");
+    await expect(code).toBeVisible();
+    await code.fill(await readFile(mail, "utf8"));
+    await unlink(mail);
+    await code.press("Enter");
+    await page.getByRole("link", { name: "Ver historia" }).click();
+    await page.getByRole("link", { name: "Ver en el mapa" }).click();
+    const dialog = page.getByRole("dialog", { name: /Mapa de/ });
+    await expect(dialog.getByText("Mapa externo desactivado")).toBeVisible();
+    expect(tiles).toBe(0);
+    await dialog.getByRole("button", { name: "Configurar mapas y cookies" }).click();
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Guardar preferencias" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("No se pudo cargar el mapa");
+    fail = false;
+    await dialog.getByRole("button", { name: "Volver a intentar" }).click();
+    await expect(dialog.getByRole("status")).toBeVisible();
+    await expect(dialog.getByRole("status")).toBeHidden();
+    const pins = dialog.locator(".album-pin");
+    await expect(pins).toHaveCount(2);
+    await expect(pins.first()).toHaveAccessibleName("1 · Fotos 1, 2");
+    await expect(pins.last()).toHaveAccessibleName("2 · Foto 3");
+    await expect(pins.first()).toBeInViewport();
+    await expect(pins.last()).toBeInViewport();
+    await pins.last().click();
+    await expect(dialog.getByText(/Foto 3 · 41.06461, -2.64137/).first()).toBeVisible();
+    await dialog.getByRole("button", { name: "Cerrar mapa" }).click();
+    await expect(dialog).toBeHidden();
+  } finally {
+    const account = createHash("sha256").update(ADMIN_USERNAME).digest("hex");
+    await rm(path.join(LIBERTY_DATA_DIR, "auth", "upload-" + account + ".json"), { force: true });
+    await rm(mail, { force: true });
+    await cleanStory(LIBERTY_DATA_DIR, title);
+  }
+});
+
+test("acceso solo con teclado desde el header y envío único con Enter en contraseña y botón", async ({ page, baseURL }) => {
+  const { ADMIN_USERNAME, ADMIN_PASSWORD, LIBERTY_TEST_RUN } = process.env;
+  if (baseURL !== "https://localhost:3299" || !LIBERTY_TEST_RUN ||
+      ADMIN_USERNAME !== "admin@libertyenruta.com" || ADMIN_PASSWORD !== LIBERTY_TEST_RUN) {
+    throw new Error("Se requiere el panel local de pruebas.");
+  }
+  await page.route(url => url.origin !== baseURL || url.pathname === "/_next/image",
+    route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
+  let submissions = 0;
+  page.on("request", req => { if (req.url().endsWith("/api/admin/login") && req.method() === "POST") submissions++; });
+  await page.goto("/");
+  const access = page.getByRole("link", { name: "Acceder", exact: true });
+  await expect(access).toBeVisible();
+  for (let i = 0; i < 10 && !(await access.evaluate(node => node === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(access).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Usuario")).toBeFocused();
+  await page.keyboard.insertText(ADMIN_USERNAME);
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Contraseña")).toBeFocused();
+  await page.keyboard.insertText(randomUUID());
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Usuario o contraseña incorrectos");
+  expect(submissions).toBe(1);
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText(ADMIN_PASSWORD);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Entrar" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Nueva historia" })).toBeVisible();
+  expect(submissions).toBe(2);
 });

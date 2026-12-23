@@ -41,6 +41,18 @@ function contactTests() {
     await expect(page.getByRole("link", { name: "hola@libertyenruta.com" })).toHaveAttribute("href", "mailto:hola@libertyenruta.com");
     await expect(page.getByRole("radio")).toHaveCount(0);
     await expect(page.locator("input[type=file]")).toHaveCount(0);
+    await expect(page.locator(".brand-loader")).toBeHidden();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Saltar al contenido" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
+    await page.getByLabel("Mensaje", { exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("checkbox")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("checkbox")).toBeChecked();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Enviar mensaje" })).toBeFocused();
     await page.getByLabel("Correo electrónico").focus();
     await page.keyboard.press("Shift+Tab");
     await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();

@@ -67,7 +67,7 @@ export async function instagramPreview(token: string) {
         known.add(entry.id);
         const assets = entry.media_type === "CAROUSEL_ALBUM" ? entry.children?.data ?? [] : [entry];
         const images = assets.map(imageUrl).filter((url): url is string => Boolean(url));
-        if (!images.length || images.length > 10 || images.length !== assets.length || entry.children?.paging?.next) {
+        if (!images.length || images.length !== assets.length || entry.children?.paging?.next) {
           skipped++;
           continue;
         }

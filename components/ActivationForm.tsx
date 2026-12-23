@@ -8,7 +8,7 @@ import { memberEmail } from "@/lib/features";
 const primary = "inline-flex min-h-12 items-center justify-center rounded-full bg-primary px-6 py-3 text-label-lg text-on-primary hover:bg-primary-container disabled:opacity-60";
 const input = "mt-2 block w-full min-w-0 rounded-md border border-outline bg-surface p-3 text-base font-normal";
 
-export default function ActivationForm() {
+export default function ActivationForm({ onReturn }: { onReturn: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const code = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<"request" | "activate" | "done">("request");
@@ -51,10 +51,12 @@ export default function ActivationForm() {
 
   return (
     <>
-      <button type="button" className="mt-4 min-h-11 text-label-lg text-primary underline" onClick={() => dialog.current?.showModal()}>
+      <button tabIndex={0} type="button" className="mt-4 min-h-11 text-label-lg text-primary underline" onClick={() => dialog.current?.showModal()}>
         Activar mi regalo
       </button>
-      <dialog ref={dialog} aria-labelledby="gift-title" onCancel={event => {
+      <dialog ref={dialog} aria-labelledby="gift-title" onClose={() => {
+        if (step !== "done" && !dialog.current?.open) onReturn();
+      }} onCancel={event => {
         if (busy) event.preventDefault();
         else if (step === "done") window.location.replace("/admin");
       }} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl bg-surface-container-lowest p-6 text-center text-on-surface shadow-xl backdrop:bg-black/45 backdrop:backdrop-blur-md">
@@ -65,7 +67,7 @@ export default function ActivationForm() {
         {step === "done" ? (
           <>
             <p role="status" className="my-5">Cuenta activada. A partir de ahora, entra con <strong className="break-all">{memberEmail}</strong> y la contraseña que acabas de elegir.</p>
-            <a href="/admin" className={primary + " w-full"}>Iniciar sesión</a>
+            <a tabIndex={0} href="/admin" className={primary + " w-full"}>Iniciar sesión</a>
           </>
         ) : (
           <form key={step} onSubmit={submit} method="post" action="/api/admin/activate" encType="multipart/form-data" className="mt-4 grid gap-4 text-left">
@@ -96,15 +98,15 @@ export default function ActivationForm() {
               </>
             )}
             {error && <p role="alert" className="text-error">{error}</p>}
-            <button type="submit" className={primary} disabled={busy}>
+            <button tabIndex={0} type="submit" className={primary} disabled={busy}>
               {busy ? "Un momento…" : step === "request" ? "Enviar código" : "Activar mi cuenta"}
             </button>
-            {step === "activate" && <button type="button" disabled={busy} className="min-h-11 text-label-lg text-primary underline"
+            {step === "activate" && <button tabIndex={0} type="button" disabled={busy} className="min-h-11 text-label-lg text-primary underline"
               onClick={() => { setError(""); setStep("request"); }}>Revisar el correo o pedir otro código</button>}
           </form>
         )}
         {step !== "done" && (
-          <button type="button" disabled={busy} className="mt-2 min-h-11 text-label-lg text-primary underline" onClick={() => dialog.current?.close()}>
+          <button tabIndex={0} type="button" disabled={busy} className="mt-2 min-h-11 text-label-lg text-primary underline" onClick={() => dialog.current?.close()}>
             Volver al acceso
           </button>
         )}

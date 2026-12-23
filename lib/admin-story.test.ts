@@ -78,15 +78,34 @@ it("rechaza formatos no admitidos y fotos vacías", () => {
   }
 });
 
-it("rechaza más de 10 fotos o más de 4 MB acumulados", () => {
+it("acepta más de 10 fotos y protege el máximo de 4 MB por envío", () => {
   const form = submission();
   for (let i = 0; i < 9; i++) {
     form.append("photos", new File(["x"], "sol.png", { type: "image/png" }));
     form.append("alt", "El sol");
   }
-  expect(readStory(form)).toBeNull();
+  expect(readStory(form)?.photos).toHaveLength(11);
   const heavy = submission();
   heavy.append("photos", new File([new Uint8Array(4_000_000)], "costa.png", { type: "image/png" }));
   heavy.append("alt", "La costa");
   expect(readStory(heavy)).toBeNull();
+});
+
+it("vincula puntos opcionales a cada foto y rechaza pares inválidos o desalineados", () => {
+  const form = submission();
+  form.append("photoLatitude", "-12,5");
+  form.append("photoLongitude", "0");
+  expect(readStory(form)).toBeNull();
+  form.append("photoLatitude", "");
+  form.append("photoLongitude", "");
+  const photos = readStory(form)!.photos;
+  expect(photos[0].point).toEqual({ latitude: -12.5, longitude: 0 });
+  expect(photos[1].point).toBeUndefined();
+  form.set("photoLongitude", "20");
+  expect(readStory(form)).toBeNull();
+  form.append("photoLongitude", "0");
+  expect(readStory(form)).toBeNull();
+  form.set("photoLatitude", "91");
+  form.append("photoLatitude", "45");
+  expect(readStory(form)).toBeNull();
 });

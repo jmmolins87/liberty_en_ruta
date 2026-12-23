@@ -434,9 +434,13 @@
     "summary": "La primera vista es la de las torres al otro lado del río. El recorrido sigue por la plaza, cruza una puerta fortificada y termina bajo los soportales.",
     "source": "https://www.instagram.com/liberty_en_ruta/p/DfiN8ekjtWp/",
     "publishedAt": "2026-11-09T20:43:57.000Z",
-    "location": null,
-    "region": null,
-    "coordinates": null,
+    "location": "Sigüenza",
+    "region": "Guadalajara",
+    "coordinates": {
+      "latitude": 41.06461,
+      "longitude": -2.64137,
+      "source": "https://mapcarta.com/es/25436222"
+    },
     "photos": [
       {
         "url": "https://l8pgjodngaeranzo.public.blob.vercel-storage.com/instagram/photos/DfeySdSDul--08.jpg",

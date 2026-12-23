@@ -4,6 +4,10 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 
 const arrow = "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-surface-container-lowest text-primary enabled:hover:border-primary disabled:opacity-40 motion-safe:transition-colors";
 
+function atEnd(row: HTMLElement) {
+  return row.scrollWidth - row.clientWidth - row.scrollLeft <= 1;
+}
+
 export default function StoryCardCarousel({ children }: { children: ReactNode }) {
   const track = useRef<HTMLElement>(null);
   const [edges, setEdges] = useState({ start: true, end: true });
@@ -12,7 +16,7 @@ export default function StoryCardCarousel({ children }: { children: ReactNode })
     const row = track.current!;
     function sync() {
       const start = row.scrollLeft <= 1;
-      const end = row.scrollWidth - row.clientWidth - row.scrollLeft <= 1;
+      const end = atEnd(row);
       setEdges(old => old.start === start && old.end === end ? old : { start, end });
     }
     const observer = new ResizeObserver(sync);
@@ -26,8 +30,12 @@ export default function StoryCardCarousel({ children }: { children: ReactNode })
     };
   }, [children]);
 
-  function move(direction: number) {
+  function move(direction: -1 | 1) {
     const row = track.current!;
+    if (direction === 1 && atEnd(row)) {
+      row.scrollTo({ left: 0 });
+      return;
+    }
     const gap = parseFloat(getComputedStyle(row).columnGap);
     row.scrollBy({ left: direction * (row.clientWidth + gap) });
   }
@@ -38,7 +46,7 @@ export default function StoryCardCarousel({ children }: { children: ReactNode })
     const cards = event.currentTarget.children;
     const index = Number(event.target.dataset.storyLink);
     const targets: Record<string, number> = {
-      ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: cards.length - 1,
+      ArrowLeft: index - 1, ArrowRight: (index + 1) % cards.length, Home: 0, End: cards.length - 1,
     };
     if (!Object.hasOwn(targets, event.key)) return;
     event.preventDefault();
@@ -57,10 +65,10 @@ export default function StoryCardCarousel({ children }: { children: ReactNode })
         </h2>
         {!(edges.start && edges.end) && (
           <div className="flex gap-gutter-sm">
-            <button type="button" className={arrow} aria-label="Historias anteriores" aria-controls="story-cards" disabled={edges.start} onClick={() => move(-1)}>
+            <button tabIndex={0} type="button" className={arrow} aria-label="Historias anteriores" aria-controls="story-cards" disabled={edges.start} onClick={() => move(-1)}>
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">&#xe5c4;</span>
             </button>
-            <button type="button" className={arrow} aria-label="Historias siguientes" aria-controls="story-cards" disabled={edges.end} onClick={() => move(1)}>
+            <button tabIndex={0} type="button" className={arrow} aria-label="Historias siguientes" aria-controls="story-cards" onClick={() => move(1)}>
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">&#xe5c8;</span>
             </button>
           </div>

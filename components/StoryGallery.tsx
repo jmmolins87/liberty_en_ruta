@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
+import Photo from "@/components/Photo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import StoryMap from "@/components/StoryMap";
+import StoryMap, { mapPoints } from "@/components/StoryMap";
 import Lightbox from "@/components/Lightbox";
 import { formatCoordinates, storyDate } from "@/content/instagram";
 import type { Story } from "@/lib/stories";
@@ -34,13 +34,13 @@ export default function StoryGallery({ stories }: { stories: Story[] }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm lg:gap-gutter-xl mb-gutter-md md:mb-gutter-xl">
-        <Link href="/" className="inline-flex items-center gap-gutter-sm px-gutter-lg min-h-11 rounded-full border border-outline-variant bg-surface-container-lowest text-label-lg text-primary hover:border-primary transition-colors duration-state-change">
+        <Link tabIndex={0} href="/" className="inline-flex items-center gap-gutter-sm px-gutter-lg min-h-11 rounded-full border border-outline-variant bg-surface-container-lowest text-label-lg text-primary hover:border-primary transition-colors duration-state-change">
           <span aria-hidden="true" className="material-symbols-outlined text-title-md">&#xe5c4;</span>
           Volver al inicio
         </Link>
         <span className="lg:hidden font-mono text-mono-sm text-primary">Historia {index + 1} de {stories.length}</span>
         <div className="flex w-full lg:flex-1 items-center gap-gutter-sm min-w-0">
-          {stories.length > 1 && <button type="button" aria-label="Historia anterior" className={styles.arrow} onClick={() => select(index - 1)}>
+          {stories.length > 1 && <button tabIndex={0} type="button" aria-label="Historia anterior" className={styles.arrow} onClick={() => select(index - 1)}>
             <span aria-hidden="true" className="material-symbols-outlined">&#xe5c4;</span>
           </button>}
           <div
@@ -74,7 +74,7 @@ export default function StoryGallery({ stories }: { stories: Story[] }) {
               </button>
             ))}
           </div>
-          {stories.length > 1 && <button type="button" aria-label="Siguiente historia" className={styles.arrow} onClick={() => select(index + 1)}>
+          {stories.length > 1 && <button tabIndex={0} type="button" aria-label="Siguiente historia" className={styles.arrow} onClick={() => select(index + 1)}>
             <span aria-hidden="true" className="material-symbols-outlined">&#xe5c8;</span>
           </button>}
         </div>
@@ -89,6 +89,7 @@ export default function StoryGallery({ stories }: { stories: Story[] }) {
 
 function StoryHeader({ story }: { story: Story }) {
   const { coordinates, location, region, publishedAt } = story;
+  const points = mapPoints(story);
   const point = formatCoordinates(coordinates)?.split(" · ");
   const place = [location, region].filter(Boolean).join(" · ");
 
@@ -121,11 +122,11 @@ function StoryHeader({ story }: { story: Story }) {
             </dd>
           </div>
         </dl>
-        {(coordinates || story.source) && (
+        {(points.length > 0 || story.source) && (
           <div className="flex flex-wrap justify-between gap-gutter-sm mt-gutter-md pt-gutter-sm border-t border-outline-variant text-label-sm text-primary">
-            {coordinates && <StoryMap point={coordinates} place={place || story.title} />}
+            {points.length > 0 && <StoryMap points={points} place={place || story.title} />}
             {story.source && (
-              <a className="py-gutter-xs hover:underline" href={story.source} target="_blank" rel="noopener noreferrer">
+              <a tabIndex={0} className="py-gutter-xs hover:underline" href={story.source} target="_blank" rel="noopener noreferrer">
                 Ver publicación en Instagram <span aria-hidden="true">↗</span><span className="sr-only"> (abre en otra pestaña)</span>
               </a>
             )}
@@ -148,6 +149,7 @@ function Album({ story }: { story: Story }) {
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
         {story.photos.map((photo, index) => (
           <button
+            tabIndex={0}
             key={`${photo.sha256}-${index}`}
             type="button"
             aria-haspopup="dialog"
@@ -158,8 +160,8 @@ function Album({ story }: { story: Story }) {
             }}
             className="group flex flex-col text-left bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden hover:border-primary transition-colors duration-state-change"
           >
-            <span className="block w-full overflow-hidden bg-surface-container">
-              <Image
+            <span className="relative block w-full overflow-hidden bg-surface-container">
+              <Photo
                 src={photo.url} alt={photo.alt} width={photo.width} height={photo.height}
                 sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 380px"
                 loading={index === 0 ? "eager" : "lazy"}
@@ -170,7 +172,7 @@ function Album({ story }: { story: Story }) {
               <span className="sr-only">Ampliar foto {index + 1} de {story.photos.length}. </span>
               <span className="flex flex-wrap justify-between gap-gutter-sm font-mono text-mono-sm text-primary">
                 <span>Parada {String(index + 1).padStart(2, "0")}</span>
-                {story.coordinates && <span className="text-on-surface-variant">{formatCoordinates(story.coordinates)}</span>}
+                {(photo.point || story.coordinates) && <span className="text-on-surface-variant">{formatCoordinates(photo.point ?? story.coordinates)}</span>}
               </span>
               <span className="font-headline text-headline-md text-pretty [overflow-wrap:anywhere]">{photo.alt}</span>
             </span>

@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { readEdit } from "@/lib/admin-story";
 import publications from "@/content/instagram-stories.json";
-import { createStory, getStories, saveLocation, type NewStory } from "@/lib/stories";
+import { createStory, getStories, saveLocation, saveStoryEdit, storyVersion, type NewStory } from "@/lib/stories";
 
 const blob = vi.hoisted(() => ({ put: vi.fn(), list: vi.fn(), del: vi.fn() }));
 vi.mock("@vercel/blob", () => blob);
@@ -41,6 +42,7 @@ afterEach(async () => {
 it("mantiene los doce álbumes importados y las 69 fotos, incluida la compartida", async () => {
   const stories = await getStories();
   expect(stories).toEqual(publications);
+  expect(stories.every(item => item.coordinates && item.location)).toBe(true);
   expect(new Set(stories.map(s => s.source)).size).toBe(12);
   const photos = stories.flatMap(s => s.photos);
   expect(photos).toHaveLength(69);
@@ -49,12 +51,12 @@ it("mantiene los doce álbumes importados y las 69 fotos, incluida la compartida
   expect(download).not.toHaveBeenCalled();
 });
 
-it("corrige los datos ausentes sin cambiar el álbum ni la publicación original", async () => {
+it("corrige la ubicación sin cambiar el álbum ni la publicación original", async () => {
   const original = publications.find(p => p.slug === place.slug)!;
-  expect(original.coordinates).toBeNull();
+  expect(original.coordinates).toMatchObject({ latitude: 41.06461, longitude: -2.64137 });
   await saveLocation(place);
   expect((await getStories()).find(s => s.slug === place.slug)).toEqual({ ...original, ...place });
-  expect(original.coordinates).toBeNull();
+  expect(original.coordinates).toMatchObject({ latitude: 41.06461, longitude: -2.64137 });
 });
 
 it("rechaza ubicaciones inválidas o inexistentes antes de persistirlas", async () => {
@@ -67,10 +69,27 @@ it("protege las rutas del catálogo y rechaza los envíos fuera de límites ante
   await expect(createStory({ ...story, slug: place.slug }, [photo])).rejects.toMatchObject({ status: 409 });
   await expect(createStory({ ...story, slug: "../mensajes" }, [photo])).rejects.toMatchObject({ status: 400 });
   await expect(createStory(story, [])).rejects.toMatchObject({ status: 400 });
-  await expect(createStory(story, Array(11).fill(photo))).rejects.toMatchObject({ status: 400 });
   const large = new File([new Uint8Array(4_000_000)], "grande.jpg", { type: "image/jpeg" });
   await expect(createStory(story, [photo, { file: large, alt: "Lago" }])).rejects.toMatchObject({ status: 400 });
   expect(await readdir(directory)).toEqual([]);
+});
+
+it("guarda once fotos y permite llevar la undécima a la portada conservando el álbum", async () => {
+  await createStory(story, Array(11).fill(photo));
+  const [created] = await getStories();
+  expect(created.photos).toHaveLength(11);
+  const form = new FormData();
+  for (const [key, value] of Object.entries(story)) if (typeof value === "string") form.set(key, value);
+  form.set("version", storyVersion(created));
+  for (let i = 10; i >= 0; i--) {
+    form.append("photoId", String(i));
+    form.append("alt", "Parada " + i);
+  }
+  const input = readEdit(form);
+  expect(input).not.toBeNull();
+  await saveStoryEdit(input!);
+  const [updated] = await getStories();
+  expect(updated.photos).toEqual(created.photos.toReversed().map((entry, i) => ({ ...entry, alt: "Parada " + (10 - i) })));
 });
 
 it("dos publicaciones simultáneas con el mismo enlace conservan una sola historia y su foto", async () => {

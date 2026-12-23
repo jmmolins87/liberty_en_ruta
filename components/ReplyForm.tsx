@@ -34,14 +34,14 @@ export default function ReplyForm({ kind, id, email }: { kind: "mail" | "web"; i
 
   return (
     <details>
-      <summary className="cursor-pointer py-3 text-label-lg text-primary underline">Responder</summary>
+      <summary tabIndex={0} className="cursor-pointer py-3 text-label-lg text-primary underline">Responder</summary>
       {sent && <p className="whitespace-pre-wrap rounded-md bg-surface-container-low p-3">{sent}</p>}
       <form method="post" action="/api/admin/reply" onSubmit={send} className="grid gap-3">
         <label className="text-label-lg">Respuesta para {email}
           <textarea name="text" rows={5} maxLength={5000} required disabled={busy}
             className="mt-2 block w-full rounded-md border border-outline bg-surface p-3 text-base" />
         </label>
-        <button disabled={busy} className="min-h-11 justify-self-start rounded-full bg-primary px-5 text-on-primary">
+        <button tabIndex={0} disabled={busy} className="min-h-11 justify-self-start rounded-full bg-primary px-5 text-on-primary">
           {busy ? "Enviando…" : "Enviar respuesta"}
         </button>
         {notice && <p role="status">{notice}</p>}

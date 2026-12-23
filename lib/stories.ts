@@ -10,7 +10,17 @@ import type { StoryEdit } from "@/lib/admin-story";
 import { preparePhoto } from "@/lib/image";
 
 type Publication = (typeof publications)[number];
-export type Story = { [K in keyof Publication]: Publication[K] } & { startDate?: string; endDate?: string };
+export type GeoPoint = { latitude: number; longitude: number };
+type Photo = Publication["photos"][number] & { point?: GeoPoint };
+type Upload = { file: File; alt: string; point?: GeoPoint };
+export type Story = Omit<Publication, "location" | "region" | "coordinates" | "photos"> & {
+  location: string | null;
+  region: string | null;
+  coordinates: (GeoPoint & { source: string }) | null;
+  photos: Photo[];
+  startDate?: string;
+  endDate?: string;
+};
 export type NewStory = Omit<Story, "photos" | "source" | "location" | "region"> & {
   location: string;
   region: string;
@@ -22,17 +32,17 @@ export class StoryError extends Error {
 
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100);
 const text = z.string().min(1);
+const point = z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) });
 const record = z.object({
   slug, title: text, location: text, region: text, summary: text, source: z.literal(""),
   publishedAt: z.iso.datetime(),
   startDate: z.iso.date().optional(), endDate: z.iso.date().optional(),
-  coordinates: z.object({
-    latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), source: z.literal(""),
-  }).nullable(),
+  coordinates: point.extend({ source: z.literal("") }).nullable(),
   photos: z.array(z.object({
+    point: point.optional(),
     url: z.string().regex(/^(?:https:\/\/[a-z\d-]+\.public\.blob\.vercel-storage\.com|\/api)\/photos\/[a-f\d-]{36}\.webp$/),
     alt: text, width: z.int().positive(), height: z.int().positive(), sha256: z.string().regex(/^[a-f\d]{64}$/),
-  })).min(1).max(10),
+  })).min(1),
 });
 
 const instagramRecord = record.extend({
@@ -56,7 +66,7 @@ const edit = revision.extend({
   startDate: z.iso.date().optional(), endDate: z.iso.date().optional(),
   album: z.array(photo.extend({
     url: z.union([photo.shape.url, z.string().refine(url => importedUrls.has(url))]),
-  })).min(1).max(10),
+  })).min(1),
 });
 function ordered({ startDate, endDate }: { startDate?: string; endDate?: string }) {
   return !startDate && !endDate || Boolean(startDate && endDate && startDate <= endDate);
@@ -159,8 +169,8 @@ async function publishLocal(story: Story | Revision, id = story.slug) {
   }
 }
 
-export async function createStory(story: NewStory | InstagramStory, photos: { file: File; alt: string }[]) {
-  if (!slug.safeParse(story.slug).success || !photos.length || photos.length > 10 ||
+export async function createStory(story: NewStory | InstagramStory, photos: Upload[]) {
+  if (!slug.safeParse(story.slug).success || !photos.length ||
       (!("source" in story) && photos.reduce((sum, photo) => sum + photo.file.size, 0) > 4_000_000)) {
     throw new StoryError("Revisa el enlace y el tamaño de las fotos.", 400);
   }
@@ -192,6 +202,7 @@ export async function saveStoryEdit(input: StoryEdit) {
     let index = 0;
     const album = photoIds.map((id, i) => ({
       ...(id === "new" ? added[index++] : current.photos[Number(id)]), alt: descriptions[i],
+      ...(input.points.length && { point: input.points[i] ?? undefined }),
     }));
     await saveRevision(edit.refine(ordered).parse({
       kind: "edit", slug, title, summary, album, updatedAt: new Date().toISOString(),
@@ -203,13 +214,13 @@ export async function saveStoryEdit(input: StoryEdit) {
 }
 
 // On a failed write only discard files created by this request.
-async function withPhotos(photos: { file: File; alt: string }[], commit: (added: Story["photos"]) => Promise<void>) {
+async function withPhotos(photos: Upload[], commit: (added: Story["photos"]) => Promise<void>) {
   const remote = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
   const added: Story["photos"] = [];
   const options = { access: "public", addRandomSuffix: false, allowOverwrite: false } as const;
   if (!remote && photos.length) await mkdir(path.join(localData(), "photos"), { recursive: true });
   try {
-    for (const { file, alt } of photos) {
+    for (const { file, alt, point } of photos) {
       const { data, ...metadata } = await preparePhoto(file).catch(() => {
         throw new StoryError("Comprueba que cada foto sea JPEG, PNG o WebP válida, de hasta 40 megapíxeles.", 400);
       });
@@ -217,7 +228,7 @@ async function withPhotos(photos: { file: File; alt: string }[], commit: (added:
       let url = "/api/" + key;
       if (remote) url = (await put(key, data, { ...options, contentType: "image/webp" })).url;
       else await writeFile(path.join(localData(), key), data, { flag: "wx" });
-      added.push({ url, alt, ...metadata });
+      added.push({ url, alt, ...metadata, point });
     }
     await commit(added);
   } catch (error) {

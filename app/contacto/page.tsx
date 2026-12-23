@@ -1,3 +1,5 @@
+import { publisher } from "@/lib/legal";
+import { CookieNotice } from "@/components/CookiePreferences";
 import { notFound } from "next/navigation";
 import { CONTACT_ENABLED, contactEmail } from "@/lib/features";
 import ContactForm from "@/components/ContactForm";
@@ -14,14 +16,20 @@ export default function ContactPage() {
   return (
     <>
       <Header active="/contacto" />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-gutter-md py-section">
+      <CookieNotice />
+      <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-gutter-md py-section">
         <h1 className="font-headline text-display-lg-mobile md:text-display-lg">Contacto</h1>
         <p className="mt-3 text-body-lg text-on-surface-variant">
           Escríbenos aquí o envíanos un correo a{" "}
-          <a className="break-all text-primary underline" href={"mailto:" + contactEmail}>{contactEmail}</a>.
+          <a tabIndex={0} className="inline-block max-w-full break-all text-primary underline" href={"mailto:" + contactEmail}>{contactEmail}</a>.
         </p>
         <div className="mt-6 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg md:p-gutter-xl">
-          <ContactForm />
+          <p className="mb-6 text-body-md text-on-surface-variant">
+            Con tu permiso, {publisher} usará estos datos para responderte. Vercel aloja el buzón y Resend gestiona el correo.
+            Puedes retirar el consentimiento y ejercer tus derechos.{" "}
+            <a tabIndex={0} href="/privacidad" className="text-primary underline">Consulta la política de privacidad</a>.
+          </p>
+          <ContactForm siteKey={process.env.RECAPTCHA_SITE_KEY?.trim()} />
         </div>
       </main>
       <Footer />

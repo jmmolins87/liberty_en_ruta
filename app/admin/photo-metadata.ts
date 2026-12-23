@@ -8,6 +8,7 @@ type Metadata = Place & {
 export type Suggestions = {
   fields: Place & Point & { title: string; summary: string; startDate: string; endDate: string };
   descriptions: string[];
+  points: (Point | undefined)[];
   usedGazetteer: boolean;
 };
 
@@ -131,13 +132,14 @@ export async function suggestStory(files: File[], signal: AbortSignal): Promise<
       title: limit(title, 120), summary: limit(summary, 5000), startDate, endDate, location, region,
       latitude: point?.latitude ?? "", longitude: point?.longitude ?? "",
     },
+    points: photos.map(photo => photo.point),
     descriptions: photos.map((photo, i) => limit(photo.alt || photo.caption || photo.title || fileLabel(files[i]) ||
       `${photo.location || where || title} · Foto ${i + 1} de ${files.length}`, 250)),
     usedGazetteer: Boolean(nearby),
   };
 }
 
-export async function suggestDescription(file: File) {
+export async function suggestPhoto(file: File) {
   const photo = await metadata(file);
-  return limit(photo.alt || photo.caption || photo.title || fileLabel(file), 250);
+  return { alt: limit(photo.alt || photo.caption || photo.title || fileLabel(file), 250), point: photo.point };
 }

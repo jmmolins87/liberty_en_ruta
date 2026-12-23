@@ -1,5 +1,6 @@
 "use server";
 
+import { verifyRecaptcha } from "@/lib/recaptcha";
 import { CONTACT_ENABLED } from "@/lib/features";
 import { submitDraft } from "@/lib/inbox";
 import { messageSchema } from "@/lib/validations";
@@ -12,6 +13,9 @@ export async function submitStoryForm(_previous: Result | null, form: FormData):
   if (!(form instanceof FormData) || Array.from(form.values()).some(entry => entry instanceof File)) return invalid;
   const parsed = messageSchema.safeParse({ ...Object.fromEntries(form), permiso: form.get("permiso") === "on" });
   if (!parsed.success) return invalid;
+  if (!await verifyRecaptcha(form, "CONTACT")) {
+    return { error: "No se pudo verificar el envío con reCAPTCHA. Inténtalo de nuevo." };
+  }
   const { nombre, email, ruta, mensaje } = parsed.data;
   try {
     await submitDraft({ tipo: "Contacto", nombre, email, ruta, mensaje });

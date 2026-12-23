@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { addRecaptcha, RecaptchaNotice } from "@/components/Recaptcha";
 import ActivationForm from "@/components/ActivationForm";
 import RecoveryForm from "@/components/RecoveryForm";
 import { useUploadApproval } from "@/components/UploadApproval";
 import InstagramReview from "@/components/InstagramReview";
 import StoryFields from "@/components/StoryFields";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import type { InstagramPreview } from "@/lib/instagram-import";
 import type { InstagramResult } from "@/lib/instagram-publish";
 import { preparePhotos } from "@/app/admin/prepare-photos";
 
@@ -26,7 +28,7 @@ const confirmation: Record<InstagramResult, string> = {
   unconfirmed: "Historia publicada en la web. Comprueba Instagram antes de volver a publicar para evitar duplicados.",
 };
 
-function useAdminForm(endpoint: "login" | "logout" | "stories", onPublished?: (result: Publication) => void) {
+function useAdminForm(endpoint: "login" | "stories", onPublished?: (result: Publication) => void, siteKey?: string) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const { approve, dialog } = useUploadApproval();
@@ -41,6 +43,9 @@ function useAdminForm(endpoint: "login" | "logout" | "stories", onPublished?: (r
     setMessage("");
     setExpired(false);
     try {
+      if (endpoint === "login" && !await addRecaptcha(body, siteKey, "LOGIN")) {
+        return setMessage("No se pudo cargar reCAPTCHA. Comprueba tu conexión e inténtalo de nuevo.");
+      }
       if (endpoint === "stories") {
         const problem = await preparePhotos(body);
         if (problem) return setMessage(problem);
@@ -70,9 +75,16 @@ function useAdminForm(endpoint: "login" | "logout" | "stories", onPublished?: (r
   return { busy, submit, message, expired, dialog };
 }
 
-export function AdminLogin({ enabled, recovery, canActivate }: { enabled: boolean; recovery: boolean; canActivate: boolean }) {
-  const { busy, submit, message } = useAdminForm("login");
+export function AdminLogin({ enabled, recovery, canActivate, siteKey }: { siteKey?: string; enabled: boolean; recovery: boolean; canActivate: boolean }) {
+  const ready = useSyncExternalStore(subscribeOnce, () => true, () => false);
+  const username = useRef<HTMLInputElement>(null);
+  const { busy, submit, message } = useAdminForm("login", undefined, siteKey);
   const [recovering, setRecovering] = useState(false);
+  useEffect(() => {
+    if (ready && !canActivate && document.activeElement === document.body) {
+      username.current?.focus({ preventScroll: true });
+    }
+  }, [ready, canActivate]);
   return (
     <section className={`${panel} mx-auto max-w-md`}>
       <svg className="mb-4 text-primary" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -80,18 +92,25 @@ export function AdminLogin({ enabled, recovery, canActivate }: { enabled: boolea
         <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4" />
       </svg>
       <h1 className={heading}>Área de miembros</h1>
-      {canActivate && <ActivationForm />}
+      {canActivate && <ActivationForm onReturn={() => username.current?.focus()} />}
       {enabled ? (
-        <form method="post" encType="multipart/form-data" action="/api/admin/login" onSubmit={submit} className="mt-6 grid gap-5">
-          <label className={field}>Usuario<input className={input} name="username" required autoComplete="username" /></label>
-          <label className={field}>Contraseña<input className={input} type="password" name="password" required autoComplete="current-password" /></label>
+        <form method="post" encType="multipart/form-data" action="/api/admin/login" onSubmit={submit} className="mt-6 grid gap-5"
+          onKeyDown={event => {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing || event.defaultPrevented ||
+                !(event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement)) return;
+            event.preventDefault();
+            if (ready && !busy && !event.repeat) event.currentTarget.requestSubmit();
+          }}>
+          <label className={field}>Usuario<input ref={username} tabIndex={0} disabled={!ready} className={input} name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" /></label>
+          <label className={field}>Contraseña<input tabIndex={0} disabled={!ready} className={input} type="password" name="password" required autoComplete="current-password" enterKeyHint="go" /></label>
           {message && <p role="alert" className="text-error">{message}</p>}
-          <button className={action} disabled={busy}>{busy ? "Entrando…" : "Entrar"}</button>
+          <button tabIndex={0} type="submit" className={action} disabled={!ready || busy}>{busy ? "Entrando…" : "Entrar"}</button>
+          {siteKey && <RecaptchaNotice />}
         </form>
       ) : <p className="mt-4 text-on-surface-variant">El acceso de miembros está desactivado.</p>}
       {enabled && !canActivate && (
         <div className="mt-4 border-t border-outline-variant pt-2">
-          <button type="button" className="py-3 text-left text-label-lg text-primary hover:underline"
+          <button tabIndex={0} type="button" className="py-3 text-left text-label-lg text-primary hover:underline"
             aria-expanded={recovering} aria-controls="recovery" onClick={() => setRecovering(!recovering)}>
             ¿Has olvidado tu contraseña?
           </button>
@@ -110,19 +129,7 @@ export function AdminLogin({ enabled, recovery, canActivate }: { enabled: boolea
 
 const subscribeOnce = () => () => {};
 
-export function LogoutButton() {
-  const { submit, busy, message } = useAdminForm("logout");
-  return (
-    <form method="post" onSubmit={submit} action="/api/admin/logout">
-      <button disabled={busy} className="min-h-11 rounded-full bg-primary px-4 py-2 text-label-lg text-on-primary hover:bg-primary-container">
-        {busy ? "Cerrando…" : "Cerrar sesión"}
-      </button>
-      {message && <p role="alert" className="text-error">{message}</p>}
-    </form>
-  );
-}
-
-export function AdminEditor({ instagram, demo = false }: { demo?: boolean; instagram: "disabled" | "feed" | "stories" }) {
+export function AdminEditor({ instagram, example }: { example?: InstagramPreview; instagram: "disabled" | "feed" | "stories" }) {
   // File selections made before hydration would miss the metadata reader.
   const ready = useSyncExternalStore(subscribeOnce, () => true, () => false);
   const [publication, setPublication] = useState<Publication | null>(null);
@@ -132,45 +139,41 @@ export function AdminEditor({ instagram, demo = false }: { demo?: boolean; insta
     <>
       <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
         <h1 className={heading}>Nueva historia</h1>
-        {!demo && <nav aria-label="Área de miembros" className="flex flex-wrap items-center gap-x-5 text-label-lg text-primary">
-          <Link className="py-3 hover:underline" prefetch={false} href="/admin/historias">Editar historias</Link>
-          <Link className="py-3 hover:underline" prefetch={false} href="/admin/mensajes">Mensajes</Link>
-          <Link className="py-3 hover:underline" prefetch={false} href="/admin/ubicaciones">Ubicaciones</Link>
-        </nav>}
+        <nav aria-label="Área de miembros" className="flex flex-wrap items-center gap-x-5 text-label-lg text-primary">
+          <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/historias">Editar historias</Link>
+          <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/mensajes">Mensajes</Link>
+          <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/ubicaciones">Ubicaciones</Link>
+        </nav>
       </div>
-      {demo ? <p role="status" className="mb-6 rounded-lg bg-surface-container-low p-4">Modo demo. Puedes preparar un borrador local. El acceso de prueba termina al activar la cuenta real.</p> : <InstagramReview />}
-      <form className={panel} method="post" encType="multipart/form-data" action="/api/admin/stories" onSubmit={event => demo || reading ? event.preventDefault() : editor.submit(event)}>
+      <InstagramReview example={example} />
+      <form className={panel} method="post" encType="multipart/form-data" action="/api/admin/stories" onSubmit={event => reading ? event.preventDefault() : editor.submit(event)}>
         <fieldset className="grid gap-5 min-w-0" disabled={!ready || editor.busy}>
           <StoryFields key={publication?.slug} reading={reading} onReading={setReading} />
-          {!demo && (
-            <>
-              {instagram !== "disabled" && <input type="hidden" name="publishToInstagram" value={instagram} />}
-              {editor.expired && (
-                <p role="alert" className="text-error">
-                  Tu sesión ha caducado. <Link className="underline" href="/admin" prefetch={false} target="_blank" rel="noopener">
-                    Entra en otra pestaña
-                  </Link> y vuelve aquí para publicar sin perder el borrador.
-                </p>
-              )}
-              {editor.message && <p role="alert" className="text-error">{editor.message}</p>}
-              <p className="text-body-md text-on-surface-variant">
-                {instagram === "stories"
-                  ? "También se enviará a las Stories de @liberty_en_ruta. Las fotos y el relato se repartirán en diapositivas. Las coordenadas que incluyas serán visibles como texto."
-                  : instagram === "feed"
-                  ? "También se publicará en el feed de @liberty_en_ruta. Si eliges varias fotos, se mostrarán en un carrusel. El texto se limita a 2200 caracteres en Instagram."
-                  : "Solo se publicará en la web. La publicación automática en Instagram está desactivada."}
-              </p>
-              <p className="text-body-md text-on-surface-variant">Antes de subir las fotos te enviaremos un código por correo.</p>
-              <button disabled={reading} className={`${action} sm:justify-self-start`}>
-                {reading ? "Leyendo fotos…" : editor.busy ? "Publicando…" : "Publicar historia"}
-              </button>
-              <div role="status" className="empty:hidden text-secondary">
-                {publication && !editor.busy && !editor.message && !editor.expired && (
-                  <>{confirmation[publication.instagram]} <a className="text-primary underline" href={`/historias/${publication.slug}`}>Ver historia</a></>
-                )}
-              </div>
-            </>
+          {instagram !== "disabled" && <input type="hidden" name="publishToInstagram" value={instagram} />}
+          {editor.expired && (
+            <p role="alert" className="text-error">
+              Tu sesión ha caducado. <Link tabIndex={0} className="underline" href="/admin" prefetch={false} target="_blank" rel="noopener">
+                Entra en otra pestaña
+              </Link> y vuelve aquí para publicar sin perder el borrador.
+            </p>
           )}
+          {editor.message && <p role="alert" className="text-error">{editor.message}</p>}
+          <p className="text-body-md text-on-surface-variant">
+            {instagram === "stories"
+              ? "También se enviará a las Stories de @liberty_en_ruta. Las fotos y el relato se repartirán en diapositivas. Las coordenadas que incluyas serán visibles como texto."
+              : instagram === "feed"
+              ? "También se publicará en el feed de @liberty_en_ruta. Si eliges varias fotos, se mostrarán en un carrusel. El texto se limita a 2200 caracteres en Instagram."
+              : "Solo se publicará en la web. La publicación automática en Instagram está desactivada."}
+          </p>
+          <p className="text-body-md text-on-surface-variant">Antes de subir las fotos te enviaremos un código por correo.</p>
+          <button tabIndex={0} disabled={reading} className={`${action} sm:justify-self-start`}>
+            {reading ? "Leyendo fotos…" : editor.busy ? "Publicando…" : "Publicar historia"}
+          </button>
+          <div role="status" className="empty:hidden text-secondary">
+            {publication && !editor.busy && !editor.message && !editor.expired && (
+              <>{confirmation[publication.instagram]} <a tabIndex={0} className="text-primary underline" href={`/historias/${publication.slug}`}>Ver historia</a></>
+            )}
+          </div>
         </fieldset>
       </form>
       {editor.dialog}

@@ -1,171 +1,99 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { startTransition, useCallback, useEffect, useRef, useState } from "react";
-import { CONTACT_ENABLED } from "@/lib/features";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import logo from "@/resources/liberty.png";
 
-/**
- * Menú de navegación móvil con efecto cortina a pantalla completa.
- *
- * - Botón hamburguesa visible solo en breakpoint móvil.
- * - Overlay cortina (position: fixed, inset: 0) que cubre toda la pantalla.
- * - Cierre automático al navegar, al pulsar Escape, o al seleccionar un enlace.
- * - Manejo de foco: al abrir mueve el foco al primer enlace; al cerrar lo retorna al botón.
- * - Bloquea el scroll del body mientras está abierto.
- * - Respeta prefers-reduced-motion (sin animación de entrada/salida).
- */
-export default function MobileMenu() {
+type MenuProps = {
+  active: string;
+  links: string[][];
+  children: ReactNode;
+};
+
+export default function MobileMenu({ active, links, children }: MenuProps) {
+  const panel = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const pathname = usePathname();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const firstLinkRef = useRef<HTMLAnchorElement>(null);
 
-  // Cerrar menú al cambiar de ruta (clic en enlace o navegación por historial)
   useEffect(() => {
-    if (open) {
-      startTransition(() => setOpen(false));
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    function dismiss() {
+      panel.current?.close();
     }
-  }, [pathname, open]);
-
-  // Bloquear scroll del body mientras el menú está abierto
-  useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
+    desktop.addEventListener("change", dismiss);
+    window.addEventListener("popstate", dismiss);
+    window.addEventListener("pagehide", dismiss);
     return () => {
-      document.body.style.overflow = "";
+      desktop.removeEventListener("change", dismiss);
+      window.removeEventListener("popstate", dismiss);
+      window.removeEventListener("pagehide", dismiss);
     };
-  }, [open]);
-
-  // Mover foco al primer enlace al abrir el menú
-  useEffect(() => {
-    if (open) {
-      firstLinkRef.current?.focus({ preventScroll: true });
-    }
-  }, [open]);
-
-  const toggle = useCallback(() => setOpen((prev) => !prev), []);
-
-  const close = useCallback(() => {
-    setOpen(false);
-    buttonRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const handleKeyDown = useCallback(
-    (event: React.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        close();
-      }
-    },
-    [close]
-  );
-
-  const links = [
-    ["/", "Inicio"],
-    ["/historias", "Historias"],
-    ...(CONTACT_ENABLED ? [["/contacto", "Contacto"]] : []),
-  ];
+  function close() {
+    const dialog = panel.current;
+    if (!dialog?.open) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      dialog.close();
+      return;
+    }
+    const exit = dialog.animate(
+      [{ clipPath: getComputedStyle(dialog).clipPath }, { clipPath: "inset(0 0 100%)" }],
+      { duration: 220, easing: "ease-in", fill: "forwards" },
+    );
+    exit.onfinish = () => {
+      dialog.close();
+      exit.cancel();
+    };
+  }
 
   return (
     <>
-      {/* Botón hamburguesa: visible solo en móvil (md:hidden lo oculta en desktop) */}
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-expanded={open}
-        aria-controls="mobile-menu"
-        aria-label={open ? "Cerrar menú" : "Abrir menú"}
-        onClick={toggle}
-        onKeyDown={handleKeyDown}
-        className="md:hidden flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container hover:text-primary transition-colors duration-state-change"
-      >
-        <svg
-          aria-hidden="true"
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="text-title-md"
-        >
-          <line x1="3" y1="6" x2="21" y2="6" />
-          <line x1="3" y1="12" x2="21" y2="12" />
-          <line x1="3" y1="18" x2="21" y2="18" />
+      <button tabIndex={0} ref={trigger} type="button" aria-label="Abrir menú" aria-haspopup="dialog"
+        aria-expanded={open} aria-controls="mobile-menu"
+        className="grid size-11 place-items-center rounded-full border border-outline-variant text-primary md:hidden"
+        onClick={() => { panel.current?.showModal(); setOpen(true); }}>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M3 5h18M3 12h18M3 19h18" />
         </svg>
       </button>
 
-      {/* Overlay cortina a pantalla completa */}
-      <nav
-        id="mobile-menu"
-        role="navigation"
-        aria-label="Menú principal"
-        aria-hidden={!open}
-        className={`mobile-menu-panel fixed inset-0 z-[60] flex flex-col bg-surface text-on-surface ${open ? "open" : ""}`}
-      >
-        {/* Fondo del overlay (animado mediante .mobile-menu-panel.open en CSS) */}
-        <div className="absolute inset-0 bg-surface/95 backdrop-blur-sm" />
-
-        <div className="relative z-10 flex flex-col h-full gap-gutter-md p-gutter-lg">
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Cerrar menú"
-            className="self-end p-gutter-sm text-on-surface-variant hover:text-primary transition-colors"
-          >
-            <svg
-              aria-hidden="true"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="text-title-md"
-            >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-
-          {links.map(([href, label], i) => (
-            <Link
-              key={href}
-              href={href}
-              onClick={close}
-              ref={i === 0 ? firstLinkRef : undefined}
-              className="px-gutter-md py-gutter-md text-label-lg font-body transition-colors hover:bg-surface-container-low hover:text-primary rounded-lg"
-              aria-current={pathname === href ? "page" : undefined}
-            >
-              {label}
-            </Link>
-          ))}
-
-          <a
-            href="/admin"
-            onClick={close}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-label-lg text-on-primary hover:bg-primary-container mt-gutter-md self-start"
-          >
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <circle cx="12" cy="7" r="4" />
-              <path d="M4 21a8 8 0 0 1 16 0" />
-            </svg>
-            Acceder
-          </a>
+      <dialog id="mobile-menu" ref={panel} aria-label="Menú principal"
+        className="mobile-menu-panel overflow-y-auto bg-surface text-on-surface"
+        onCancel={event => { event.preventDefault(); close(); }}
+        onClose={() => {
+          setOpen(false);
+          trigger.current?.focus({ preventScroll: true });
+        }}>
+        <div className="flex min-h-full flex-col">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-headline text-title-lg">
+              <Image src={logo} alt="" width={40} height={40} className="rounded-full" />
+              Liberty en ruta
+            </div>
+            <button tabIndex={0} type="button" aria-label="Cerrar menú" onClick={close}
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-outline-variant text-primary">
+              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="m5 5 14 14M19 5 5 19" />
+              </svg>
+            </button>
+          </div>
+          <nav aria-label="Navegación principal" className="my-auto py-8">
+            {links.map(([href, label]) => (
+              <Link tabIndex={0} key={href} href={href} prefetch={false} aria-current={active === href ? "page" : undefined}
+                onClick={() => panel.current?.close()}
+                className="flex items-center justify-between border-b border-outline-variant py-5 font-headline text-display-lg-mobile aria-[current=page]:text-primary aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8">
+                {label}
+                <span aria-hidden="true" className="material-symbols-outlined text-title-lg text-primary">&#xe5c8;</span>
+              </Link>
+            ))}
+          </nav>
+          {children && <div className="grid gap-3 [&_button]:w-full" onClickCapture={event => {
+            if (event.target instanceof Element && event.target.closest("a")) panel.current?.close();
+          }}>{children}</div>}
         </div>
-      </nav>
+      </dialog>
     </>
   );
 }
