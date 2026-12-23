@@ -11,8 +11,18 @@ vi.mock("@/components/PasswordInput", () => ({
   default: (props: Record<string, unknown>) => <input {...props} type="password" />,
 }));
 
-const showModal = vi.fn();
-const close = vi.fn();
+// jsdom does not implement modal dialogs, and role queries treat the
+// contents of a closed <dialog> as hidden. The mock must therefore flip
+// `open` (and fire `close`) like a browser, or every heading, button,
+// link and alert inside the gift modal is unfindable by role.
+const showModal = vi.fn(function (this: HTMLDialogElement) {
+  this.open = true;
+});
+const close = vi.fn(function (this: HTMLDialogElement) {
+  if (!this.open) return;
+  this.open = false;
+  this.dispatchEvent(new Event("close"));
+});
 
 beforeEach(() => {
   window.localStorage.clear();

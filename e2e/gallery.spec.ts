@@ -5,6 +5,9 @@ import stories from "../content/instagram-stories.json";
 const origin = new URL(process.env.LANDING_URL ?? "http://localhost:3000").origin;
 const gallery = `${origin}/historias`;
 const [first, second] = stories;
+// The first story can be a single-photo greeting without a place (Navidad);
+// map and album-viewer journeys need a story with coordinates and photos.
+const albumStory = stories.find(story => story.coordinates && story.photos.length > 2) ?? second;
 
 test.beforeEach(async ({ page }) => {
   await page.route(
@@ -46,7 +49,7 @@ test("cada publicación conserva su álbum, ubicación, enlace y orden de fotos"
 });
 
 test("el mapa abre un diálogo e Instagram otra pestaña sin perder la historia", async ({ page, context }) => {
-  const story = `${gallery}/${first.slug}`;
+  const story = `${gallery}/${albumStory.slug}`;
   await context.route(url => ["www.openstreetmap.org", "www.instagram.com"].includes(url.hostname),
     route => route.fulfill({ contentType: "text/html", body: "<title>Destino externo</title>" }));
   await page.goto(story);
@@ -66,7 +69,7 @@ test("el mapa abre un diálogo e Instagram otra pestaña sin perder la historia"
   expect(bounds!.width).toBeGreaterThan(viewport.width * 0.9);
   expect(bounds!.height).toBeGreaterThan(viewport.height * 0.7);
   const frame = await dialog.locator("iframe").getAttribute("src");
-  expect(new URL(frame!).searchParams.get("marker")).toBe(first.coordinates!.latitude + "," + first.coordinates!.longitude);
+  expect(new URL(frame!).searchParams.get("marker")).toBe(albumStory.coordinates!.latitude + "," + albumStory.coordinates!.longitude);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(map).toBeFocused();
@@ -76,11 +79,11 @@ test("el mapa abre un diálogo e Instagram otra pestaña sin perder la historia"
   const link = page.getByRole("tabpanel").getByRole("link", { name: /Ver publicación en Instagram/ });
   await expect(link).toHaveAttribute("target", "_blank");
   const [external] = await Promise.all([context.waitForEvent("page"), link.click()]);
-  await expect(external).toHaveURL(first.source);
+  await expect(external).toHaveURL(albumStory.source);
   expect(await external.evaluate(() => window.opener === null && !document.referrer)).toBe(true);
   await external.close();
   await expect(page).toHaveURL(story);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(first.title);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(albumStory.title);
 });
 
 test("teclado, historial, enlaces directos y accesibilidad", async ({ page }) => {
@@ -89,7 +92,7 @@ test("teclado, historial, enlaces directos y accesibilidad", async ({ page }) =>
   const active = page.getByRole("tab", { selected: true });
   await expect(active).toHaveText(second.location!);
   await active.press("ArrowLeft");
-  await expect(active).toHaveText(first.location!);
+  await expect(active).toHaveText(first.location || first.title);
   await expect(active).toBeFocused();
   await page.goBack();
   await expect(active).toHaveText(second.location!);
@@ -102,7 +105,7 @@ test("teclado, historial, enlaces directos y accesibilidad", async ({ page }) =>
 });
 
 test("el visor permite avanzar, volver, saltar y cerrar devolviendo el foco", async ({ page }) => {
-  await page.goto(`${gallery}/${first.slug}`);
+  await page.goto(`${gallery}/${albumStory.slug}`);
   const trigger = page.getByRole("button", { name: /^Ampliar foto 1 / });
   await expect(trigger).toHaveCSS("cursor", "pointer");
   await trigger.click();
@@ -112,28 +115,28 @@ test("el visor permite avanzar, volver, saltar y cerrar devolviendo el foco", as
     await expect(button).toHaveCSS("cursor", "pointer");
   }
   const image = dialog.getByRole("img");
-  await expect(image).toHaveAttribute("src", first.photos[0].url);
+  await expect(image).toHaveAttribute("src", albumStory.photos[0].url);
   await page.keyboard.press("ArrowLeft");
-  await expect(image).toHaveAttribute("src", first.photos.at(-1)!.url);
+  await expect(image).toHaveAttribute("src", albumStory.photos.at(-1)!.url);
   await page.keyboard.press("ArrowRight");
-  await expect(image).toHaveAttribute("src", first.photos[0].url);
+  await expect(image).toHaveAttribute("src", albumStory.photos[0].url);
   await dialog.getByRole("button", { name: "Foto siguiente" }).click();
-  await expect(image).toHaveAttribute("src", first.photos[1].url);
+  await expect(image).toHaveAttribute("src", albumStory.photos[1].url);
   await expect(dialog.getByRole("slider")).toHaveCount(0);
   const thumbnails = dialog.getByRole("group", { name: "Miniaturas del álbum" }).getByRole("button");
-  await expect(thumbnails).toHaveCount(first.photos.length);
+  await expect(thumbnails).toHaveCount(albumStory.photos.length);
   await expect(thumbnails.nth(1)).toHaveAttribute("aria-current", "true");
-  for (const [i, photo] of first.photos.entries()) {
+  for (const [i, photo] of albumStory.photos.entries()) {
     const source = await thumbnails.nth(i).locator("img").getAttribute("src");
     const url = new URL(source!, origin);
     expect(url.searchParams.get("url") ?? url.href).toBe(photo.url);
   }
   await thumbnails.nth(2).click();
-  await expect(image).toHaveAttribute("src", first.photos[2].url);
+  await expect(image).toHaveAttribute("src", albumStory.photos[2].url);
   await expect(thumbnails.nth(2)).toHaveAttribute("aria-current", "true");
   await thumbnails.nth(2).press("End");
   await expect(thumbnails.last()).toBeFocused();
-  await expect(image).toHaveAttribute("src", first.photos.at(-1)!.url);
+  await expect(image).toHaveAttribute("src", albumStory.photos.at(-1)!.url);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -145,31 +148,31 @@ test("el visor permite avanzar, volver, saltar y cerrar devolviendo el foco", as
 });
 
 test("una descarga fallida permite volver a cargar la misma foto", async ({ page }) => {
-  await page.goto(`${gallery}/${first.slug}`);
-  await page.route(first.photos[0].url, (route) => route.abort(), { times: 1 });
+  await page.goto(`${gallery}/${albumStory.slug}`);
+  await page.route(albumStory.photos[0].url, (route) => route.abort(), { times: 1 });
   await page.getByRole("button", { name: /^Ampliar foto 1 / }).click();
   const dialog = page.getByRole("dialog", { name: "Vista ampliada de fotografía" });
   await expect(dialog.getByRole("alert")).toHaveText("No se ha podido cargar esta foto.");
   await dialog.getByRole("button", { name: "Reintentar" }).click();
-  await expect(dialog.getByRole("img")).toHaveAttribute("src", first.photos[0].url);
+  await expect(dialog.getByRole("img")).toHaveAttribute("src", albumStory.photos[0].url);
   await expect(dialog.getByRole("status")).toHaveCount(0);
 });
 
 test.describe("móvil", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, reducedMotion: "reduce" });
   test("deslizar sin animaciones ni desbordamiento de la página", async ({ page }) => {
-    await page.goto(`${gallery}/${first.slug}`);
+    await page.goto(`${gallery}/${albumStory.slug}`);
     await page.getByRole("button", { name: /^Ampliar foto 2 / }).tap();
     const dialog = page.getByRole("dialog", { name: "Vista ampliada de fotografía" });
     await expect(dialog).toHaveCSS("animation-name", "none");
     const photo = dialog.getByRole("img");
-    await expect(photo).toHaveAttribute("src", first.photos[1].url);
+    await expect(photo).toHaveAttribute("src", albumStory.photos[1].url);
     await photo.dispatchEvent("touchstart", { touches: [{ identifier: 0, clientX: 250, clientY: 400 }] });
     await photo.dispatchEvent("touchend", { changedTouches: [{ identifier: 0, clientX: 50, clientY: 402 }] });
-    await expect(photo).toHaveAttribute("src", first.photos[2].url);
+    await expect(photo).toHaveAttribute("src", albumStory.photos[2].url);
     const last = dialog.getByRole("button", { name: /^Ver foto / }).last();
     await last.tap();
-    await expect(photo).toHaveAttribute("src", first.photos.at(-1)!.url);
+    await expect(photo).toHaveAttribute("src", albumStory.photos.at(-1)!.url);
     await expect(last).toBeInViewport({ ratio: 0.99 });
     await expect(photo).toHaveCSS("animation-name", "none");
     await dialog.getByRole("button", { name: "Cerrar vista ampliada" }).tap();
@@ -187,7 +190,7 @@ test("una historia inexistente muestra una salida a las historias publicadas", a
 });
 
 test("el loader solo aparece al entrar y salir del carrusel de lugares", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  // No reduced-motion emulation: the loader is hidden entirely then, by design.
   await page.goto("/");
   const overlay = page.locator(".brand-loader");
   await expect(overlay).toBeHidden();
@@ -227,7 +230,7 @@ test("el loader solo aparece al entrar y salir del carrusel de lugares", async (
   await checkNavigation(() => page.getByRole("link", { name: "Volver al inicio" }).click(), origin + "/");
 });
 
-test("una historia muestra el loader desde el primer fotograma sin repetirlo al hidratar", async ({ page }) => {
+test("una historia muestra el loader desde el primer fotograma sin bloquear ni repetirlo al hidratar", async ({ page }) => {
   // Hold the hydration scripts so that the server-rendered page paints first.
   let resume!: () => void;
   const scriptsReady = new Promise<void>(resolve => { resume = resolve; });
@@ -241,8 +244,11 @@ test("una historia muestra el loader desde el primer fotograma sin repetirlo al 
     function sample() {
       const loader = document.querySelector(".brand-loader");
       const content = document.querySelector("#story-panel");
-      const front = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
-      const state = loader?.contains(front) ? "loader" : content?.getClientRects().length ? "story" : "";
+      const loaderVisible = Boolean(loader && getComputedStyle(loader).visibility === "visible" &&
+        getComputedStyle(loader).display !== "none");
+      const state = loaderVisible && content?.getClientRects().length ? "loader+story"
+        : loaderVisible ? "loader"
+        : content?.getClientRects().length ? "story" : "";
       if (state && states.at(-1) !== state) states.push(state);
       requestAnimationFrame(sample);
     }
@@ -251,14 +257,18 @@ test("una historia muestra el loader desde el primer fotograma sin repetirlo al 
   const frames = () => page.evaluate(() => (window as Window & { storyFrames?: string[] }).storyFrames);
   try {
     await page.goto(gallery + "/" + first.slug, { waitUntil: "commit" });
-    await expect.poll(frames).toEqual(["loader", "story"]);
+    // The corner loader shows while the story itself is already painted:
+    // it must never cover or block the content.
+    await expect.poll(frames).toContain("loader+story");
   } finally {
     resume();
   }
   await page.waitForLoadState("load");
   await expect(page.getByRole("tabpanel").getByRole("heading", { level: 1 })).toHaveText(first.title);
   await expect(page.locator(".brand-loader")).toBeHidden();
-  expect(await frames()).toEqual(["loader", "story"]);
+  const painted = await frames();
+  expect(painted?.at(-1)).toBe("story");
+  expect(painted!.lastIndexOf("loader+story")).toBeLessThan(painted!.length - 1);
 });
 
 test("el menú móvil cubre la pantalla, se cierra con Escape y permite ir a Historias", async ({ page }) => {

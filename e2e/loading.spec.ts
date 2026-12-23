@@ -8,7 +8,8 @@ async function holdPhoto(page: Page, target: string) {
   let resume!: () => void;
   const ready = new Promise<void>(resolve => { resume = resolve; });
   await page.route(url => url.hostname !== "localhost" ||
-    (url.pathname === "/_next/image" && /^https?:/.test(url.searchParams.get("url") ?? "")),
+    (url.pathname === "/_next/image" &&
+      (/^https?:/.test(url.searchParams.get("url") ?? "") || url.searchParams.get("url") === target)),
     async route => {
       const url = new URL(route.request().url());
       if ((url.searchParams.get("url") ?? url.href) === target) await ready;
@@ -44,7 +45,7 @@ test("cambiar de lugar solo muestra un spinner en la foto pendiente", async ({ p
   await expect(pending.locator(".photo-spinner")).toHaveCount(0);
 });
 
-test("con el loader visible el scroll está bloqueado y el logo está centrado", async ({ page }) => {
+test("con el loader visible el scroll sigue libre y el logo queda en una esquina sin capturar la página", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   const loader = page.locator(".brand-loader");
@@ -57,32 +58,32 @@ test("con el loader visible el scroll está bloqueado y el logo está centrado",
   });
   try {
     await expect(loader).toBeVisible();
+    await expect(loader).toHaveCSS("pointer-events", "none");
     await expect.poll(() => page.evaluate(() =>
-      getComputedStyle(document.documentElement).overflow)).toBe("hidden");
-    // User scroll (wheel/keyboard) must not move the page behind the loader.
-    // (overflow:hidden still allows programmatic scrollTo, by design.)
+      getComputedStyle(document.documentElement).overflow)).not.toBe("hidden");
+    // The indicator must not lock scroll behind it.
     await page.mouse.wheel(0, 600);
-    await page.keyboard.press("PageDown");
-    await page.waitForTimeout(300);
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     const viewport = page.viewportSize()!;
-    const box = (await loader.locator("img").boundingBox())!;
-    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(2);
-    expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(2);
+    const box = (await loader.boundingBox())!;
+    // Bottom-right corner, not a full-screen centred overlay.
+    expect(box.x + box.width).toBeGreaterThan(viewport.width - 100);
+    expect(box.y + box.height).toBeGreaterThan(viewport.height - 100);
+    expect(box.width).toBeLessThan(viewport.width / 2);
   } finally {
     await page.evaluate(() => document.querySelector("[data-brand-loading]")?.remove());
   }
   await expect(loader).toBeHidden();
-  await expect.poll(() => page.evaluate(() =>
-    getComputedStyle(document.documentElement).overflow)).not.toBe("hidden");
   await page.evaluate(() => window.scrollTo(0, 500));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(500);
 });
 
 test("la portada usa el logo ampliado y el carrusel espera cada foto sin texto", async ({ page }) => {
-  const resume = await holdPhoto(page, first.photos[1].url);
+  const resume = await holdPhoto(page, first.photos[0].url);
   const carousel = page.getByRole("region", { name: "Fotos de la última historia" });
-  const spinner = carousel.getByRole("group", { name: "2 de " + first.photos.length }).locator(".photo-spinner");
+  const spinner = carousel.getByRole("group", {
+    name: `Foto 1 de ${first.photos.length}: ${first.photos[0].alt}`, exact: true,
+  }).locator(".photo-spinner");
   try {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const loader = page.locator(".brand-loader");
@@ -91,7 +92,7 @@ test("la portada usa el logo ampliado y el carrusel espera cada foto sin texto",
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(loader.locator("img")).toHaveCSS("width", "112px");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await carousel.getByRole("button", { name: "Foto 2", exact: true }).click();
+    await carousel.scrollIntoViewIfNeeded();
     await expect(spinner).toBeVisible();
     await expect(spinner.locator("span")).toHaveCSS("animation-name", "none");
     await expect(loader).toBeHidden();

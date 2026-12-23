@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import stories from "../content/instagram-stories.json";
+
+// The first story can be a greeting without a place (Navidad, no map link).
+const mapStory = stories.find(story => story.coordinates)!;
 import AxeBuilder from "@axe-core/playwright";
 
 test("las páginas legales son accesibles desde el pie y desde Contacto", async ({ page }) => {
@@ -27,7 +31,7 @@ test("rechazar, permitir y retirar mapas controla las solicitudes y persiste al 
     }
     return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
   });
-  await page.goto("/historias");
+  await page.goto("/historias/" + mapStory.slug);
   const notice = page.getByRole("complementary", { name: "Uso de cookies" });
   const settings = page.getByRole("dialog", { name: "Preferencias de cookies" });
   const maps = settings.getByRole("checkbox");

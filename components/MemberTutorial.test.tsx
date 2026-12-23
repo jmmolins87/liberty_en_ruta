@@ -19,7 +19,8 @@ afterEach(() => {
 it("enseña el tutorial en el primer registro y permite reabrirlo", async () => {
   const view = render(<MemberTutorial />);
   expect(await view.findByRole("heading", { name: /tutorial rápido/ })).toBeTruthy();
-  expect(view.getByText(/admin@libertyenruta\.com/)).toBeTruthy();
+  // The address appears in the access step and again in the recovery step.
+  expect(view.getAllByText(/admin@libertyenruta\.com/)).toHaveLength(2);
   expect(view.queryByText(/Configurar ahora/)).toBeNull();
   expect(renew).toHaveBeenCalledWith("/api/admin/login", expect.objectContaining({ method: "POST" }));
   fireEvent.click(view.getByRole("button", { name: "Entendido, empezar" }));

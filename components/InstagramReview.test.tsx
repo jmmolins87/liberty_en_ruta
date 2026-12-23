@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import InstagramReview from "@/components/InstagramReview";
 
 vi.mock("@/components/UploadApproval", () => ({
   useUploadApproval: () => ({ approve: vi.fn(), dialog: null }),
 }));
 
+beforeEach(() => {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 it("la guía técnica es secundaria si falta la app de Instagram", async () => {
@@ -47,7 +52,7 @@ const newPost = {
 const example = { ...newPost, key: "ejemplo." + "b".repeat(64), title: "Ejemplo de la demo" };
 
 function jsonFetch(body: unknown) {
-  return vi.fn(async () => new Response(JSON.stringify(body), {
+  return vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(body), {
     headers: { "content-type": "application/json" },
   }));
 }
@@ -80,7 +85,7 @@ it("la demo también comprueba en lectura y no escribe nada", async () => {
   fireEvent.click(view.getByRole("button", { name: "Importar selección (1)" }));
   expect(await view.findByText("Modo demo. La selección no se ha importado.")).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(fetchMock.mock.calls.every(call => !(call[1] as RequestInit | undefined)?.method)).toBe(true);
+  expect(fetchMock.mock.calls.every(call => !call[1]?.method)).toBe(true);
 });
 
 it("si la comprobación pública está bloqueada avisa y la demo usa el ejemplo", async () => {
@@ -104,4 +109,17 @@ it("ofrece conectar cuando la app sí está configurada", async () => {
   const connect = await view.findByRole("link", { name: "Aceptar y conectar Instagram" });
   expect(connect.getAttribute("href")).toBe("/api/admin/instagram/connect");
   expect(view.queryByRole("button", { name: /pasos de configuración/ })).toBeNull();
+});
+
+it("tras aceptar al activar sigue el enlace de conectar una sola vez", async () => {
+  window.localStorage.setItem("liberty-instagram-connect", "1");
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  vi.stubGlobal("fetch", jsonFetch({ disabled: true, connectAvailable: true }));
+  const view = render(<InstagramReview />);
+  const connect = await view.findByRole("link", { name: "Aceptar y conectar Instagram" });
+  await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+  expect(click.mock.contexts[0]).toBe(connect);
+  // The acceptance is consumed, so coming back without connecting
+  // does not redirect again.
+  expect(window.localStorage.getItem("liberty-instagram-connect")).toBeNull();
 });

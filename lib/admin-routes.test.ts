@@ -14,6 +14,15 @@ import nextConfig from "@/next.config";
 import { approve, challenge, exchange, mailbox } from "@/test-support/upload";
 import type { Story } from "@/lib/stories";
 
+// Publishing now checks the catalogue for duplicates via getStories(),
+// which calls connection() to opt into dynamic rendering. Outside a Next
+// request that throws and the route answers 500, so stub it like
+// stories.test.ts and story-edit.test.ts do.
+vi.mock("next/server", async importOriginal => ({
+  ...await importOriginal<typeof import("next/server")>(),
+  connection: async () => {},
+}));
+
 const origin = "https://viaje.test";
 const username = memberEmail;
 const password = testPassword;

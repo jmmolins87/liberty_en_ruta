@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useUploadApproval } from "@/components/UploadApproval";
 import type { InstagramPreview } from "@/lib/instagram-import";
 
@@ -22,7 +22,16 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [profileUrl, setProfileUrl] = useState("https://www.instagram.com/liberty_en_ruta/");
   const [source, setSource] = useState<"oauth" | "public" | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [autoConnect, setAutoConnect] = useState(false);
+  const connectLink = useRef<HTMLAnchorElement>(null);
   const { approve, dialog } = useUploadApproval();
+
+  // Accepted right after activating: follow the real connect link once it
+  // is rendered, so the browser does a full navigation to the OAuth route
+  // instead of a client-side transition to an API endpoint.
+  useEffect(() => {
+    if (autoConnect) connectLink.current?.click();
+  }, [autoConnect, connectAvailable]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -80,8 +89,11 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           // The member already accepted right after activating the gift.
           let accepted = false;
           try { accepted = window.localStorage.getItem("liberty-instagram-connect") === "1"; } catch { /* Sin almacenamiento local. */ }
-          if (accepted && data.connectAvailable && result !== "error") {
-            window.location.assign(endpoint + "/connect");
+          if (accepted && data.connectAvailable && result !== "error" && !example) {
+            // Consume the one-shot acceptance so returning without
+            // connecting does not trap her in a redirect loop.
+            try { window.localStorage.removeItem("liberty-instagram-connect"); } catch { /* Sin almacenamiento local. */ }
+            setAutoConnect(true);
           }
           return;
         }
@@ -170,7 +182,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
             <p>La comprobación pública no necesita conectar la cuenta. Conectarla solo añade las Stories y la publicación automática en Instagram.</p>
           )}
           <p>
-            <a tabIndex={0} href={endpoint + "/connect"} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
+            <a ref={connectLink} tabIndex={0} href={endpoint + "/connect"} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
               Aceptar y conectar Instagram
             </a>
           </p>

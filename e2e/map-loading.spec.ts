@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import stories from "../content/instagram-stories.json";
+
+// The first story can be a greeting without a place (Navidad, no map link).
+const mapStory = stories.find(story => story.coordinates)!;
 
 test("el logo local cubre el mapa hasta que termina la carga y reaparece al abrirlo de nuevo", async ({ page }) => {
   let resume!: () => void;
@@ -13,7 +17,7 @@ test("el logo local cubre el mapa hasta que termina la carga y reaparece al abri
       return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
     });
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/historias");
+  await page.goto("/historias/" + mapStory.slug);
   await page.getByRole("button", { name: "Aceptar", exact: true }).click();
   const map = page.getByRole("link", { name: "Ver en el mapa" });
   const dialog = page.getByRole("dialog", { name: /Mapa de/ });

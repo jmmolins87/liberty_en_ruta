@@ -72,8 +72,14 @@ test("el estado inicial del panel muestra el logo y respeta el movimiento reduci
   }
 });
 
-test("una carga breve mantiene el logo visible al menos 500 ms y después lo oculta", async ({ page }) => {
+test("con movimiento reducido el loader no aparece", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/admin");
+  await expect(page.getByLabel("Usuario")).toBeVisible();
+  await expect(page.locator(".brand-loader")).toBeHidden();
+});
+
+test("una carga breve mantiene el logo visible al menos 500 ms y después lo oculta", async ({ page }) => {
   await page.goto("/admin");
   await expect(page.getByLabel("Usuario")).toBeVisible();
   const overlay = page.locator(".brand-loader");
@@ -112,6 +118,12 @@ async function withDemo(browser: Browser, baseURL: string | undefined,
   try {
     const [status] = await Promise.race([once(server, "message"), exited]);
     expect(status).toBe("ready");
+    await demo.route("**/api/admin/instagram", route => route.request().method() === "GET"
+      ? route.fulfill({ json: {
+          disabled: true, publicCheckFailed: true, connectAvailable: false,
+          profileUrl: "https://www.instagram.com/liberty_en_ruta/",
+        } })
+      : route.continue());
     await demo.goto("/admin");
     await expect(demo.getByRole("dialog", { name: "Este diario es para ti" })).toBeVisible();
     await demo.keyboard.press("Escape");
@@ -149,7 +161,9 @@ test("la demo permite recorrer el panel sin acceder a mensajes privados ni escri
     await review.getByRole("button", { name: /Importar selección/ }).click();
     await expect(review).toContainText("La selección no se ha importado");
     await nav.getByRole("link", { name: "Editar historias" }).click();
-    await demo.getByRole("main").getByRole("link", { name: /Editar$/ }).first().click();
+    // The first story can be a single-photo greeting (Navidad); editing
+    // rows needs the next album.
+    await demo.getByRole("main").getByRole("link", { name: /Editar$/ }).nth(1).click();
     await expect(demo.getByRole("textbox", { name: "Título", exact: true })).toBeVisible();
     const rows = demo.getByRole("list", { name: "Orden de las fotos" }).getByRole("listitem");
     await expect(rows.nth(1)).toBeVisible();
@@ -271,8 +285,20 @@ test("Acceder permite activar con un código y retira el correo invitado y la de
     await expect(modal.getByRole("status")).toContainText(ADMIN_USERNAME);
     await demo.reload();
     await expect(demo.getByRole("button", { name: "Entrar" })).toBeVisible();
-    await modal.getByRole("link", { name: "Iniciar sesión" }).click();
+    // Activation already signed her in: entering goes straight to the
+    // panel and forces the membership tutorial once.
+    await modal.getByRole("link", { name: "Entrar a mi diario" }).click();
     await expect(modal).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Nueva historia" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /tutorial rápido/ })).toBeVisible();
+    await page.getByRole("button", { name: "Entendido, empezar" }).click();
+    await expect(page.getByRole("heading", { name: /tutorial rápido/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Activar mi regalo" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Abrir menú" }).click();
+    await page.getByRole("dialog", { name: "Menú principal" })
+      .getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page).toHaveURL(origin + "/");
+    await page.goto(origin + "/admin");
     await expect(page.getByRole("button", { name: "Activar mi regalo" })).toHaveCount(0);
     await page.getByLabel("Usuario").fill("gift@example.test");
     await page.getByLabel("Contraseña").fill(password);

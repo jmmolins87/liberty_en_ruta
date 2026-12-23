@@ -117,7 +117,7 @@ async function blobEntries(): Promise<AddedEntry[]> {
   let cursor: string | undefined;
   do {
     const page = await list({ prefix: "stories/", limit: 20, cursor });
-    const batch = await Promise.all(page.blobs.filter(blob => blob.pathname.endsWith(".json")).map(async blob => {
+    const batch = await Promise.all(page.blobs.filter(blob => blob.pathname.endsWith(".json")).map(async (blob): Promise<AddedEntry | null> => {
       const response = await fetch(blob.url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error("No se pudo leer la historia");
       let value: unknown;

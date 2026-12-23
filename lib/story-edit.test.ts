@@ -211,7 +211,10 @@ function approvalRequest(session = "sesion-de-prueba") {
   request.cookies.set(sessionCookie.name, session);
   return request;
 }
-const mailConfig = { email: "miembro@example.test", from: "sender@example.test", apiKey: "clave", origin };
+const mailConfig = {
+  email: "miembro@example.test", emails: ["miembro@example.test"],
+  from: "sender@example.test", apiKey: "clave", origin,
+};
 function codeForm(operation: string, fingerprint = "a".repeat(64), count = "1") {
   const form = new FormData();
   form.set("operation", operation);

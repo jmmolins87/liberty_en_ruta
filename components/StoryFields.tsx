@@ -18,7 +18,7 @@ export type StoryDraft = {
 };
 export const storyDraftKey = "liberty-nueva-historia-borrador";
 const draftLifetime = 7 * 24 * 60 * 60 * 1000;
-const draftLimits: Record<string, number> = {
+const draftLimits: Record<Exclude<keyof StoryDraft, "clientKey" | "savedAt">, number> = {
   title: 120, summary: 5000, location: 120, region: 120, startDate: 10, endDate: 10,
 };
 
