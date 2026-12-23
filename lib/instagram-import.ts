@@ -15,6 +15,9 @@ const page = z.object({
   paging: z.object({ next: z.string().optional(), cursors: z.object({ after: z.string().optional() }).optional() }).optional(),
 });
 
+// Keep in sync with the story photo limit in lib/stories.ts.
+const maxPhotos = 20;
+
 const baseline = Math.max(...publications.map(post => Date.parse(post.publishedAt)));
 
 function postLink(value?: string | null) {
@@ -67,7 +70,8 @@ export async function instagramPreview(token: string) {
         known.add(entry.id);
         const assets = entry.media_type === "CAROUSEL_ALBUM" ? entry.children?.data ?? [] : [entry];
         const images = assets.map(imageUrl).filter((url): url is string => Boolean(url));
-        if (!images.length || images.length !== assets.length || entry.children?.paging?.next) {
+        if (!images.length || images.length !== assets.length || assets.length > maxPhotos ||
+            entry.children?.paging?.next) {
           skipped++;
           continue;
         }
@@ -97,19 +101,23 @@ async function download(url: string) {
   const type = response.headers.get("content-type")?.split(";")[0];
   const reader = response.body?.getReader();
   if (!response.ok || !reader || !type || !["image/jpeg", "image/png", "image/webp"].includes(type)) {
+    await reader?.cancel().catch(() => undefined);
     throw new Error("Imagen no disponible");
   }
   const chunks: BlobPart[] = [];
   let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value.byteLength;
-    if (bytes > 4_000_000) {
-      await reader.cancel();
-      throw new Error("Imagen demasiado grande");
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > 4_000_000) throw new Error("Imagen demasiado grande");
+      chunks.push(new Uint8Array(value));
     }
-    chunks.push(new Uint8Array(value));
+  } catch (error) {
+    // Release the connection instead of leaving the download hanging.
+    await reader.cancel().catch(() => undefined);
+    throw error;
   }
   return new File(chunks, "foto", { type });
 }

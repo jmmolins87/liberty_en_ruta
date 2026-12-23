@@ -80,9 +80,9 @@ export default function ContactForm({ siteKey }: { siteKey?: string }) {
         </div>
 
         <div>
-          <label className="flex cursor-pointer items-start gap-gutter-sm text-body-md text-on-surface-variant">
+          <label className="flex min-h-11 cursor-pointer items-center gap-gutter-sm text-body-md text-on-surface-variant">
             <input tabIndex={0} type="checkbox" required {...register("permiso")} aria-invalid={!!errors.permiso}
-              aria-describedby={errors.permiso ? "permiso-error" : undefined} className="mt-1 size-4 shrink-0 accent-primary" />
+              aria-describedby={errors.permiso ? "permiso-error" : undefined} className="size-5 shrink-0 accent-primary" />
             Acepto que Liberty en ruta use mis datos para responder a esta consulta.
           </label>
           {errors.permiso && <p role="alert" id="permiso-error" className="text-label-lg text-error">{errors.permiso.message}</p>}

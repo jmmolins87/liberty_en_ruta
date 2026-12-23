@@ -52,7 +52,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           } else {
             setNotice(data.connectAvailable
               ? "Conecta @liberty_en_ruta para sincronizar siempre la web y Instagram."
-              : "La sincronización con Instagram está pendiente de configurar.");
+              : "Instagram todavía no está conectado. Puedes publicar en la web con normalidad y conectarlo más adelante si quieres.");
           }
           // The member already accepted right after activating the gift.
           let accepted = false;
@@ -127,16 +127,18 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
       )}
       {setupNeeded && !review && (
         <div className="grid gap-3">
+          {/* Optional technical setup: deliberately a quiet secondary
+              action so publishing on the web stays the main task. */}
           <p>
             <button tabIndex={0} type="button" aria-expanded={showSetup} aria-controls="instagram-setup-steps"
               onClick={() => setShowSetup(value => !value)}
-              className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
-              {showSetup ? "Ocultar pasos" : "Configurar ahora"}
+              className="min-h-11 text-label-lg text-primary underline">
+              {showSetup ? "Ocultar pasos" : "Ver pasos de configuración (opcional)"}
             </button>
           </p>
           {showSetup && (
             <div id="instagram-setup-steps" className="grid gap-3 rounded-md bg-surface-container-lowest p-4">
-              <p><strong>Configuración única de Meta y Vercel.</strong> No compartas el secreto de la app por chat ni por correo: se pega solo en Vercel.</p>
+              <p><strong>Configuración única de Meta y Vercel, solo cuando quieras conectar Instagram.</strong> No es necesaria para publicar en la web. No compartas el secreto de la app por chat ni por correo: se pega solo en Vercel.</p>
               <ol className="grid list-decimal gap-2 pl-5">
                 <li>
                   En <a tabIndex={0} className="text-primary underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">Meta for Developers</a>,

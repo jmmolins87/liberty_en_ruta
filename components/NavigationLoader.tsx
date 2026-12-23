@@ -12,6 +12,7 @@ export default function NavigationLoader({ duration }: { duration: number }) {
   const previous = useRef({ pathname, search });
 
   useLayoutEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const loader = document.querySelector<HTMLElement>(".brand-loader");
     const show = () => {
       if (!loader) return;
@@ -23,6 +24,7 @@ export default function NavigationLoader({ duration }: { duration: number }) {
         }
       };
       animation.finished.then(clear, clear);
+      window.setTimeout(clear, duration + 1500);
     };
     const restore = (event: PageTransitionEvent) => { if (event.persisted) show(); };
     // The initial HTML already showed the loader. Never replay it at hydration.

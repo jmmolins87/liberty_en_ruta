@@ -25,3 +25,12 @@ it.each([
 ] as const)("rechaza un archivo %s", async (_, data) => {
   await expect(preparePhoto(new File([data], "imagen.png", { type: "image/png" }))).rejects.toThrow();
 });
+
+it("rechaza un HEIC ilegible en vez de guardarlo sin convertir", async () => {
+  // A real HEIC is converted on the device by the panel; if one reaches the
+  // server, it is only accepted when the image library can decode it.
+  await expect(preparePhoto(new File(["no es heic"], "IMG_1.heic", { type: "image/heic" })))
+    .rejects.toThrow();
+  await expect(preparePhoto(new File([jpeg], "IMG_1.heic", { type: "image/heic" })))
+    .rejects.toThrow("Formato de imagen no válido");
+});

@@ -1,7 +1,19 @@
 import { contactEmail } from "@/lib/features";
 import { publisher } from "@/lib/legal";
 
-export const metadata = { title: "Política de privacidad · Liberty en ruta" };
+export const metadata = {
+  title: "Política de privacidad · Liberty en ruta",
+  description: "Cómo trata Liberty en ruta tus datos de contacto, los mapas y tu ubicación, y cómo ejercer tus derechos.",
+  alternates: { canonical: "/privacidad" },
+  openGraph: {
+    type: "website" as const,
+    locale: "es_ES",
+    siteName: "Liberty en ruta",
+    title: "Política de privacidad · Liberty en ruta",
+    description: "Cómo trata Liberty en ruta tus datos de contacto, los mapas y tu ubicación, y cómo ejercer tus derechos.",
+    url: "/privacidad",
+  },
+};
 
 export default function Privacy() {
   return (
@@ -20,8 +32,11 @@ export default function Privacy() {
       <h2>Información de las rutas</h2>
       <p>El editor puede publicar fotos, fechas, relatos y ubicaciones en la web y compartirlos en Instagram. El mapa público puede incluir el punto de la historia y las coordenadas de cada foto, extraídas del GPS o introducidas por el editor. Los archivos publicados en la web se procesan para retirar los metadatos originales. No pedimos al lector su ubicación.</p>
       <p>Solo si autorizas los mapas y abres uno se establece una conexión con OpenStreetMap. Puedes cambiar esa decisión en la <a tabIndex={0} href="/cookies">política de cookies</a>.</p>
+      <h2>Tu ubicación y Google Maps</h2>
+      <p>No pedimos ni guardamos tu ubicación al leer las historias. Solo si pulsas «Cómo llegar» tu navegador te pedirá permiso para usarla como punto de partida y preparar el enlace de la ruta en esta página. Si deniegas el permiso, el enlace llevará solo el destino. Nada se envía a Google hasta que abres ese enlace; al hacerlo, Google Maps recibe el destino y, si diste permiso, las coordenadas de tu punto de partida, y las trata según su <a tabIndex={0} href="https://policies.google.com/privacy" rel="noreferrer">política de privacidad</a>. También puedes elegir «Abrir solo el destino» para no compartir tu ubicación.</p>
       <h2>Quién puede recibir datos</h2>
-      <p>Usamos Vercel para alojar el sitio y almacenar información, y Resend para gestionar el correo. Estos proveedores pueden tratar datos fuera del Espacio Económico Europeo. Puedes pedirnos información sobre las garantías aplicables y consultar las políticas de <a tabIndex={0} href="https://vercel.com/legal/privacy-policy" rel="noreferrer">Vercel</a> y <a tabIndex={0} href="https://resend.com/legal/privacy-policy" rel="noreferrer">Resend</a>.</p>
+      <p>Usamos Vercel para alojar el sitio y almacenar información, y Resend para gestionar el correo. OpenStreetMap y Google Maps solo reciben datos en los casos descritos arriba, cuando activas un mapa o abres un enlace de ruta.</p>
+      <p> Estos proveedores pueden tratar datos fuera del Espacio Económico Europeo. Puedes pedirnos información sobre las garantías aplicables y consultar las políticas de <a tabIndex={0} href="https://vercel.com/legal/privacy-policy" rel="noreferrer">Vercel</a> y <a tabIndex={0} href="https://resend.com/legal/privacy-policy" rel="noreferrer">Resend</a>.</p>
       <h2>Conservación</h2>
       <p>El criterio para conservar consultas y respuestas es el tiempo necesario para resolverlas y atender posibles responsabilidades. El buzón requiere revisión y borrado manual. Los datos de acceso se mantienen mientras la cuenta esté activa. Las historias permanecen publicadas hasta su retirada.</p>
       <h2>Tus derechos</h2>

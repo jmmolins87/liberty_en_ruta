@@ -42,12 +42,20 @@ function decimal(value: string) {
   return /[SW]/i.test(match[3] || "") ? -Math.abs(n) : n;
 }
 
+// GPS read from a photo is rounded to three decimals (about 100 m) before it
+// reaches the form, the place lookup or the public map. Publishing an exact
+// point is still possible, but only by typing it and explicitly confirming it
+// in the form; the server applies the same rounding by default.
+export function roundCoordinate(value: number) {
+  return String(Math.round(value * 1000) / 1000);
+}
+
 function coordinates({ gps, xmp }: ExpandedTags): Point | undefined {
   const [lat, lon] = gps?.Latitude !== undefined && gps.Longitude !== undefined
     ? [gps.Latitude, gps.Longitude]
     : [decimal(text(xmp, "GPSLatitude")), decimal(text(xmp, "GPSLongitude"))];
   if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return;
-  return { latitude: String(+lat.toFixed(7)), longitude: String(+lon.toFixed(7)) };
+  return { latitude: roundCoordinate(lat), longitude: roundCoordinate(lon) };
 }
 
 async function metadata(file: File): Promise<Metadata> {
@@ -88,7 +96,7 @@ async function locate(point: Point, signal: AbortSignal): Promise<Place | null> 
     const data = response.ok && await response.json();
     if (typeof data?.location === "string" && typeof data?.region === "string") return data;
   } catch {
-    // The original GPS point remains editable even if the lookup fails.
+    // The rounded GPS point remains editable even if the lookup fails.
   }
   return null;
 }

@@ -12,15 +12,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("muestra Configurar ahora con los pasos de Meta y Vercel si falta la app", async () => {
+it("la guía técnica es secundaria si falta la app de Instagram", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(
     JSON.stringify({ disabled: true, connectAvailable: false }),
     { headers: { "content-type": "application/json" } },
   )));
   const view = render(<InstagramReview />);
-  const button = await view.findByRole("button", { name: "Configurar ahora" });
-  expect(view.getByText("La sincronización con Instagram está pendiente de configurar.")).toBeTruthy();
+  const button = await view.findByRole("button", { name: "Ver pasos de configuración (opcional)" });
+  expect(view.getByText(/puedes publicar en la web con normalidad/i)).toBeTruthy();
+  expect(button.className).not.toContain("bg-primary");
   expect(button.getAttribute("aria-expanded")).toBe("false");
+  expect(view.queryByRole("link", { name: /conectar Instagram/i })).toBeNull();
   fireEvent.click(button);
   expect(view.getByRole("button", { name: "Ocultar pasos" }).getAttribute("aria-expanded")).toBe("true");
   expect(view.getByText("https://www.libertyenruta.com/api/admin/instagram/connect")).toBeTruthy();
@@ -31,4 +33,15 @@ it("muestra Configurar ahora con los pasos de Meta y Vercel si falta la app", as
   expect(view.getByRole("link", { name: /Vercel, proyecto liberty-en-ruta/ }).getAttribute("href"))
     .toContain("/liberty-en-ruta/settings/environment-variables");
   expect(view.getByText(/Aceptar y conectar Instagram/)).toBeTruthy();
+});
+
+it("ofrece conectar cuando la app sí está configurada", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(
+    JSON.stringify({ disabled: true, connectAvailable: true }),
+    { headers: { "content-type": "application/json" } },
+  )));
+  const view = render(<InstagramReview />);
+  const connect = await view.findByRole("link", { name: "Aceptar y conectar Instagram" });
+  expect(connect.getAttribute("href")).toBe("/api/admin/instagram/connect");
+  expect(view.queryByRole("button", { name: /pasos de configuración/ })).toBeNull();
 });

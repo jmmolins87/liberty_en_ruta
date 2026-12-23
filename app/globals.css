@@ -267,12 +267,20 @@ body:has([data-brand-loading]:not([hidden] *)) > .brand-loader {
   animation: brand-loader-start 1ms;
 }
 
-/* While the loader logo is on screen the page behind it must not scroll.
-   Covers both the CSS :has(marker) state and the WAAPI-driven state
-   (the inline script / NavigationLoader set data-visible while animating). */
-html:has([data-brand-loading]:not([hidden] *)),
-html:has(.brand-loader[data-visible="true"]) {
-  overflow: hidden;
+/* The loader is a non-blocking indicator: it must never lock scroll,
+   capture input or hide the page behind a full-screen overlay. */
+.brand-loader {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-loader {
+    display: none;
+  }
+  .photo-spinner {
+    animation: none;
+    visibility: visible;
+  }
 }
 
 @keyframes brand-loader-start {
@@ -307,6 +315,13 @@ html:has(.mobile-menu-panel[open]) {
 @keyframes curtain-down {
   from { clip-path: inset(0 0 100%); }
   to { clip-path: inset(0); }
+}
+
+/* Leaflet zoom controls meet the 44px touch-target minimum. */
+.leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
 }
 
 .leaflet-container .album-pin {

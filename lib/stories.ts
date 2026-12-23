@@ -30,6 +30,9 @@ export class StoryError extends Error {
   constructor(message: string, readonly status: 400 | 409) { super(message); }
 }
 
+// Keep in sync with maxPhotos in app/admin/prepare-photos.ts.
+const maxPhotos = 20;
+
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100);
 const text = z.string().min(1);
 const point = z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) });
@@ -56,7 +59,8 @@ export const place = z.object({
   slug, location: text.max(120), region: text.max(120),
   coordinates: record.shape.coordinates,
 });
-const revision = place.extend({ updatedAt: z.iso.datetime() });
+const baseVersion = z.string().regex(/^[a-f0-9]{64}$/).optional();
+const revision = place.extend({ updatedAt: z.iso.datetime(), baseVersion });
 const importedUrls = new Set(publications.flatMap(story => story.photos.map(photo => photo.url)));
 const photo = record.shape.photos.element;
 const edit = revision.extend({
@@ -73,40 +77,72 @@ function ordered({ startDate, endDate }: { startDate?: string; endDate?: string 
 }
 const stored = z.union([record.refine(ordered), instagramRecord, edit.refine(ordered), revision.strict()]);
 type Revision = z.infer<typeof revision> | z.infer<typeof edit>;
+type AddedEntry = { name: string; url?: string; entry: z.infer<typeof stored> };
 
-export function storyVersion(story: Story) {
-  return createHash("sha256").update(JSON.stringify(story)).digest("hex");
+// One corrupt or invalid JSON record must not take the whole catalogue down:
+// it is skipped (and logged by name only) while every other story still
+// loads. A failed download is different — that still aborts, so a partial
+// catalogue is never presented as complete.
+function parseEntry(name: string, value: unknown): z.infer<typeof stored> | null {
+  const result = stored.safeParse(value);
+  if (!result.success) {
+    console.warn("Historia almacenada no válida; se omite:", name);
+    return null;
+  }
+  return result.data;
 }
 
-async function localStories() {
+async function localEntries(): Promise<AddedEntry[]> {
   const dir = path.join(localData(), "stories");
   const files = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return [];
     throw error;
   });
-  return Promise.all(files.filter(name => name.endsWith(".json")).map(async name =>
-    stored.parse(JSON.parse(await readFile(path.join(dir, name), "utf8")))));
+  const entries = await Promise.all(files.filter(name => name.endsWith(".json")).map(async name => {
+    let value: unknown;
+    try {
+      value = JSON.parse(await readFile(path.join(dir, name), "utf8"));
+    } catch {
+      console.warn("Historia almacenada ilegible; se omite:", name);
+      return null;
+    }
+    const entry = parseEntry(name, value);
+    return entry ? { name, entry } : null;
+  }));
+  return entries.filter((item): item is AddedEntry => item !== null);
 }
 
-async function blobStories() {
-  const stories: z.infer<typeof stored>[] = [];
+async function blobEntries(): Promise<AddedEntry[]> {
+  const entries: AddedEntry[] = [];
   let cursor: string | undefined;
   do {
     const page = await list({ prefix: "stories/", limit: 20, cursor });
     const batch = await Promise.all(page.blobs.filter(blob => blob.pathname.endsWith(".json")).map(async blob => {
       const response = await fetch(blob.url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error("No se pudo leer la historia");
-      return stored.parse(await response.json());
+      let value: unknown;
+      try {
+        value = await response.json();
+      } catch {
+        console.warn("Historia almacenada ilegible; se omite:", blob.pathname);
+        return null;
+      }
+      const entry = parseEntry(blob.pathname, value);
+      return entry ? { name: blob.pathname, url: blob.url, entry } : null;
     }));
-    stories.push(...batch);
+    entries.push(...batch.filter((item): item is AddedEntry => item !== null));
     cursor = page.cursor;
   } while (cursor);
-  return stories;
+  return entries;
+}
+
+function addedEntries() {
+  return process.env.BLOB_READ_WRITE_TOKEN ? blobEntries() : localEntries();
 }
 
 export async function getStories(): Promise<Story[]> {
   await connection();
-  const added = process.env.BLOB_READ_WRITE_TOKEN ? await blobStories() : await localStories();
+  const added = (await addedEntries()).map(({ entry }) => entry);
   const stories: Story[] = [...publications];
   const changes: Revision[] = [];
   for (const entry of added) {
@@ -131,22 +167,75 @@ export async function getStories(): Promise<Story[]> {
     (b.startDate || b.publishedAt).localeCompare(a.startDate || a.publishedAt));
 }
 
-export async function saveLocation(input: z.infer<typeof place>) {
-  const update = place.parse(input);
-  if (!(await getStories()).some(story => story.slug === update.slug)) {
-    throw new StoryError("La historia no existe.", 400);
-  }
-  const change = { ...update, updatedAt: new Date().toISOString() };
-  await saveRevision(change);
+export function storyVersion(story: Story) {
+  return createHash("sha256").update(JSON.stringify(story)).digest("hex");
 }
 
-async function saveRevision(change: Revision) {
-  const id = ("album" in change ? "edit-" : "location-") + randomUUID();
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    await put("stories/" + id + ".json", JSON.stringify(change), {
-      access: "public", contentType: "application/json", addRandomSuffix: false, allowOverwrite: false,
-    });
-  } else await publishLocal(change, id);
+// Revisions applied in updatedAt order need distinct timestamps even when two
+// saves land in the same millisecond on this instance.
+let lastRevisionAt = 0;
+function revisionTime() {
+  lastRevisionAt = Math.max(Date.now(), lastRevisionAt + 1);
+  return new Date(lastRevisionAt).toISOString();
+}
+
+const stale = () => new StoryError(
+  "La historia ha cambiado. Recarga la página para revisar la última versión.", 409);
+
+export async function saveLocation(input: z.infer<typeof place>, expectedVersion?: string) {
+  const update = place.parse(input);
+  const current = (await getStories()).find(story => story.slug === update.slug);
+  if (!current) throw new StoryError("La historia no existe.", 400);
+  const base = storyVersion(current);
+  if (expectedVersion && expectedVersion !== base) throw stale();
+  const change = { ...update, updatedAt: revisionTime(), baseVersion: base };
+  await saveRevision(change, base);
+}
+
+async function saveRevision(change: Revision, base: string) {
+  // Compare-and-swap by name: the revision file is derived from the version
+  // it was based on and is created without overwriting, so two concurrent
+  // saves from the same base (edit or location) cannot both win — the loser
+  // gets a 409 instead of silently overwriting the winner.
+  const id = "revision-" + change.slug + "-" +
+    createHash("sha256").update(base).digest("hex").slice(0, 16);
+  try {
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      await put("stories/" + id + ".json", JSON.stringify(change), {
+        access: "public", contentType: "application/json", addRandomSuffix: false, allowOverwrite: false,
+      });
+    } else await publishLocal(change, id);
+  } catch (error) {
+    if (error instanceof StoryError && error.status === 409) throw stale();
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const existing = await list({ prefix: "stories/" + id + ".json", limit: 1 }).catch(() => null);
+      if (existing?.blobs.length) throw stale();
+    }
+    throw error;
+  }
+  return id + ".json";
+}
+
+// Retention mitigation: a full edit supersedes every earlier revision of the
+// same story, so those public JSON files (old titles, places and points) are
+// removed best-effort once the edit is safely stored. Revisions newer than
+// the edit are kept, and a cleanup failure never fails the save. The original
+// story record itself is not rewritten here; compacting that needs a
+// separate, reviewed migration.
+async function removeSupersededRevisions(slugValue: string, keepName: string, before: string) {
+  try {
+    const entries = await addedEntries();
+    const obsolete = entries.filter((item): item is AddedEntry & { entry: Revision } =>
+      !("photos" in item.entry) && item.entry.slug === slugValue &&
+      !item.name.endsWith(keepName) &&
+      (item.entry as Revision).updatedAt < before);
+    await Promise.allSettled(obsolete.map(({ name, url }) =>
+      process.env.BLOB_READ_WRITE_TOKEN
+        ? del(url ?? name)
+        : unlink(path.join(localData(), "stories", path.basename(name)))));
+  } catch {
+    console.warn("No se pudieron retirar revisiones anteriores de una historia.");
+  }
 }
 
 function duplicate() {
@@ -170,20 +259,32 @@ async function publishLocal(story: Story | Revision, id = story.slug) {
 }
 
 export async function createStory(story: NewStory | InstagramStory, photos: Upload[]) {
-  if (!slug.safeParse(story.slug).success || !photos.length ||
+  if (!slug.safeParse(story.slug).success || !photos.length || photos.length > maxPhotos ||
       (!("source" in story) && photos.reduce((sum, photo) => sum + photo.file.size, 0) > 4_000_000)) {
-    throw new StoryError("Revisa el enlace y el tamaño de las fotos.", 400);
+    throw new StoryError(
+      `Revisa el enlace, el número de fotos (máximo ${maxPhotos}) y el tamaño de las fotos.`, 400);
   }
   if (publications.some(post => post.slug === story.slug)) throw duplicate();
+  // A retry of an idempotent create (or an import) collides here before any
+  // photo is uploaded again.
+  if ((await getStories()).some(post => post.slug === story.slug)) throw duplicate();
   await withPhotos(photos, async added => {
     const post = "source" in story
       ? instagramRecord.parse({ ...story, photos: added })
       : record.refine(ordered).parse({ ...story, source: "", photos: added });
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      await put("stories/" + story.slug + ".json", JSON.stringify(post), {
-        access: "public", addRandomSuffix: false, allowOverwrite: false, contentType: "application/json",
-      });
-    } else await publishLocal(post);
+    try {
+      if (process.env.BLOB_READ_WRITE_TOKEN) {
+        await put("stories/" + story.slug + ".json", JSON.stringify(post), {
+          access: "public", addRandomSuffix: false, allowOverwrite: false, contentType: "application/json",
+        });
+      } else await publishLocal(post);
+    } catch (error) {
+      if (error instanceof StoryError) throw error;
+      // A concurrent create with the same slug won the race between the
+      // check above and this write; report it as the duplicate it is.
+      if ((await getStories().catch(() => [])).some(post => post.slug === story.slug)) throw duplicate();
+      throw error;
+    }
   });
 }
 
@@ -191,26 +292,33 @@ export async function saveStoryEdit(input: StoryEdit) {
   const { slug, version, title, summary, startDate, endDate, coordinates, location, region, photos, photoIds, descriptions } = input;
   const current = (await getStories()).find(story => story.slug === slug);
   if (!current) throw new StoryError("La historia no existe.", 400);
-  if (version !== storyVersion(current)) {
-    throw new StoryError("La historia ha cambiado. Recarga la página para revisar la última versión.", 409);
-  }
-  if (photoIds.some(id => id !== "new" && !current.photos[Number(id)])) {
-    throw new StoryError("Revisa las fotos de la historia.", 400);
+  if (version !== storyVersion(current)) throw stale();
+  if (photoIds.length > maxPhotos || photoIds.some(id => id !== "new" && !current.photos[Number(id)])) {
+    throw new StoryError(`Revisa las fotos de la historia (máximo ${maxPhotos}).`, 400);
   }
   const uploads = photos.map(file => ({ file, alt: "" }));
+  let savedName = "";
+  let savedAt = "";
   await withPhotos(uploads, async added => {
+    // Re-check after uploading: another save may have landed meanwhile. The
+    // deterministic revision name in saveRevision closes the remaining race.
+    const latest = (await getStories()).find(story => story.slug === slug);
+    if (!latest || storyVersion(latest) !== version) throw stale();
     let index = 0;
     const album = photoIds.map((id, i) => ({
       ...(id === "new" ? added[index++] : current.photos[Number(id)]), alt: descriptions[i],
       ...(input.points.length && { point: input.points[i] ?? undefined }),
     }));
-    await saveRevision(edit.refine(ordered).parse({
-      kind: "edit", slug, title, summary, album, updatedAt: new Date().toISOString(),
+    savedAt = revisionTime();
+    const change = edit.refine(ordered).parse({
+      kind: "edit", slug, title, summary, album, updatedAt: savedAt, baseVersion: version,
       startDate: startDate || undefined, endDate: endDate || undefined,
       location: location || null, region: region || null,
       coordinates: coordinates && { ...coordinates, source: "" },
-    }));
+    });
+    savedName = await saveRevision(change, version);
   });
+  await removeSupersededRevisions(slug, savedName, savedAt);
 }
 
 // On a failed write only discard files created by this request.
@@ -222,7 +330,9 @@ async function withPhotos(photos: Upload[], commit: (added: Story["photos"]) => 
   try {
     for (const { file, alt, point } of photos) {
       const { data, ...metadata } = await preparePhoto(file).catch(() => {
-        throw new StoryError("Comprueba que cada foto sea JPEG, PNG o WebP válida, de hasta 40 megapíxeles.", 400);
+        throw new StoryError(
+          "Comprueba que cada foto sea JPEG, PNG, WebP o HEIC/HEIF válida, de hasta 40 megapíxeles. " +
+          "Si es HEIC y sigue fallando, expórtala como JPEG.", 400);
       });
       const key = "photos/" + randomUUID() + ".webp";
       let url = "/api/" + key;

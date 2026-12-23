@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -69,6 +69,7 @@ it("protege las rutas del catálogo y rechaza los envíos fuera de límites ante
   await expect(createStory({ ...story, slug: place.slug }, [photo])).rejects.toMatchObject({ status: 409 });
   await expect(createStory({ ...story, slug: "../mensajes" }, [photo])).rejects.toMatchObject({ status: 400 });
   await expect(createStory(story, [])).rejects.toMatchObject({ status: 400 });
+  await expect(createStory(story, Array(21).fill(photo))).rejects.toMatchObject({ status: 400 });
   const large = new File([new Uint8Array(4_000_000)], "grande.jpg", { type: "image/jpeg" });
   await expect(createStory(story, [photo, { file: large, alt: "Lago" }])).rejects.toMatchObject({ status: 400 });
   expect(await readdir(directory)).toEqual([]);
@@ -102,6 +103,90 @@ it("dos publicaciones simultáneas con el mismo enlace conservan una sola histor
   expect(await readdir(path.join(directory, "photos"))).toEqual([path.basename(first.photos[0].url)]);
 });
 
+it("un JSON corrupto o inválido no impide cargar el resto de historias", async () => {
+  await createStory(story, [photo]);
+  const dir = path.join(directory, "stories");
+  await writeFile(path.join(dir, "corrupto.json"), "{no es json");
+  await writeFile(path.join(dir, "invalido.json"), JSON.stringify({ slug: "x", title: 3 }));
+  const stories = await getStories();
+  expect(stories[0]).toMatchObject({ slug: story.slug });
+  expect(stories).toHaveLength(publications.length + 1);
+});
+
+it("un JSON corrupto en Blob se aísla y las revisiones válidas se siguen aplicando", async () => {
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
+  blob.list.mockResolvedValueOnce({
+    blobs: [
+      { pathname: "stories/corrupto.json", url: "https://example.test/corrupto.json" },
+      { pathname: "stories/revision.json", url: "https://example.test/revision.json" },
+    ],
+  });
+  download.mockResolvedValueOnce(new Response("{corrupto"))
+    .mockResolvedValueOnce(Response.json({ ...place, updatedAt: "2026-12-01T00:00:00.000Z" }));
+  const stories = await getStories();
+  expect(stories.find(s => s.slug === place.slug)).toMatchObject(place);
+  expect(stories).toHaveLength(publications.length);
+});
+
+function editFormFor(created: Awaited<ReturnType<typeof getStories>>[number], title: string) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(story)) if (typeof value === "string") form.set(key, value);
+  form.set("title", title);
+  form.set("version", storyVersion(created));
+  form.append("photoId", "0");
+  form.append("alt", "Pradera");
+  return readEdit(form)!;
+}
+
+it("dos ediciones simultáneas desde la misma versión no se sobrescriben: una gana y otra recibe 409", async () => {
+  await createStory(story, [photo]);
+  const [created] = await getStories();
+  const results = await Promise.allSettled([
+    saveStoryEdit(editFormFor(created, "Primera edición")),
+    saveStoryEdit(editFormFor(created, "Segunda edición")),
+  ]);
+  expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+  expect(results.find(result => result.status === "rejected")?.reason).toMatchObject({ status: 409 });
+  const [updated] = await getStories();
+  expect(["Primera edición", "Segunda edición"]).toContain(updated.title);
+});
+
+it("una ubicación obsoleta o simultánea desde la misma versión recibe 409", async () => {
+  const original = (await getStories()).find(s => s.slug === place.slug)!;
+  const version = storyVersion(original);
+  const results = await Promise.allSettled([
+    saveLocation(place, version),
+    saveLocation({ ...place, location: "Otra" }, version),
+  ]);
+  expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+  expect(results.find(result => result.status === "rejected")?.reason).toMatchObject({ status: 409 });
+  await expect(saveLocation(place, version)).rejects.toMatchObject({ status: 409 });
+});
+
+it("al guardar una edición completa retira las revisiones anteriores ya superadas", async () => {
+  await createStory(story, [photo]);
+  const [created] = await getStories();
+  await saveLocation({
+    slug: story.slug, location: "Albarracín", region: "Teruel",
+    coordinates: { latitude: 40.407, longitude: -1.444, source: "" },
+  }, storyVersion(created));
+  const [located] = await getStories();
+  expect(located.coordinates).toMatchObject({ latitude: 40.407 });
+  const before = await readdir(path.join(directory, "stories"));
+  expect(before).toHaveLength(2);
+  const edit = editFormFor(located, "Edición completa");
+  await saveStoryEdit({
+    ...edit, coordinates: { latitude: 40.407, longitude: -1.444 },
+  });
+  const after = await readdir(path.join(directory, "stories"));
+  // The original record plus the single full edit revision remain.
+  expect(after).toHaveLength(2);
+  expect(after.some(name => name.startsWith("revision-"))).toBe(true);
+  const [updated] = await getStories();
+  expect(updated.title).toBe("Edición completa");
+  expect(updated.coordinates).toMatchObject({ latitude: 40.407, longitude: -1.444 });
+});
+
 it("usa la revisión más reciente independientemente del orden de las páginas de Blob", async () => {
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
   const current = { pathname: "stories/current.json", url: "https://example.test/current.json" };
@@ -119,13 +204,14 @@ it("guarda las correcciones en Blob sin reescribir los originales", async () => 
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
   blob.list.mockResolvedValueOnce({ blobs: [] });
   await saveLocation(place);
-  expect(blob.put).toHaveBeenCalledWith(expect.stringMatching(/^stories\/location-.+\.json$/),
+  expect(blob.put).toHaveBeenCalledWith(expect.stringMatching(/^stories\/revision-murallas-de-noviembre-[a-f0-9]{16}\.json$/),
     expect.any(String), expect.objectContaining({ allowOverwrite: false, access: "public" }));
   expect(JSON.parse(blob.put.mock.calls[0][1])).toMatchObject(place);
 });
 
 it("si falla la publicación en Blob retira sólo la nueva foto y propaga el error", async () => {
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
+  blob.list.mockResolvedValue({ blobs: [] });
   const url = "https://test.public.blob.vercel-storage.com/photos/" + randomUUID() + ".webp";
   blob.put.mockResolvedValueOnce({ url }).mockRejectedValueOnce(new Error("Sin espacio"));
   await expect(createStory(story, [photo])).rejects.toThrow("Sin espacio");

@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
-const storageKey = "liberty-member-tutorial-v1";
+// Versioned so a completion recorded by an earlier build (or a demo visit
+// in the same browser) cannot hide the tutorial from the real first login.
+const storageKey = "liberty-member-tutorial-v2";
+const forceKey = "liberty-member-tutorial-force";
 const subscribeOnce = () => () => {};
 
 function tutorialSeen() {
   try {
+    // Just activated in this tab: always show it once, whatever was stored.
+    if (window.sessionStorage.getItem(forceKey) === "1") return false;
     return window.localStorage.getItem(storageKey) === "done";
   } catch {
     return false;
@@ -18,8 +23,21 @@ export default function MemberTutorial() {
   const [override, setShow] = useState<boolean | null>(null);
   const show = override ?? !seen;
 
+  useEffect(() => {
+    // Sliding session renewal, at most once per panel mount; the server
+    // only reissues the cookie past half the session lifetime.
+    const body = new FormData();
+    body.set("action", "renew");
+    fetch("/api/admin/login", { method: "POST", body, credentials: "same-origin" }).catch(() => {
+      /* La sesión actual sigue valiendo hasta su caducidad. */
+    });
+  }, []);
+
   function finish() {
-    try { window.localStorage.setItem(storageKey, "done"); } catch { /* Se podrá cerrar igualmente. */ }
+    try {
+      window.localStorage.setItem(storageKey, "done");
+      window.sessionStorage.removeItem(forceKey);
+    } catch { /* Se podrá cerrar igualmente. */ }
     setShow(false);
   }
 
@@ -41,8 +59,8 @@ export default function MemberTutorial() {
       <ol className="grid list-decimal gap-2 pl-5">
         <li>
           <strong>Tu acceso:</strong> entra con <strong className="whitespace-nowrap">admin@libertyenruta.com</strong> y la
-          contraseña que elegiste al activar el regalo. El código por correo solo sirve para activar la cuenta y para
-          confirmar subidas de fotos; no lo compartas con nadie.
+          contraseña que elegiste al activar el regalo. Los códigos por correo sirven para confirmar subidas de
+          fotos y llegan también a tu correo personal; no los compartas con nadie.
         </li>
         <li>
           <strong>Nueva historia:</strong> en este panel elige las fotos y completa título, lugar, fechas y relato.
@@ -53,13 +71,15 @@ export default function MemberTutorial() {
           ya publicadas, leer los mensajes que lleguen desde la web y revisar los lugares guardados.
         </li>
         <li>
-          <strong>Instagram:</strong> si conectas <strong>@liberty_en_ruta</strong>, cada historia de la web se añadirá
-          como historia de Instagram con sus datos, y si hay publicaciones nuevas en Instagram la web te preguntará si
-          quieres actualizarla. Si ves «pendiente de configurar», pulsa <strong>Configurar ahora</strong> y sigue los pasos.
+          <strong>Instagram (opcional):</strong> si conectas <strong>@liberty_en_ruta</strong>, cada historia de la
+          web se añadirá como historia de Instagram con sus datos, y si hay publicaciones nuevas en Instagram la web
+          te preguntará si quieres actualizarla. Si todavía no está conectado, puedes publicar en la web con
+          normalidad y conectarlo más adelante desde este panel.
         </li>
         <li>
           <strong>Seguridad:</strong> cierra sesión en dispositivos compartidos. Si olvidas la contraseña, usa
-          «¿Has olvidado tu contraseña?» en la pantalla de acceso.
+          «¿Has olvidado tu contraseña?» en la pantalla de acceso: el enlace llegará a admin@libertyenruta.com y a
+          tu correo personal.
         </li>
       </ol>
       <p>

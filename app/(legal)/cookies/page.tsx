@@ -1,6 +1,18 @@
 import { CookieSettings } from "@/components/CookiePreferences";
 
-export const metadata = { title: "Política de cookies · Liberty en ruta" };
+export const metadata = {
+  title: "Política de cookies · Liberty en ruta",
+  description: "Qué cookies usa Liberty en ruta, cómo funcionan los mapas opcionales y cómo cambiar tu elección.",
+  alternates: { canonical: "/cookies" },
+  openGraph: {
+    type: "website" as const,
+    locale: "es_ES",
+    siteName: "Liberty en ruta",
+    title: "Política de cookies · Liberty en ruta",
+    description: "Qué cookies usa Liberty en ruta, cómo funcionan los mapas opcionales y cómo cambiar tu elección.",
+    url: "/cookies",
+  },
+};
 
 export default function CookiesPage() {
   return (
@@ -19,6 +31,8 @@ export default function CookiesPage() {
       <h2>Mapas opcionales</h2>
       <p>Si lo permites, al abrir un mapa tu navegador contacta con OpenStreetMap Foundation para mostrar la zona de la historia. Recibe tu IP, información del navegador y la zona consultada. El almacenamiento que pueda usar este proveedor se rige por su <a tabIndex={0} href="https://osmfoundation.org/wiki/Privacy_Policy" rel="noreferrer">política de privacidad</a>.</p>
       <p>Si rechazas los mapas, la web mantiene visibles las coordenadas. Seguir un enlace externo a OpenStreetMap o Instagram te lleva directamente a ese servicio.</p>
+      <h2>«Cómo llegar» y Google Maps</h2>
+      <p>Esta web no carga Google Maps ni pide tu ubicación al abrir una historia. Solo si pulsas «Cómo llegar» tu navegador te pedirá permiso de ubicación para preparar el enlace de la ruta en esta misma página; no guardamos esa ubicación. Nada llega a Google hasta que abres el enlace resultante, momento en el que Google Maps recibe el destino y, si diste permiso, tu punto de partida, y puede usar su propio almacenamiento en su dominio según su <a tabIndex={0} href="https://policies.google.com/technologies/cookies" rel="noreferrer">política de cookies</a>. Si prefieres no compartir tu ubicación, usa «Abrir solo el destino».</p>
       <h2>Cómo cambiar tu elección</h2>
       <p>En «Configurar cookies», al pie de la página, puedes activar o desactivar los mapas y guardar tu elección. Al desactivarlos se bloquean las siguientes cargas. Puedes borrar los datos ya guardados desde los ajustes del navegador. Si bloqueas todas las cookies, no podrás mantener una sesión privada.</p>
       <p>Consulta cómo ejercer tus derechos en la <a tabIndex={0} href="/privacidad">política de privacidad</a>.</p>

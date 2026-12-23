@@ -56,6 +56,16 @@ propia web escriba variables de entorno en Vercel sin entregar una credencial
 de administración de Vercel a la aplicación, algo que no debe hacerse; el
 almacén privado cifrado cumple esa función de forma más segura.
 
-`INSTAGRAM_PUBLISH_ENABLED=false` desactiva la publicación saliente.
-`INSTAGRAM_PUBLISH_MODE=feed` cambia Stories por el feed.
-`INSTAGRAM_IMPORT_ENABLED=false` desactiva la revisión entrante.
+## Variables y valores por defecto
+
+| Variable | Comportamiento |
+| --- | --- |
+| `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` | Par obligatorio para conectar la cuenta desde el panel. Deben configurarse juntos; `pnpm check:production` falla si falta uno de los dos. |
+| `INSTAGRAM_PUBLISH_ENABLED` | Sin definir, la publicación saliente está **activa** una vez conectada la cuenta. Solo `false` la desactiva; otro valor es un error de configuración. |
+| `INSTAGRAM_PUBLISH_MODE` | Sin definir o `stories`, el destino es **Stories** (por defecto). `feed` cambia Stories por el perfil. Otro valor desactiva la publicación y la comprobación de producción lo señala. |
+| `INSTAGRAM_IMPORT_ENABLED` | Sin definir, la revisión entrante al entrar al panel está activa. Solo `false` la desactiva. |
+| `INSTAGRAM_ACCESS_TOKEN` | Compatibilidad opcional. Sin la app de Meta el token no se renueva solo y habrá que sustituirlo a mano antes de que caduque. |
+
+Tras cambiar cualquier variable en Vercel hay que redesplegar Production
+para que entre en vigor. `pnpm check:production`, en un entorno con las
+variables inyectadas, resume el destino resultante sin mostrar valores.

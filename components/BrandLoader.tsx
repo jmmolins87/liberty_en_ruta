@@ -11,6 +11,7 @@ export default function BrandLoader({ label = "Cargando…" }: { label?: string 
 // Suspense may finish before React hydrates or never show a fallback at all.
 const keepVisible = `
   (function (loader) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     function show() {
       loader.dataset.visible = "true";
       var animation = loader.animate({ visibility: ["visible", "visible"] }, ${minimumDuration});
@@ -20,6 +21,7 @@ const keepVisible = `
         })) delete loader.dataset.visible;
       };
       animation.finished.then(clear, clear);
+      window.setTimeout(clear, 2000);
     }
     show();
     loader.addEventListener("animationstart", function (event) {
@@ -32,7 +34,8 @@ export function BrandOverlay() {
   return (
     <>
       <Suspense fallback={null}><NavigationLoader duration={minimumDuration} /></Suspense>
-      <div aria-hidden="true" className="brand-loader fixed inset-0 z-[100] grid place-items-center bg-surface text-primary">
+      {/* Non-blocking indicator: it never captures taps/keys or locks scroll. */}
+      <div aria-hidden="true" className="brand-loader pointer-events-none fixed right-4 bottom-4 z-[100] origin-bottom-right scale-50 text-primary">
         <BrandSpinner />
       </div>
       <script dangerouslySetInnerHTML={{ __html: keepVisible }} />

@@ -12,6 +12,19 @@ import ThumbnailStrip from "@/components/ThumbnailStrip";
 import Footer from "@/components/Footer";
 import Carousel from "@/components/Carousel";
 
+export const metadata = {
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website" as const,
+    locale: "es_ES",
+    siteName: "Liberty en ruta",
+    url: "/",
+    title: "Liberty en ruta — Diario de viajes en autocaravana",
+    description:
+      "Recorremos carreteras secundarias, acantilados atlánticos y valles de montaña a bordo de nuestra autocaravana. Cada parada, su luz.",
+  },
+};
+
 const loadStories = cache(async () => {
   await connection();
   try {
@@ -51,7 +64,7 @@ async function Landing() {
             <Link
               tabIndex={0}
               href="/historias"
-              className="self-center text-label-lg text-primary hover:underline underline-offset-4 flex flex-wrap items-center justify-center gap-2"
+              className="self-center min-h-11 px-3 text-label-lg text-primary hover:underline underline-offset-4 flex flex-wrap items-center justify-center gap-2"
             >
               Ver las {stories.length} historias · {data.photos} fotografías
               <span className="material-symbols-outlined" data-icon="arrow_forward" aria-hidden="true">&#xe5c8;</span>

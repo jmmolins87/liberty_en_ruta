@@ -60,9 +60,11 @@ function CodeDialog({ pending, finish }: { pending: Pending & { id: string }; fi
     setError("");
     setResent(false);
     try {
+      // Codes are scoped to this operation and session, so verifying names
+      // the operation instead of relying on a single shared record.
       const result = await exchange(resend
         ? { ...pending, action: "send" }
-        : { action: "verify", id, code: String(new FormData(form).get("code")) });
+        : { action: "verify", operation: pending.operation, id, code: String(new FormData(form).get("code")) });
       if ("error" in result) return result.expired ? finish(result) : setError(result.error);
       if (result.grant && !resend) return finish({ grant: result.grant });
       if (result.id && resend) {
@@ -84,14 +86,14 @@ function CodeDialog({ pending, finish }: { pending: Pending & { id: string }; fi
         <h2 id="upload-title" className="font-headline text-headline-lg-mobile">Aprobar subida</h2>
         <p>Enviamos un código al correo de tu cuenta para {pending.operation === "import"
           ? "importar " + pending.count + (pending.count === "1" ? " historia de Instagram" : " historias de Instagram")
-          : "subir " + pending.count + (pending.count === "1" ? " foto" : " fotos")}. Caduca en 10 minutos.</p>
+          : "subir " + pending.count + (pending.count === "1" ? " foto" : " fotos")}. Caduca en 10 minutos y solo sirve para esta operación en esta sesión.</p>
         <p className="text-label-sm text-on-surface-variant">Referencia del envío · {pending.fingerprint.slice(0, 8)}</p>
         <label className="text-label-lg">Código de seis cifras
           <input required name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
             className="mt-2 block w-full rounded-md border border-outline bg-surface p-3 font-mono text-lg tracking-widest" />
         </label>
         {error && <p role="alert" className="text-error">{error}</p>}
-        {resent && <p role="status">Te hemos enviado un código nuevo.</p>}
+        {resent && <p role="status">Te hemos enviado un código nuevo. El anterior ya no sirve.</p>}
         <button tabIndex={0} disabled={busy} className="rounded-full bg-primary px-6 py-3 text-label-lg text-on-primary">
           {busy ? "Verificando…" : "Aprobar y subir"}
         </button>

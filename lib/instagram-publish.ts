@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
-import { del, put } from "@vercel/blob";
+import { del, list, put } from "@vercel/blob";
 import sharp from "sharp";
 import { z } from "zod";
 import { getInstagramAccessToken, instagramProductionConfigured } from "@/lib/instagram-connection";
@@ -16,18 +16,19 @@ const container = z.object({ id });
 const processing = z.object({ status_code: z.string() });
 
 export type InstagramResult = "disabled" | "wrong-account" | "failed" | "unconfirmed" | "published" | "stories";
+export type InstagramDestination = "disabled" | "feed" | "stories";
 
-export async function instagramDestination() {
+export async function instagramDestination(): Promise<InstagramDestination> {
   if (process.env.INSTAGRAM_PUBLISH_ENABLED === "false" || !instagramProductionConfigured()) {
-    return "disabled" as const;
+    return "disabled";
   }
   const mode = process.env.INSTAGRAM_PUBLISH_MODE?.trim();
-  if (mode && mode !== "feed" && mode !== "stories") return "disabled" as const;
+  if (mode && mode !== "feed" && mode !== "stories") return "disabled";
   const token = await getInstagramAccessToken().catch(() => null);
-  if (!token) return "disabled" as const;
+  if (!token) return "disabled";
   // Once the member accepts the connection, new web stories go to Instagram
   // Stories by default, with every web field rendered into the slides.
-  return mode === "feed" ? "feed" as const : "stories" as const;
+  return mode === "feed" ? "feed" : "stories";
 }
 
 function captionFor(story: NewStory) {
@@ -35,6 +36,12 @@ function captionFor(story: NewStory) {
   const text = title + "\n\n" + story.summary;
   if (text.length <= 2200) return text;
   return text.slice(0, 2199).replace(/[\uD800-\uDBFF]$/, "").trimEnd() + "…";
+}
+
+// Coordinates are never printed on Instagram slides, exact or rounded: the
+// place name is enough there, and the public web map keeps the rounded point.
+export function storyForSlides(story: NewStory): NewStory {
+  return { ...story, coordinates: null };
 }
 
 export function instagramApi(token: string, signal: AbortSignal) {
@@ -68,22 +75,53 @@ export function instagramApi(token: string, signal: AbortSignal) {
   return { request, ready, ownerId };
 }
 
+// Best-effort removal of the temporary public copies Instagram fetched from.
+// Each file is deleted individually with one retry, so one failure neither
+// blocks the rest nor fails the publication; uploads whose response was lost
+// are looked up by their key so they do not linger as orphans.
+async function removeTemporary(urls: string[], orphanKeys: string[]) {
+  const targets = [...urls];
+  for (const key of orphanKeys) {
+    const found = await list({ prefix: key, limit: 1 }).catch(() => null);
+    for (const blob of found?.blobs ?? []) targets.push(blob.url);
+  }
+  let remaining = [...new Set(targets)];
+  for (let attempt = 0; attempt < 2 && remaining.length; attempt++) {
+    if (attempt) await wait(1000).catch(() => undefined);
+    const results = await Promise.allSettled(remaining.map(url =>
+      del(url, { abortSignal: AbortSignal.timeout(10_000) })));
+    remaining = remaining.filter((_, index) => results[index].status === "rejected");
+  }
+  if (remaining.length) {
+    console.warn("No se pudieron retirar todas las copias temporales de Instagram:", remaining.length);
+  }
+}
+
 // Only called after a member successfully publishes a new story on the website.
 // Never replay a publish request, including after a timeout with an ambiguous result.
+// The caller may pass the destination it recalculated at send time; when it
+// does not, the destination is resolved here, also at send time.
 export async function publishToInstagram(
   story: NewStory,
   photos: { file: File; alt: string }[],
+  requested?: Exclude<InstagramDestination, "disabled">,
 ): Promise<InstagramResult> {
   const token = await getInstagramAccessToken().catch(() => null);
-  const destination = await instagramDestination();
-  if (destination === "disabled" || !token) return "disabled";
+  const destination = process.env.INSTAGRAM_PUBLISH_ENABLED === "false" || !instagramProductionConfigured()
+    ? "disabled" as const
+    : requested ?? await instagramDestination();
+  if (!token) return "disabled";
+  if (destination === "disabled") return "disabled";
 
   const temporary: string[] = [];
+  const attempted: string[] = [];
   const controller = new AbortController();
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(210_000)]);
   const api = instagramApi(token, signal);
   async function upload(jpeg: Buffer) {
-    const { url } = await put("instagram-upload/" + randomUUID() + ".jpg", jpeg, {
+    const key = "instagram-upload/" + randomUUID() + ".jpg";
+    attempted.push(key);
+    const { url } = await put(key, jpeg, {
       access: "public", contentType: "image/jpeg", addRandomSuffix: false,
       allowOverwrite: false, abortSignal: signal,
     });
@@ -105,7 +143,7 @@ export async function publishToInstagram(
     const endpoint = owner + "/media";
     const children: string[] = [];
     if (destination === "stories") {
-      const pages = await storyPages(story, photos.length);
+      const pages = await storyPages(storyForSlides(story), photos.length);
       for (let i = 0; i < Math.max(photos.length, pages.length); i++) {
         signal.throwIfAborted();
         const url = await upload(await storySlide(photos[i]?.file, pages[i]));
@@ -156,10 +194,7 @@ export async function publishToInstagram(
     return publishing ? "unconfirmed" : "failed";
   } finally {
     controller.abort();
-    if (temporary.length) {
-      await del(temporary, { abortSignal: AbortSignal.timeout(10_000) }).catch(() => {
-        console.warn("No se pudieron retirar todas las copias temporales de Instagram.");
-      });
-    }
+    const orphans = attempted.filter(key => !temporary.some(url => url.endsWith(key)));
+    if (temporary.length || orphans.length) await removeTemporary(temporary, orphans);
   }
 }

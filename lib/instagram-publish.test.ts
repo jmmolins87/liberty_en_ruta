@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { instagramDestination, publishToInstagram } from "@/lib/instagram-publish";
+import { saveInstagramToken } from "@/lib/instagram-connection";
+import { instagramDestination, publishToInstagram, storyForSlides } from "@/lib/instagram-publish";
 import { storyPages } from "@/lib/instagram-slides";
 import type { NewStory } from "@/lib/stories";
 
@@ -55,14 +56,16 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("conserva en las diapositivas el relato completo, título, lugar y coordenadas", async () => {
+it("conserva en las diapositivas el relato completo, título y lugar, sin imprimir coordenadas", async () => {
   const summary = story.summary.repeat(120);
-  const pages = await storyPages({ ...story, summary }, 2);
+  const pages = await storyPages(storyForSlides({ ...story, summary }), 2);
   expect(pages.length).toBeGreaterThan(2);
-  expect(pages.join("")).toBe("Luz & sombra\nCádiz, Andalucía\n36.5, -6.25\n\n" + summary);
+  expect(pages.join("")).toBe("Luz & sombra\nCádiz, Andalucía\n\n" + summary);
+  expect(pages.join("")).not.toContain("36.5");
+  expect(storyForSlides(story).coordinates).toBeNull();
 });
 
-it("envía las fotos en orden como Stories verticales y retira las copias temporales", async () => {
+it("envía las fotos en orden como Stories verticales y retira las copias temporales una a una", async () => {
   const result = await publishToInstagram(story, [await photo("red"), await photo("blue")]);
   expect(result).toBe("stories");
   expect(published).toEqual(["1", "2"]);
@@ -73,7 +76,34 @@ it("envía las fotos en orden como Stories verticales y retira las copias tempor
     const pixel = await image.extract({ left: 540, top: 650, width: 1, height: 1 }).raw().toBuffer();
     expect(pixel[channel]).toBeGreaterThan(240);
   }
-  expect(blob.del.mock.calls[0][0]).toEqual(media.map(item => item.image_url));
+  expect(blob.del.mock.calls.map(call => call[0])).toEqual(media.map(item => item.image_url));
+});
+
+it("reintenta la limpieza temporal y un fallo no impide borrar el resto ni publicar", async () => {
+  let failures = 1;
+  blob.del.mockImplementation(async () => {
+    if (failures-- > 0) throw new Error("Blob no disponible");
+  });
+  const result = await publishToInstagram(story, [await photo("red"), await photo("blue")]);
+  expect(result).toBe("stories");
+  // First pass deletes one and fails the other; the retry removes the rest.
+  expect(blob.del).toHaveBeenCalledTimes(3);
+  expect(new Set(blob.del.mock.calls.map(call => call[0]))).toEqual(new Set(media.map(item => item.image_url)));
+});
+
+it("localiza y retira una copia temporal cuya subida perdió la respuesta", async () => {
+  const orphan = "https://photos.test/instagram-upload/huerfana.jpg";
+  blob.put.mockImplementation(async (name: string) => {
+    if (String(name).startsWith("instagram-upload/")) throw new Error("Respuesta perdida");
+    return { url: "https://photos.test/" + name };
+  });
+  blob.list.mockResolvedValue({ blobs: [{ pathname: "instagram-upload/huerfana.jpg", url: orphan }] });
+  const result = await publishToInstagram(story, [await photo("red")]);
+  expect(result).toBe("failed");
+  expect(blob.list).toHaveBeenCalledWith(expect.objectContaining({
+    prefix: expect.stringMatching(/^instagram-upload\/.+\.jpg$/),
+  }));
+  expect(blob.del).toHaveBeenCalledWith(orphan, expect.anything());
 });
 
 it("avisa si Meta deja una serie a medias y evita duplicarla", async () => {
@@ -81,7 +111,7 @@ it("avisa si Meta deja una serie a medias y evita duplicarla", async () => {
   const result = await publishToInstagram(story, [await photo("red"), await photo("blue"), await photo("green")]);
   expect(result).toBe("unconfirmed");
   expect(published).toEqual(["1", "2"]);
-  expect(blob.del).toHaveBeenCalledOnce();
+  expect(blob.del).toHaveBeenCalledTimes(3);
 });
 
 it("usa Stories por defecto al conectar y respeta feed o desactivación explícitos", async () => {
@@ -91,11 +121,20 @@ it("usa Stories por defecto al conectar y respeta feed o desactivación explíci
   expect(await instagramDestination()).toBe("feed");
   expect(await publishToInstagram(story, [await photo("red")])).toBe("published");
   expect(media[0]).toMatchObject({ alt_text: "red", caption: expect.stringContaining(story.summary) });
+  expect(media[0].caption).not.toContain("36.5");
   vi.stubEnv("INSTAGRAM_PUBLISH_ENABLED", "false");
   expect(await instagramDestination()).toBe("disabled");
   vi.stubEnv("INSTAGRAM_PUBLISH_ENABLED", undefined);
   vi.stubEnv("VERCEL_ENV", "preview");
   expect(await instagramDestination()).toBe("disabled");
+});
+
+it("publica en el destino recalculado al enviar que le pasa la ruta", async () => {
+  // Configured mode says stories, but the route recalculated feed at send time.
+  expect(await publishToInstagram(story, [await photo("red")], "feed")).toBe("published");
+  expect(media[0]).toMatchObject({ caption: expect.stringContaining(story.summary) });
+  vi.stubEnv("INSTAGRAM_PUBLISH_ENABLED", "false");
+  expect(await publishToInstagram(story, [await photo("red")], "feed")).toBe("disabled");
 });
 
 it("registra el ID de una publicación confirmada en privado para excluirla de próximas revisiones", async () => {
@@ -104,4 +143,18 @@ it("registra el ID de una publicación confirmada en privado para excluirla de p
     "instagram-sent/100.json", JSON.stringify({ slug: story.slug }),
     expect.objectContaining({ access: "private", token: process.env.INBOX_READ_WRITE_TOKEN }),
   );
+});
+
+it("conserva solo los dos registros de conexión más recientes al guardar un token", async () => {
+  vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID() + randomUUID());
+  const records = [3, 2, 1].map(n => ({
+    pathname: `instagram-connection/000000000000${n}-token.json`,
+    url: "https://private.test/" + n,
+  }));
+  blob.list.mockResolvedValue({ blobs: records });
+  await saveInstagramToken("token-de-prueba", "55", 3600, 1_700_000_000_000);
+  expect(blob.del).toHaveBeenCalledTimes(1);
+  expect(blob.del).toHaveBeenCalledWith(records[2].pathname, expect.objectContaining({
+    token: process.env.INBOX_READ_WRITE_TOKEN,
+  }));
 });

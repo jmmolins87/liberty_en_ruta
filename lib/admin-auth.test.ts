@@ -1,7 +1,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { memberEmail, sessionRole } from "@/lib/admin-auth";
+import { memberEmail, renewSession, sessionRole } from "@/lib/admin-auth";
+import { passwordSnapshot, replacePassword } from "@/lib/admin-password";
 import { provision, testPassword } from "@/test-support/member";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -73,7 +74,7 @@ it("exige ambas credenciales y firma sesiones distintas, opacas y caducables", a
   await provision();
   vi.useFakeTimers({ toFake: ["Date"] });
   expect(adminConfigured()).toBe(true);
-  expect(sessionCookie).toMatchObject({ httpOnly: true, sameSite: "strict", path: "/" });
+  expect(sessionCookie).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
   expect(await signIn(username, randomUUID())).toBeNull();
   expect(await signIn(randomUUID(), password)).toBeNull();
   const token = (await signIn(username, password))!;
@@ -87,6 +88,37 @@ it("exige ambas credenciales y firma sesiones distintas, opacas y caducables", a
   expect(await isMember(token)).toBe(true);
   vi.advanceTimersByTime(1);
   expect(await isMember(token)).toBe(false);
+});
+
+it("renueva la sesión solo pasada la mitad de su vida y nunca si caducó o es falsa", async () => {
+  await provision();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const token = (await signIn(username, password))!;
+  expect(await renewSession(token)).toBeNull();
+  expect(await renewSession(undefined)).toBeNull();
+  expect(await renewSession(token.slice(0, -1) + (token.endsWith("a") ? "b" : "a"))).toBeNull();
+
+  vi.advanceTimersByTime(sessionCookie.maxAge * 500 + 1);
+  const renewed = await renewSession(token);
+  expect(renewed).toBeTruthy();
+  expect(renewed).not.toBe(token);
+  expect(await isMember(renewed!)).toBe(true);
+  // The previous token keeps working until its own expiry (parallel tabs).
+  expect(await isMember(token)).toBe(true);
+
+  vi.advanceTimersByTime(sessionCookie.maxAge * 1000);
+  expect(await renewSession(token)).toBeNull();
+});
+
+it("la contraseña se recorta al entrar y una antigua con espacios sigue valiendo tal cual", async () => {
+  await provision();
+  expect(await signIn(username, "  " + password + "  ")).toBeTruthy();
+  expect(await signIn("  " + username.toUpperCase() + " ", password)).toBeTruthy();
+
+  const legacy = "  clave-antigua-larga  ";
+  await replacePassword(await passwordSnapshot(username), legacy);
+  expect(await signIn(username, legacy)).toBeTruthy();
+  expect(await signIn(username, "clave-antigua-larga")).toBeNull();
 });
 
 it("invalida la sesión al rotar el secreto", async () => {
@@ -117,6 +149,8 @@ it("limita intentos por minuto sin confiar en IP declarada por el navegador", ()
   for (let i = 0; i < 8; i++) expect(loginAllowed(headers)).toBe(true);
   headers.set("x-vercel-forwarded-for", "192.0.2.1");
   expect(loginAllowed(headers)).toBe(false);
+  // Renewal has its own budget and does not consume login attempts.
+  expect(loginAllowed(headers, "renew")).toBe(true);
   vi.advanceTimersByTime(60_000);
   expect(loginAllowed(headers)).toBe(true);
 });

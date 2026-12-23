@@ -14,12 +14,28 @@ it("solo cambia de foto al activar un punto y mantiene el enlace de la historia"
   const view = render(<Carousel story={story} photos={photos}>{null}</Carousel>);
   expect(view.queryByRole("slider")).toBeNull();
   expect(view.getAllByRole("button")).toHaveLength(photos.length);
-  const second = view.getByRole("button", { name: "Foto 2" });
+  const second = view.getByRole("button", { name: "Foto 2 de 2" });
   fireEvent.click(second);
   expect(view.getByRole("img", { name: "El bosque" })).toBeTruthy();
   expect(view.getByText("Foto 02 / 02")).toBeTruthy();
   expect(second.getAttribute("aria-current")).toBe("true");
-  expect(view.getByRole("link").getAttribute("href")).toBe("/historias/pinar");
+  expect(view.getByRole("link", { name: "Abrir la historia «En el pinar»" }).getAttribute("href")).toBe("/historias/pinar");
+  expect(view.getByRole("region", { name: "Fotos de la última historia: En el pinar" })).toBeTruthy();
+});
+
+it("las flechas del teclado cambian de foto en ambos sentidos", () => {
+  const story = {
+    slug: "pinar", title: "En el pinar", region: "Teruel", description: "Paseo entre los pinos.",
+    image: "/pinar.jpg", alt: "Sendero entre pinos", photoCount: 2,
+  };
+  const photos = [{ url: story.image, alt: story.alt }, { url: "/bosque.jpg", alt: "El bosque" }];
+  const view = render(<Carousel story={story} photos={photos}>{null}</Carousel>);
+  const first = view.getByRole("button", { name: "Foto 1 de 2" });
+  first.focus();
+  fireEvent.keyDown(first, { key: "ArrowRight" });
+  expect(view.getByText("Foto 02 / 02")).toBeTruthy();
+  fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+  expect(view.getByText("Foto 01 / 02")).toBeTruthy();
 });
 
 it("muestra la única foto y conserva el enlace al álbum sin controles de navegación", () => {

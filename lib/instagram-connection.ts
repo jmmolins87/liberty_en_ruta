@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { privateFile, privateRecords, savePrivate } from "@/lib/storage";
+import { deletePrivate, privateFile, privateRecords, savePrivate } from "@/lib/storage";
 
 export const instagramScopes = ["instagram_business_basic", "instagram_business_content_publish"] as const;
 const folder = "instagram-connection";
@@ -76,6 +76,16 @@ export async function saveInstagramToken(
   } as const;
   const key = `${folder}/${String(issuedAt).padStart(13, "0")}-${randomUUID()}.json`;
   await savePrivate(key, JSON.stringify(record), "application/json");
+  // Retention: every refresh used to leave another encrypted token behind.
+  // Keep the two newest records (the current one and a fallback for a
+  // concurrent refresh) and remove the rest best-effort; a cleanup failure
+  // must not break the connection that was just saved.
+  try {
+    const records = await privateRecords(folder);
+    await Promise.allSettled(records.slice(2).map(old => deletePrivate(old)));
+  } catch {
+    console.warn("No se pudieron retirar registros antiguos de conexión de Instagram.");
+  }
 }
 
 async function storedToken(): Promise<StoredToken | null> {

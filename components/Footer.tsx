@@ -20,8 +20,8 @@ export default function Footer() {
           </p>
         </div>
         <div className="flex items-center gap-gutter-md">
-          <a tabIndex={0} href="https://www.instagram.com/liberty_en_ruta/" rel="noreferrer" className="font-mono text-mono-sm text-primary hover:underline" {...typography("mono-sm")}>
-            @Liberty_en_ruta
+          <a tabIndex={0} href="https://www.instagram.com/liberty_en_ruta/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-2 font-mono text-mono-sm text-primary hover:underline" {...typography("mono-sm")}>
+            @Liberty_en_ruta<span className="sr-only"> en Instagram (abre en otra pestaña)</span>
           </a>
         </div>
       </div>

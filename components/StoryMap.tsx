@@ -1,6 +1,6 @@
 import { CookieSettings, useMapsAllowed } from "@/components/CookiePreferences";
-import BrandSpinner, { minimumDuration } from "@/components/BrandSpinner";
-import { useEffect, useRef, useState } from "react";
+import BrandSpinner from "@/components/BrandSpinner";
+import { useRef, useState } from "react";
 import AlbumMap from "@/components/AlbumMap";
 import type { GeoPoint, Story } from "@/lib/stories";
 
@@ -41,50 +41,61 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
   const [open, setOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState("");
+  // The route link is built inside the modal and only opened when the reader
+  // activates it: no blank tab is pre-opened while geolocation resolves.
+  const [route, setRoute] = useState<{ href: string; label: string } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLAnchorElement>(null);
   const href = mapLink(points[0]);
   const bbox = [Math.max(-180, lon - 0.04), Math.max(-90, lat - 0.025), Math.min(180, lon + 0.04), Math.min(90, lat + 0.025)];
   const params = new URLSearchParams({ bbox: bbox.join(","), layer: "mapnik", marker: lat + "," + lon });
 
-  function howToGet(destination: GeoPoint) {
+  // Location is requested only here, after the reader presses «Cómo llegar».
+  // Nothing is sent to Google until they activate the resulting link.
+  function howToGet(destination: GeoPoint, label: string) {
     if (locating) return;
     setNotice("");
-    const tab = window.open("about:blank", "_blank");
-    const go = (origin?: GeoPoint) => {
-      const url = directionsUrl(destination, origin);
-      if (tab) tab.location.href = url;
-      else window.location.assign(url);
+    setRoute(null);
+    const ready = (origin?: GeoPoint) => {
+      setLocating(false);
+      setRoute({ href: directionsUrl(destination, origin), label });
     };
     if (!navigator.geolocation) {
-      setNotice("Tu navegador no comparte la ubicación; se abre la ruta sin punto de partida.");
-      return go();
+      setNotice("Tu navegador no comparte la ubicación; la ruta se abrirá solo con el destino.");
+      return ready();
     }
     setLocating(true);
+    setNotice("Buscando tu ubicación… Tu navegador te pedirá permiso; no se enviará nada a Google hasta que abras el enlace de la ruta.");
     navigator.geolocation.getCurrentPosition(
       position => {
-        setLocating(false);
-        go({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+        setNotice("Ubicación encontrada. Abre la ruta cuando quieras; Google Maps recibirá tu punto de partida y el destino.");
+        ready({ latitude: position.coords.latitude, longitude: position.coords.longitude });
       },
       () => {
-        setLocating(false);
-        setNotice("Sin tu ubicación se abre la ruta solo con el destino; elige allí el punto de partida.");
-        go();
+        setNotice("Sin tu ubicación, la ruta se abrirá solo con el destino; elige allí el punto de partida.");
+        ready();
       },
       { timeout: 10000 },
     );
   }
 
-  const directionsButton = (destination: GeoPoint) => (
-    <button tabIndex={0} type="button" disabled={locating} onClick={() => howToGet(destination)}
-      className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary disabled:opacity-50">
-      {locating ? "Buscando tu ubicación…" : "Cómo llegar"}
-    </button>
+  const directionsButton = (destination: GeoPoint, label: string) => (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      <button tabIndex={0} type="button" disabled={locating} aria-describedby="directions-privacy"
+        onClick={() => howToGet(destination, label)}
+        className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary disabled:opacity-50">
+        {locating ? "Buscando tu ubicación…" : "Cómo llegar"}
+      </button>
+      <a tabIndex={0} href={directionsUrl(destination)} target="_blank" rel="noopener noreferrer"
+        className="inline-flex min-h-11 items-center text-primary underline">
+        Abrir solo el destino<span className="sr-only"> en Google Maps, sin compartir tu ubicación (abre en otra pestaña)</span>
+      </a>
+    </span>
   );
 
   return (
     <>
-      <a tabIndex={0} href={href} ref={trigger} aria-haspopup="dialog" className="py-gutter-xs hover:underline" onClick={event => {
+      <a tabIndex={0} href={href} ref={trigger} aria-haspopup="dialog" className="inline-flex min-h-11 items-center hover:underline" onClick={event => {
         event.preventDefault();
         setOpen(true);
         dialog.current?.showModal();
@@ -98,7 +109,18 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
             <h2 id="map-title" className="font-headline text-title-lg [overflow-wrap:anywhere]">Mapa de {place}</h2>
             <button tabIndex={0} type="button" className="min-h-11 shrink-0 px-3 text-primary text-label-lg" onClick={() => dialog.current?.close()}>Cerrar mapa</button>
-            {notice && <p role="status" className="w-full text-body-md">{notice}</p>}
+            <p id="directions-privacy" className="w-full text-body-md text-on-surface-variant">
+              «Cómo llegar» solo pide tu ubicación al pulsarlo. No la guardamos; si abres el enlace resultante, Google Maps recibirá tu punto de partida y el destino.
+            </p>
+            {notice && <p role="status" aria-live="polite" className="w-full text-body-md">{notice}</p>}
+            {route && (
+              <p className="w-full">
+                <a tabIndex={0} href={route.href} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
+                  Abrir ruta a {route.label} en Google Maps<span className="sr-only"> (abre en otra pestaña)</span>
+                </a>
+              </p>
+            )}
           </div>
           {open && !mapsAllowed ? (
             <div className="grid place-items-center overflow-y-auto bg-surface-container-low p-4 text-center">
@@ -116,18 +138,18 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
               <ol className="list-decimal pl-6">
                 {points.map(point => (
                   <li key={mapLink(point)} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
-                    <a tabIndex={0} href={mapLink(point)} className="inline-block py-3 text-primary underline">
-                      {point.label} · {point.latitude}, {point.longitude}
+                    <a tabIndex={0} href={mapLink(point)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline">
+                      {point.label} · {point.latitude}, {point.longitude}<span className="sr-only"> en OpenStreetMap (abre en otra pestaña)</span>
                     </a>
-                    {directionsButton(point)}
+                    {directionsButton(point, point.label)}
                   </li>
                 ))}
               </ol>
             </details>
           ) : <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 text-body-md">
             <span className="font-mono">{lat}, {lon}</span>
-            {directionsButton(points[0])}
-            <a tabIndex={0} className="text-primary underline" href={href}>Ver en OpenStreetMap</a>
+            {directionsButton(points[0], place)}
+            <a tabIndex={0} className="inline-flex min-h-11 items-center text-primary underline" href={href} target="_blank" rel="noopener noreferrer">Ver en OpenStreetMap<span className="sr-only"> (abre en otra pestaña)</span></a>
           </div>}
         </div>
       </dialog>
@@ -137,13 +159,7 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
 
 function MapFrame({ place, src }: { place: string; src: string }) {
   const [loaded, setLoaded] = useState(false);
-  const [elapsed, setElapsed] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setElapsed(true), minimumDuration);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  const pending = !loaded || !elapsed;
+  const pending = !loaded;
   return (
     <div className="relative min-h-0 overflow-hidden bg-surface">
       <iframe className="block h-full w-full border-0" title={"Ubicación de " + place}

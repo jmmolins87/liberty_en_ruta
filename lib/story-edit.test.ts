@@ -9,6 +9,7 @@ import { approve } from "@/test-support/upload";
 import publications from "@/content/instagram-stories.json";
 import { sessionCookie, signIn } from "@/lib/admin-auth";
 import { getStories, saveLocation, storyVersion, type Story } from "@/lib/stories";
+import { requestCode, uploadMailConfig, verifyCode } from "@/lib/upload-approval";
 
 vi.mock("next/server", async importOriginal => ({
   ...await importOriginal<typeof import("next/server")>(),
@@ -36,6 +37,7 @@ beforeEach(async () => {
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("INBOX_READ_WRITE_TOKEN", randomUUID());
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
+  vi.stubEnv("ADMIN_ACTIVATION_EMAIL", undefined);
 
   files.clear();
   vi.clearAllMocks();
@@ -174,7 +176,7 @@ it("rechaza un intervalo de viaje invertido", async () => {
   expect(blob.put).not.toHaveBeenCalled();
 });
 
-it("conserva los puntos al mover una foto y permite borrarlos sin perder la descripción", async () => {
+it("conserva los puntos al mover una foto, redondeados salvo confirmación, y permite borrarlos", async () => {
   const form = formFor(original, ["2", "0"]);
   for (const [latitude, longitude] of [["41,06461", "-2.64137"], ["40.55", "-1.65"]]) {
     form.append("photoLatitude", latitude);
@@ -182,10 +184,13 @@ it("conserva los puntos al mover una foto y permite borrarlos sin perder la desc
   }
   expect((await submit(form)).ok).toBe(true);
   const updated = await readEdited();
-  expect(updated.photos[0]).toMatchObject({ url: original.photos[2].url, point: { latitude: 41.06461, longitude: -2.64137 } });
+  // Without the gpsExact confirmation the exact point is rounded to ~100 m.
+  expect(updated.photos[0]).toMatchObject({ url: original.photos[2].url, point: { latitude: 41.065, longitude: -2.641 } });
   expect(updated.photos[1]).toMatchObject({ url: original.photos[0].url, point: { latitude: 40.55, longitude: -1.65 } });
+  expect(updated.coordinates).toMatchObject({ latitude: 41.065, longitude: -2.641 });
 
   const moved = formFor(updated, ["1", "0"]);
+  moved.set("gpsExact", "on");
   moved.append("photoLatitude", "40.55");
   moved.append("photoLongitude", "-1.65");
   moved.append("photoLatitude", "");
@@ -195,4 +200,91 @@ it("conserva los puntos al mover una foto y permite borrarlos sin perder la desc
   expect(final.photos[0]).toMatchObject({ url: original.photos[0].url, point: { latitude: 40.55, longitude: -1.65 } });
   expect(final.photos[1].point).toBeUndefined();
   expect(final.photos[1]).toMatchObject({ url: original.photos[2].url, alt: "Parada 2" });
+});
+
+// Upload approval codes: scoped per operation and session, cooldown only
+// after a successful send, recipient from the activation address when set.
+function approvalRequest(session = "sesion-de-prueba") {
+  const request = new NextRequest(origin + "/api/admin/upload-approval", {
+    method: "POST", headers: { origin },
+  });
+  request.cookies.set(sessionCookie.name, session);
+  return request;
+}
+const mailConfig = { email: "miembro@example.test", from: "sender@example.test", apiKey: "clave", origin };
+function codeForm(operation: string, fingerprint = "a".repeat(64), count = "1") {
+  const form = new FormData();
+  form.set("operation", operation);
+  form.set("fingerprint", fingerprint);
+  form.set("count", count);
+  return form;
+}
+function stubMailbox(failFirst = false) {
+  const codes: string[] = [];
+  const recipients: string[][] = [];
+  let fail = failFirst;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    expect(url).toBe("https://api.resend.com/emails");
+    if (fail) {
+      fail = false;
+      return new Response(null, { status: 500 });
+    }
+    const mail = JSON.parse(String(init?.body));
+    recipients.push(mail.to);
+    codes.push(/^Código para aprobar la subida: (\d{6})\b/.exec(mail.text)?.[1] ?? "");
+    return Response.json({ id: "local" });
+  });
+  return { codes, recipients };
+}
+
+it("el código va al correo de activación si está configurado y si no al de recuperación", () => {
+  vi.stubEnv("ADMIN_SITE_URL", origin);
+  vi.stubEnv("ADMIN_MAIL_FROM", "sender@example.test");
+  vi.stubEnv("RESEND_API_KEY", randomUUID());
+  vi.stubEnv("ADMIN_RECOVERY_EMAIL", memberEmail);
+  expect(uploadMailConfig()?.email).toBe(memberEmail);
+  vi.stubEnv("ADMIN_ACTIVATION_EMAIL", "miembro@example.test");
+  expect(uploadMailConfig()?.email).toBe(memberEmail);
+  expect(uploadMailConfig()?.emails).toEqual([memberEmail, "miembro@example.test"]);
+});
+
+it("un envío fallido no inicia el enfriamiento y uno correcto sí", async () => {
+  const { codes, recipients } = stubMailbox(true);
+  await expect(requestCode(approvalRequest(), mailConfig, codeForm("create"))).rejects.toThrow();
+  const sent = await requestCode(approvalRequest(), mailConfig, codeForm("create"));
+  expect(sent.status).toBe(200);
+  expect(recipients).toEqual([["miembro@example.test"]]);
+  expect(codes[0]).toMatch(/^\d{6}$/);
+  const tooSoon = await requestCode(approvalRequest(), mailConfig, codeForm("create"));
+  expect(tooSoon.status).toBe(429);
+});
+
+it("los códigos de crear y editar conviven y solo sirven en su sesión y operación", async () => {
+  const { codes } = stubMailbox();
+  const create = await (await requestCode(approvalRequest(), mailConfig, codeForm("create"))).json();
+  const edit = await (await requestCode(
+    approvalRequest(), mailConfig, codeForm("edit", "b".repeat(64)))).json();
+  expect(codes).toHaveLength(2);
+
+  const verify = (id: string, code: string, operation: string, session?: string) => {
+    const form = new FormData();
+    form.set("id", id);
+    form.set("code", code);
+    form.set("operation", operation);
+    return verifyCode(approvalRequest(session), mailConfig, form);
+  };
+  // Wrong session and wrong operation do not consume the create code.
+  expect((await verify(create.id, codes[0], "create", "otra-sesion")).status).toBe(403);
+  expect((await verify(create.id, codes[0], "edit")).status).toBe(403);
+  const granted = await verify(create.id, codes[0], "create");
+  expect(granted.status).toBe(200);
+  expect((await granted.json()).grant).toMatch(/^[a-f0-9]{64}$/);
+  // The edit code is still pending after the create code was used.
+  expect((await verify(edit.id, codes[1], "edit")).status).toBe(200);
+});
+
+it("rechaza pedir código para más de 20 fotos", async () => {
+  stubMailbox();
+  const response = await requestCode(approvalRequest(), mailConfig, codeForm("create", "a".repeat(64), "21"));
+  expect(response.status).toBe(400);
 });

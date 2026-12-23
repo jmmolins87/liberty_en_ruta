@@ -1,5 +1,5 @@
 import { BrandOverlay } from "@/components/BrandLoader";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Crimson_Pro, Merriweather_Sans, Spline_Sans_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -21,10 +21,32 @@ const splineSansMono = Spline_Sans_Mono({
   weight: ["500"],
 });
 
+const description =
+  "Recorremos carreteras secundarias, acantilados atlánticos y valles de montaña a bordo de nuestra autocaravana. Cada parada, su luz.";
+
+export const viewport: Viewport = { themeColor: "#005284" };
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.libertyenruta.com"),
   title: "Liberty en ruta — Diario de viajes en autocaravana",
-  description:
-    "Recorremos carreteras secundarias, acantilados atlánticos y valles de montaña a bordo de nuestra autocaravana. Cada parada, su luz.",
+  description,
+  applicationName: "Liberty en ruta",
+  manifest: "/manifest.webmanifest",
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true },
+  openGraph: {
+    type: "website",
+    locale: "es_ES",
+    siteName: "Liberty en ruta",
+    url: "/",
+    title: "Liberty en ruta — Diario de viajes en autocaravana",
+    description,
+  },
+  twitter: {
+    card: "summary",
+    title: "Liberty en ruta — Diario de viajes en autocaravana",
+    description,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
