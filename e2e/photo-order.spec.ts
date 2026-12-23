@@ -57,7 +57,8 @@ test("la portada sigue el orden con teclado y arrastre y los controles permanece
     let to = first;
     let started = false;
     for (let attempt = 0; attempt < 3 && !started; attempt++) {
-      await rows.nth(1).scrollIntoViewIfNeeded();
+      await rows.nth(1).evaluate(row => row.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(300);
       [to, from] = await rows.evaluateAll(items => items.slice(0, 2).map(row => {
         const rect = row.querySelector("img")!.getBoundingClientRect();
         return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
