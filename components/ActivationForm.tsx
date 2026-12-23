@@ -67,7 +67,7 @@ export default function ActivationForm({ onReturn }: { onReturn: () => void }) {
         </h2>
         {step === "done" ? (
           <>
-            <p role="status" className="my-5">Cuenta activada. A partir de ahora, entra con <strong className="break-all">{memberEmail}</strong> y la contraseña que acabas de elegir.</p>
+            <p role="status" className="my-5">Cuenta activada. A partir de ahora, entra con <strong className="whitespace-nowrap">{memberEmail}</strong> y la contraseña que acabas de elegir.</p>
             <a tabIndex={0} href="/admin" className={primary + " w-full"}>Iniciar sesión</a>
           </>
         ) : (
