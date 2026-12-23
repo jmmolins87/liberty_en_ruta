@@ -12,8 +12,18 @@ export default function NavigationLoader({ duration }: { duration: number }) {
   const previous = useRef({ pathname, search });
 
   useLayoutEffect(() => {
-    const loader = document.querySelector(".brand-loader");
-    const show = () => loader?.animate({ visibility: ["visible", "visible"] }, duration);
+    const loader = document.querySelector<HTMLElement>(".brand-loader");
+    const show = () => {
+      if (!loader) return;
+      loader.dataset.visible = "true";
+      const animation = loader.animate({ visibility: ["visible", "visible"] }, duration);
+      const clear = () => {
+        if (!loader.getAnimations().some(item => item !== animation && item.playState === "running")) {
+          delete loader.dataset.visible;
+        }
+      };
+      animation.finished.then(clear, clear);
+    };
     const restore = (event: PageTransitionEvent) => { if (event.persisted) show(); };
     // The initial HTML already showed the loader. Never replay it at hydration.
     const last = previous.current;

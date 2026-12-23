@@ -44,6 +44,41 @@ test("cambiar de lugar solo muestra un spinner en la foto pendiente", async ({ p
   await expect(pending.locator(".photo-spinner")).toHaveCount(0);
 });
 
+test("con el loader visible el scroll está bloqueado y el logo está centrado", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const loader = page.locator(".brand-loader");
+  await expect(loader).toBeHidden();
+  // Reproduce the Suspense state deterministically (marker -> CSS shows the loader).
+  await page.evaluate(() => {
+    const marker = document.createElement("span");
+    marker.dataset.brandLoading = "";
+    document.body.append(marker);
+  });
+  try {
+    await expect(loader).toBeVisible();
+    await expect.poll(() => page.evaluate(() =>
+      getComputedStyle(document.documentElement).overflow)).toBe("hidden");
+    // User scroll (wheel/keyboard) must not move the page behind the loader.
+    // (overflow:hidden still allows programmatic scrollTo, by design.)
+    await page.mouse.wheel(0, 600);
+    await page.keyboard.press("PageDown");
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const viewport = page.viewportSize()!;
+    const box = (await loader.locator("img").boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(2);
+    expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(2);
+  } finally {
+    await page.evaluate(() => document.querySelector("[data-brand-loading]")?.remove());
+  }
+  await expect(loader).toBeHidden();
+  await expect.poll(() => page.evaluate(() =>
+    getComputedStyle(document.documentElement).overflow)).not.toBe("hidden");
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(500);
+});
+
 test("la portada usa el logo ampliado y el carrusel espera cada foto sin texto", async ({ page }) => {
   const resume = await holdPhoto(page, first.photos[1].url);
   const carousel = page.getByRole("region", { name: "Fotos de la última historia" });

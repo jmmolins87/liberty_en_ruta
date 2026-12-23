@@ -12,7 +12,14 @@ export default function BrandLoader({ label = "Cargando…" }: { label?: string 
 const keepVisible = `
   (function (loader) {
     function show() {
-      loader.animate({ visibility: ["visible", "visible"] }, ${minimumDuration});
+      loader.dataset.visible = "true";
+      var animation = loader.animate({ visibility: ["visible", "visible"] }, ${minimumDuration});
+      var clear = function () {
+        if (!loader.getAnimations().some(function (item) {
+          return item !== animation && item.playState === "running";
+        })) delete loader.dataset.visible;
+      };
+      animation.finished.then(clear, clear);
     }
     show();
     loader.addEventListener("animationstart", function (event) {

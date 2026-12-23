@@ -267,6 +267,14 @@ body:has([data-brand-loading]:not([hidden] *)) > .brand-loader {
   animation: brand-loader-start 1ms;
 }
 
+/* While the loader logo is on screen the page behind it must not scroll.
+   Covers both the CSS :has(marker) state and the WAAPI-driven state
+   (the inline script / NavigationLoader set data-visible while animating). */
+html:has([data-brand-loading]:not([hidden] *)),
+html:has(.brand-loader[data-visible="true"]) {
+  overflow: hidden;
+}
+
 @keyframes brand-loader-start {
   from, to { visibility: visible; }
 }
