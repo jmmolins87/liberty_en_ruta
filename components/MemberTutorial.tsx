@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 const storageKey = "liberty-member-tutorial-v1";
+const subscribeOnce = () => () => {};
+
+function tutorialSeen() {
+  try {
+    return window.localStorage.getItem(storageKey) === "done";
+  } catch {
+    return false;
+  }
+}
 
 export default function MemberTutorial() {
-  const [show, setShow] = useState(false);
-
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem(storageKey) !== "done") setShow(true);
-    } catch {
-      setShow(true);
-    }
-  }, []);
+  const seen = useSyncExternalStore(subscribeOnce, tutorialSeen, () => true);
+  const [override, setShow] = useState<boolean | null>(null);
+  const show = override ?? !seen;
 
   function finish() {
     try { window.localStorage.setItem(storageKey, "done"); } catch { /* Se podrá cerrar igualmente. */ }
