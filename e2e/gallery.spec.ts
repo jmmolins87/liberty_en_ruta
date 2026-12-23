@@ -95,6 +95,9 @@ test("teclado, historial, enlaces directos y accesibilidad", async ({ page }) =>
   await expect(active).toHaveText(second.location!);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(second.title);
   await expect(page).toHaveTitle(`${second.title} — Liberty en ruta`);
+  // goBack() triggers the navigation loader; scanning while it covers the
+  // page makes Firefox/WebKit axe report false label/name mismatches.
+  await expect(page.locator(".brand-loader")).toBeHidden();
   expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
 });
 
