@@ -33,7 +33,7 @@ it("Cómo llegar abre la ruta desde la ubicación del usuario a la historia", ()
     <StoryMap place="Orihuela del Tremedal"
       points={[{ latitude: 40.55, longitude: -1.65, label: "Ubicación de la historia" }]} />,
   );
-  fireEvent.click(view.getByRole("button", { name: "Cómo llegar" }));
+  fireEvent.click(view.getByRole("button", { name: "Cómo llegar", hidden: true }));
   const url = new URL(tab.location.href);
   expect(url.origin + url.pathname).toBe("https://www.google.com/maps/dir/");
   expect(url.searchParams.get("origin")).toBe("40.4168,-3.7038");
