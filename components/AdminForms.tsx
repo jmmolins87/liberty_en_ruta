@@ -7,6 +7,7 @@ import PasswordInput from "@/components/PasswordInput";
 import RecoveryForm from "@/components/RecoveryForm";
 import { useUploadApproval } from "@/components/UploadApproval";
 import InstagramReview from "@/components/InstagramReview";
+import MemberTutorial from "@/components/MemberTutorial";
 import StoryFields from "@/components/StoryFields";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { InstagramPreview } from "@/lib/instagram-import";
@@ -146,6 +147,7 @@ export function AdminEditor({ instagram, example }: { example?: InstagramPreview
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/ubicaciones">Ubicaciones</Link>
         </nav>
       </div>
+      {!example && <MemberTutorial />}
       <InstagramReview example={example} />
       <form className={panel} method="post" encType="multipart/form-data" action="/api/admin/stories" onSubmit={event => reading ? event.preventDefault() : editor.submit(event)}>
         <fieldset className="grid gap-5 min-w-0" disabled={!ready || editor.busy}>

@@ -67,7 +67,7 @@ export default function ActivationForm({ onReturn }: { onReturn: () => void }) {
         </h2>
         {step === "done" ? (
           <>
-            <p role="status" className="my-5">Cuenta activada. A partir de ahora, entra con <strong className="whitespace-nowrap">{memberEmail}</strong> y la contraseña que acabas de elegir.</p>
+            <p role="status" className="my-5">Cuenta activada. A partir de ahora, entra con <strong className="whitespace-nowrap">{memberEmail}</strong> y la contraseña que acabas de elegir. Al entrar verás un tutorial rápido de la membresía.</p>
             <p className="mb-5 text-body-md">
               ¿Quieres conectar <strong>@liberty_en_ruta</strong>? Al publicar aquí se añadirá como historia de Instagram,
               y cuando haya publicaciones nuevas en Instagram la web te preguntará si quieres actualizarla.
