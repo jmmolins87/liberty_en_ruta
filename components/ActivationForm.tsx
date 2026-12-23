@@ -19,7 +19,14 @@ export default function ActivationForm({ onReturn }: { onReturn: () => void }) {
 
   useEffect(() => {
     const element = dialog.current;
-    element?.showModal();
+    // Sin registro, el modal del regalo se abre solo la primera vez en este
+    // navegador; después queda el botón «Activar mi regalo» para reabrirlo.
+    let seen = false;
+    try {
+      seen = window.localStorage.getItem("liberty-gift-modal-seen") === "1";
+      if (!seen) window.localStorage.setItem("liberty-gift-modal-seen", "1");
+    } catch { /* Sin almacenamiento local se muestra como hasta ahora. */ }
+    if (!seen) element?.showModal();
     return () => element?.close();
   }, []);
 
