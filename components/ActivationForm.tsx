@@ -19,7 +19,14 @@ export default function ActivationForm({ onReturn }: { onReturn: () => void }) {
 
   useEffect(() => {
     const element = dialog.current;
-    element?.showModal();
+    // Sin registro, el modal del regalo se abre solo la primera vez en este
+    // navegador; después queda el botón «Activar mi regalo» para reabrirlo.
+    let seen = false;
+    try {
+      seen = window.localStorage.getItem("liberty-gift-modal-seen") === "1";
+      if (!seen) window.localStorage.setItem("liberty-gift-modal-seen", "1");
+    } catch { /* Sin almacenamiento local se muestra como hasta ahora. */ }
+    if (!seen) element?.showModal();
     return () => element?.close();
   }, []);
 
@@ -67,7 +74,7 @@ export default function ActivationForm({ onReturn }: { onReturn: () => void }) {
         </h2>
         {step === "done" ? (
           <>
-            <p role="status" className="my-5">Cuenta activada. A partir de ahora, entra con <strong className="whitespace-nowrap">{memberEmail}</strong> y la contraseña que acabas de elegir.</p>
+            <p role="status" className="my-5">Cuenta activada. A partir de ahora, entra con <strong className="whitespace-nowrap">{memberEmail}</strong> y la contraseña que acabas de elegir. Al entrar verás un tutorial rápido de la membresía.</p>
             <p className="mb-5 text-body-md">
               ¿Quieres conectar <strong>@liberty_en_ruta</strong>? Al publicar aquí se añadirá como historia de Instagram,
               y cuando haya publicaciones nuevas en Instagram la web te preguntará si quieres actualizarla.

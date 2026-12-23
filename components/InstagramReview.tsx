@@ -16,6 +16,8 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("Buscando novedades en Instagram…");
   const [connectAvailable, setConnectAvailable] = useState(false);
+  const [setupNeeded, setSetupNeeded] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const { approve, dialog } = useUploadApproval();
 
@@ -43,6 +45,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         }
         if (data.disabled) {
           setConnectAvailable(Boolean(data.connectAvailable));
+          setSetupNeeded(!data.connectAvailable);
           if (result === "error") {
             setNotice("");
             setError("No se pudo conectar Instagram. Comprueba que autorizas @liberty_en_ruta e inténtalo de nuevo.");
@@ -105,8 +108,10 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
     <section aria-label="Novedades de Instagram" className="mb-6 grid gap-3 rounded-xl bg-surface-container-low p-4 text-body-md">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-headline text-title-lg">@liberty_en_ruta</h2>
-        {(review || error) && <button tabIndex={0} type="button" className={control} disabled={busy} onClick={() => {
+        {(review || error || setupNeeded) && <button tabIndex={0} type="button" className={control} disabled={busy} onClick={() => {
           setReview(null);
+          setSetupNeeded(false);
+          setShowSetup(false);
           setError("");
           setNotice("Buscando novedades en Instagram…");
           setRefresh(value => value + 1);
@@ -119,6 +124,45 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
             Aceptar y conectar Instagram
           </a>
         </p>
+      )}
+      {setupNeeded && !review && (
+        <div className="grid gap-3">
+          <p>
+            <button tabIndex={0} type="button" aria-expanded={showSetup} aria-controls="instagram-setup-steps"
+              onClick={() => setShowSetup(value => !value)}
+              className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
+              {showSetup ? "Ocultar pasos" : "Configurar ahora"}
+            </button>
+          </p>
+          {showSetup && (
+            <div id="instagram-setup-steps" className="grid gap-3 rounded-md bg-surface-container-lowest p-4">
+              <p><strong>Configuración única de Meta y Vercel.</strong> No compartas el secreto de la app por chat ni por correo: se pega solo en Vercel.</p>
+              <ol className="grid list-decimal gap-2 pl-5">
+                <li>
+                  En <a tabIndex={0} className="text-primary underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">Meta for Developers</a>,
+                  crea una app de tipo <strong>Business</strong> y añade el producto <strong>Instagram API with Instagram Login</strong>.
+                </li>
+                <li>
+                  En la configuración de Instagram Login, registra esta URI de redirección exacta:
+                  <code className="mt-1 block break-all rounded bg-surface-container-low p-2">https://www.libertyenruta.com/api/admin/instagram/connect</code>
+                  La autorización pedirá <code>instagram_business_basic</code> e <code>instagram_business_content_publish</code>.
+                  Si la app sigue en modo desarrollo, añade <strong>@liberty_en_ruta</strong> como cuenta de prueba de Instagram y acepta la invitación desde esa cuenta.
+                </li>
+                <li>Copia el <strong>Instagram App ID</strong> y el <strong>Instagram App Secret</strong> de la app de Meta.</li>
+                <li>
+                  En <a tabIndex={0} className="text-primary underline" href="https://vercel.com/juanmas-projects-0ed060b8/liberty-en-ruta/settings/environment-variables" target="_blank" rel="noreferrer">Vercel, proyecto liberty-en-ruta, Environment Variables</a>,
+                  crea en <strong>Production</strong> <code>INSTAGRAM_APP_ID</code> e <code>INSTAGRAM_APP_SECRET</code> con esos dos valores.
+                </li>
+                <li>Redespliega Production en Vercel: las variables nuevas no entran en vigor hasta el redespliegue.</li>
+                <li>
+                  Vuelve a este panel y pulsa <strong>Comprobar de nuevo</strong>. Este aviso cambiará por el botón
+                  <strong> Aceptar y conectar Instagram</strong>; autoriza exactamente <strong>@liberty_en_ruta</strong>.
+                  La web guardará el token cifrado y lo renovará automáticamente. Conectar no publica nada.
+                </li>
+              </ol>
+            </div>
+          )}
+        </div>
       )}
       {review?.truncated && <p>Solo se han podido revisar las primeras páginas de Instagram.</p>}
       {Boolean(review?.skipped) && <p>Se han omitido {review?.skipped} entradas con vídeo, imágenes inaccesibles o álbumes incompatibles.</p>}
