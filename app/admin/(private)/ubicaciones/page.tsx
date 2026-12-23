@@ -18,7 +18,7 @@ async function update(form: FormData) {
     const parsed = Number(entry);
     return form.get("gpsExact") === "on" || !Number.isFinite(parsed)
       ? parsed
-      : Math.round(parsed * 1000) / 1000;
+      : Math.sign(parsed) * Math.round(Math.abs(parsed) * 1000) / 1000;
   };
   const parsed = place.safeParse({
     slug: value("slug"), location: value("location"), region: value("region"),

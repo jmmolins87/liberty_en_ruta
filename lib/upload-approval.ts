@@ -128,9 +128,8 @@ export async function verifyCode(request: NextRequest, config: MailConfig, form:
   const requested = form.get("operation");
   // The panel sends the operation; older clients that do not are matched
   // against this session's records by id.
-  const candidates = requested === "create" || requested === "edit" || requested === "import"
-    ? [requested]
-    : actions;
+  const requestedAction = actions.find(action => action === requested);
+  const candidates = requestedAction ? [requestedAction] : actions;
   for (const action of candidates) {
     const { approval, save } = await current(action, session);
     if (!approval || approval.id !== form.get("id")) continue;

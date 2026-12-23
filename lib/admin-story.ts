@@ -41,7 +41,8 @@ type GeoPoint = { latitude: number; longitude: number };
 // the server-side backstop for the rounding already applied to photo GPS.
 function rounded<T extends GeoPoint | null>(value: T, exact: boolean): T {
   if (!value || exact) return value;
-  const round = (n: number) => Math.round(n * 1000) / 1000;
+  // Halves away from zero, matching roundCoordinate in photo-metadata.
+  const round = (n: number) => Math.sign(n) * Math.round(Math.abs(n) * 1000) / 1000;
   return { ...value, latitude: round(value.latitude), longitude: round(value.longitude) };
 }
 

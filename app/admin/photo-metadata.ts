@@ -47,7 +47,9 @@ function decimal(value: string) {
 // point is still possible, but only by typing it and explicitly confirming it
 // in the form; the server applies the same rounding by default.
 export function roundCoordinate(value: number) {
-  return String(Math.round(value * 1000) / 1000);
+  // Round halves away from zero so western/southern coordinates round the
+  // same way as eastern/northern ones (Math.round alone rounds -1662.5 up).
+  return String(Math.sign(value) * Math.round(Math.abs(value) * 1000) / 1000);
 }
 
 function coordinates({ gps, xmp }: ExpandedTags): Point | undefined {

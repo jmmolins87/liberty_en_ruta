@@ -52,7 +52,7 @@ const newPost = {
 const example = { ...newPost, key: "ejemplo." + "b".repeat(64), title: "Ejemplo de la demo" };
 
 function jsonFetch(body: unknown) {
-  return vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(body), {
+  return vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify(body), {
     headers: { "content-type": "application/json" },
   }));
 }

@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 import sharp from "sharp";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/instagram/route";
+import publications from "@/content/instagram-stories.json";
 import { sessionCookie, signIn } from "@/lib/admin-auth";
 import { getStories } from "@/lib/stories";
 import { approve } from "@/test-support/upload";
@@ -21,7 +22,13 @@ const store = "https://example.public.blob.vercel-storage.com/";
 const files = new Map<string, string>();
 const photos: string[] = [];
 const photo = await sharp({ create: { width: 40, height: 45, channels: 3, background: "green" } }).png().toBuffer();
-const timestamp = "2026-12-20T08:30:00+0000";
+// Fixtures must sit after the initial catalogue baseline (the newest
+// imported story, currently the 2026-12-22 Navidad greeting) or the preview
+// correctly filters them out as already catalogued. Derive the date from
+// the catalogue so adding a newer story does not stale these fixtures.
+const fixtureDate = new Date(
+  Math.max(...publications.map(post => Date.parse(post.publishedAt))) + 24 * 60 * 60_000);
+const timestamp = fixtureDate.toISOString().replace(".000Z", "+0000");
 const image = (id: string) => ({ id, timestamp, media_type: "IMAGE", media_url: "https://scontent.cdninstagram.com/" + id });
 let cookie: string;
 let caption: string;
@@ -69,6 +76,16 @@ beforeEach(async () => {
       expect(init?.headers).toBeUndefined();
       photos.push(target.pathname);
       return new Response(new Uint8Array(photo), { headers: { "content-type": "image/png" } });
+    }
+    if (target.hostname === "www.instagram.com") {
+      // Public-profile fallback, used when the OAuth check fails: it must
+      // not carry cookies and here it simply has nothing new to offer.
+      expect(target.pathname).toBe("/api/v1/users/web_profile_info/");
+      expect(JSON.stringify(init?.headers)).not.toContain("cookie");
+      return Response.json({ data: { user: {
+        username: "liberty_en_ruta", is_private: false,
+        edge_owner_to_timeline_media: { page_info: { has_next_page: false }, edges: [] },
+      } } });
     }
     expect(target.hostname).toBe("graph.instagram.com");
     expect(init?.method).toBe("GET");
@@ -152,7 +169,11 @@ it("exige sesión y cuenta correcta y no consulta Instagram en Preview", async (
   expect(blob.list).not.toHaveBeenCalled();
   vi.stubEnv("VERCEL_ENV", "production");
   username = "otro";
-  expect((await GET(new NextRequest(url, { headers: { cookie } }))).status).toBe(502);
+  // A token for the wrong account offers nothing from that account: the
+  // route degrades to the public check instead of failing the panel.
+  const wrongAccount = await GET(new NextRequest(url, { headers: { cookie } }));
+  expect(wrongAccount.status).toBe(200);
+  await expect(wrongAccount.json()).resolves.toMatchObject({ source: "public", items: [] });
   expect(blob.put).not.toHaveBeenCalled();
 });
 
@@ -162,7 +183,7 @@ it("conserva una Story activa como historia editable sin inventar ubicación ni 
   expect(await (await submit(keys)).json()).toEqual({ saved: keys });
   const story = (await getStories()).find(item => item.slug.startsWith("instagram-11-"));
   expect(story).toMatchObject({
-    source: "", publishedAt: "2026-12-20T08:30:00.000Z",
+    source: "", publishedAt: fixtureDate.toISOString(),
     location: null, region: null, coordinates: null,
     photos: [{ width: 40, height: 45 }],
   });

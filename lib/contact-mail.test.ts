@@ -53,7 +53,9 @@ beforeEach(async () => {
     sentHeaders.push(init?.headers as Record<string, string>);
     return send(JSON.parse(String(init?.body)));
   });
-  send.mockResolvedValue(Response.json({ id: randomUUID() }));
+  // A fresh Response per send: reusing one mockResolvedValue body makes the
+  // second reply fail reading an already-consumed body.
+  send.mockImplementation(async () => Response.json({ id: randomUUID() }));
   await provision();
   cookie = sessionCookie.name + "=" + await signIn(memberEmail, testPassword);
 });

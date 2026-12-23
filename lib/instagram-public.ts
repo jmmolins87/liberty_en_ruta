@@ -249,13 +249,15 @@ export async function fetchPublicProfile(
   if (!inFlight) {
     inFlight = requestProfile(fetchImpl).then(
       payload => {
-        cache = { at: Date.now(), payload };
+        // Stamp the cache with the caller's clock (the same `now` the
+        // freshness check above uses), not a second Date.now() reading.
+        cache = { at: now, payload };
         return payload;
       },
       (error: unknown) => {
         const failure = error instanceof PublicInstagramError
           ? error : new PublicInstagramError();
-        cache = { at: Date.now(), error: failure };
+        cache = { at: now, error: failure };
         throw failure;
       },
     ).finally(() => {

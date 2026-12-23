@@ -39,15 +39,23 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-it("mantiene los doce álbumes importados y las 69 fotos, incluida la compartida", async () => {
+it("mantiene los trece álbumes importados y las 70 fotos, incluida la compartida", async () => {
   const stories = await getStories();
   expect(stories).toEqual(publications);
-  expect(stories.every(item => item.coordinates && item.location)).toBe(true);
-  expect(new Set(stories.map(s => s.source)).size).toBe(12);
+  // The 2026-12-22 Navidad greeting is the latest story and deliberately has
+  // no place; every earlier album keeps its location and coordinates.
+  expect(stories[0]).toMatchObject({
+    slug: "feliz-navidad-y-feliz-2027",
+    publishedAt: "2026-12-22T04:18:45.000Z",
+    location: null, region: null, coordinates: null,
+    photos: [{ url: "/api/photos/navidad-2026" }],
+  });
+  expect(stories.slice(1).every(item => item.coordinates && item.location)).toBe(true);
+  expect(new Set(stories.map(s => s.source)).size).toBe(13);
   const photos = stories.flatMap(s => s.photos);
-  expect(photos).toHaveLength(69);
-  expect(new Set(photos.map(p => p.sha256)).size).toBe(68);
-  expect(photos.every(p => p.url.startsWith("https://l8pgjodngaeranzo.public.blob.vercel-storage.com/instagram/photos/"))).toBe(true);
+  expect(photos).toHaveLength(70);
+  expect(new Set(photos.map(p => p.sha256)).size).toBe(69);
+  expect(photos.slice(1).every(p => p.url.startsWith("https://l8pgjodngaeranzo.public.blob.vercel-storage.com/instagram/photos/"))).toBe(true);
   expect(download).not.toHaveBeenCalled();
 });
 

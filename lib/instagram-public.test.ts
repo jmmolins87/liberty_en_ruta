@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import publications from "@/content/instagram-stories.json";
 import {
   fetchPublicProfile, publicCandidates, publicSlug,
   resetPublicInstagramCache, type PublicProfile,
@@ -77,6 +78,17 @@ it("no ofrece publicaciones ya importadas, anteriores al catálogo o enviadas de
   const old = publicCandidates(
     profile([post()]), empty, Date.parse("2026-12-23T00:00:00Z"));
   expect(old.items).toEqual([]);
+});
+
+it("no reofrece la foto de Navidad del 2026-12-22, ya la última historia del catálogo", () => {
+  const navidad = publications[0];
+  expect(navidad.slug).toBe("feliz-navidad-y-feliz-2027");
+  // The scraped post carries a later clock time than the catalogue entry, so
+  // only the source-link dedupe keeps it from being offered again.
+  const { items } = publicCandidates(profile([post()]), {
+    ...empty, links: new Set([navidad.source]),
+  }, Date.parse(navidad.publishedAt));
+  expect(items).toEqual([]);
 });
 
 it("importa carruseles completos y omite vídeos, CDN no válidos y álbumes de más de 20", () => {
