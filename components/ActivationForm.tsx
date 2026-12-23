@@ -68,7 +68,18 @@ export default function ActivationForm({ onReturn }: { onReturn: () => void }) {
         {step === "done" ? (
           <>
             <p role="status" className="my-5">Cuenta activada. A partir de ahora, entra con <strong className="whitespace-nowrap">{memberEmail}</strong> y la contraseña que acabas de elegir.</p>
-            <a tabIndex={0} href="/admin" className={primary + " w-full"}>Iniciar sesión</a>
+            <p className="mb-5 text-body-md">
+              ¿Quieres conectar <strong>@liberty_en_ruta</strong>? Al publicar aquí se añadirá como historia de Instagram,
+              y cuando haya publicaciones nuevas en Instagram la web te preguntará si quieres actualizarla.
+            </p>
+            <div className="grid gap-3">
+              <a tabIndex={0} href="/admin" className={primary + " w-full"} onClick={() => {
+                try { window.localStorage.setItem("liberty-instagram-connect", "1"); } catch { /* El panel volverá a preguntar. */ }
+              }}>Sí, entrar y conectar Instagram</a>
+              <a tabIndex={0} href="/admin" className="inline-flex min-h-11 items-center justify-center text-label-lg text-primary underline" onClick={() => {
+                try { window.localStorage.removeItem("liberty-instagram-connect"); } catch { /* Sin almacenamiento local. */ }
+              }}>Iniciar sesión</a>
+            </div>
           </>
         ) : (
           <form key={step} onSubmit={submit} method="post" action="/api/admin/activate" encType="multipart/form-data" className="mt-4 grid gap-4 text-left">

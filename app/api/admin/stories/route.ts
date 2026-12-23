@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     return adminResponse(500, "No se ha podido publicar. Comprueba las fotos y vuelve a intentarlo.");
   }
 
-  const instagram = form.get("publishToInstagram") === instagramDestination()
+  const instagram = form.get("publishToInstagram") === await instagramDestination()
     ? await publishToInstagram(input.story, input.photos)
     : "disabled";
   return NextResponse.json({ slug: input.story.slug, instagram }, {

@@ -23,7 +23,7 @@ async function MemberArea() {
   const role = await sessionRole(token);
   const account = !role && adminConfigured() ? await currentAccount().catch(() => undefined) : undefined;
   const canActivate = account !== undefined && !account?.snapshot.record;
-  const instagram = instagramDestination();
+  const instagram = role === "member" ? await instagramDestination() : "disabled";
   const [sample] = publications;
   return (
     <>

@@ -15,6 +15,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("Buscando novedades en Instagram…");
+  const [connectAvailable, setConnectAvailable] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const { approve, dialog } = useUploadApproval();
 
@@ -27,6 +28,11 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         setNotice("");
         return;
       }
+      const result = new URLSearchParams(window.location.search).get("instagram");
+      if (result === "connected" || result === "error") {
+        try { window.localStorage.removeItem("liberty-instagram-connect"); } catch { /* Sin almacenamiento local. */ }
+        window.history.replaceState(null, "", window.location.pathname);
+      }
       try {
         const response = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
         const data = await response.json();
@@ -35,10 +41,29 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           setNotice("");
           return setError(data.error || "No se pudo consultar Instagram.");
         }
-        if (data.disabled) return setNotice("La sincronización con Instagram está desactivada.");
+        if (data.disabled) {
+          setConnectAvailable(Boolean(data.connectAvailable));
+          if (result === "error") {
+            setNotice("");
+            setError("No se pudo conectar Instagram. Comprueba que autorizas @liberty_en_ruta e inténtalo de nuevo.");
+          } else {
+            setNotice(data.connectAvailable
+              ? "Conecta @liberty_en_ruta para sincronizar siempre la web y Instagram."
+              : "La sincronización con Instagram está pendiente de configurar.");
+          }
+          // The member already accepted right after activating the gift.
+          let accepted = false;
+          try { accepted = window.localStorage.getItem("liberty-instagram-connect") === "1"; } catch { /* Sin almacenamiento local. */ }
+          if (accepted && data.connectAvailable && result !== "error") {
+            window.location.assign(endpoint + "/connect");
+          }
+          return;
+        }
         setReview(data);
         setSelected(data.items.slice(0, 10).map((item: InstagramPreview) => item.key));
-        setNotice(data.items.length ? "" : "Sin historias nuevas para importar.");
+        setNotice(result === "connected"
+          ? "Instagram conectado. La sincronización quedará activa."
+          : data.items.length ? "" : "Sin historias nuevas para importar.");
       } catch {
         if (!controller.signal.aborted) {
           setNotice("");
@@ -88,10 +113,17 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         }}>Comprobar de nuevo</button>}
       </div>
       {notice && <p aria-live="polite">{notice}</p>}
+      {connectAvailable && !review && (
+        <p>
+          <a tabIndex={0} href={endpoint + "/connect"} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
+            Aceptar y conectar Instagram
+          </a>
+        </p>
+      )}
       {review?.truncated && <p>Solo se han podido revisar las primeras páginas de Instagram.</p>}
       {Boolean(review?.skipped) && <p>Se han omitido {review?.skipped} entradas con vídeo, imágenes inaccesibles o álbumes incompatibles.</p>}
       {review && review.items.length > 0 && <>
-        <p>¿Quieres añadir estas historias a la web? Se publicarán las que selecciones, sin modificar las anteriores. Las Stories seguirán en la web al caducar en Instagram.</p>
+        <p>Hay publicaciones en Instagram que no están en la web. ¿Quieres actualizarla? Se publicarán las que selecciones, sin modificar las anteriores. Las Stories seguirán en la web al caducar en Instagram.</p>
         <p>Puedes elegir hasta diez por envío. Podrás completar la ubicación después.</p>
         <div className="grid min-w-0 gap-3 max-h-[50dvh] overflow-y-auto p-1">
           {review.items.map(item => (
