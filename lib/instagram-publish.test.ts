@@ -5,7 +5,7 @@ import { instagramDestination, publishToInstagram } from "@/lib/instagram-publis
 import { storyPages } from "@/lib/instagram-slides";
 import type { NewStory } from "@/lib/stories";
 
-const blob = vi.hoisted(() => ({ put: vi.fn(), del: vi.fn() }));
+const blob = vi.hoisted(() => ({ put: vi.fn(), del: vi.fn(), get: vi.fn(), list: vi.fn() }));
 vi.mock("@vercel/blob", () => blob);
 
 const story: NewStory = {
@@ -28,10 +28,12 @@ beforeEach(() => {
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("LIBERTY_DATA_DIR", undefined);
   vi.stubEnv("INSTAGRAM_PUBLISH_MODE", "stories");
-  vi.stubEnv("INSTAGRAM_PUBLISH_ENABLED", "true");
+  vi.stubEnv("INSTAGRAM_PUBLISH_ENABLED", undefined);
   vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", randomUUID());
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
+  vi.stubEnv("INBOX_READ_WRITE_TOKEN", randomUUID());
   vi.clearAllMocks();
+  blob.list.mockResolvedValue({ blobs: [] });
   media.length = published.length = failAt = 0;
   blob.put.mockImplementation(async name => ({ url: "https://photos.test/" + name }));
   blob.del.mockResolvedValue(undefined);
@@ -82,17 +84,21 @@ it("avisa si Meta deja una serie a medias y evita duplicarla", async () => {
   expect(blob.del).toHaveBeenCalledOnce();
 });
 
-it("respeta el destino anterior de las instalaciones existentes y excluye las vistas previas", async () => {
+it("usa Stories por defecto al conectar y respeta feed o desactivación explícitos", async () => {
   vi.stubEnv("INSTAGRAM_PUBLISH_MODE", undefined);
-  expect(instagramDestination()).toBe("feed");
+  expect(await instagramDestination()).toBe("stories");
+  vi.stubEnv("INSTAGRAM_PUBLISH_MODE", "feed");
+  expect(await instagramDestination()).toBe("feed");
   expect(await publishToInstagram(story, [await photo("red")])).toBe("published");
   expect(media[0]).toMatchObject({ alt_text: "red", caption: expect.stringContaining(story.summary) });
+  vi.stubEnv("INSTAGRAM_PUBLISH_ENABLED", "false");
+  expect(await instagramDestination()).toBe("disabled");
+  vi.stubEnv("INSTAGRAM_PUBLISH_ENABLED", undefined);
   vi.stubEnv("VERCEL_ENV", "preview");
-  expect(instagramDestination()).toBe("disabled");
+  expect(await instagramDestination()).toBe("disabled");
 });
 
 it("registra el ID de una publicación confirmada en privado para excluirla de próximas revisiones", async () => {
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", randomUUID());
   expect(await publishToInstagram(story, [await photo("green")])).toBe("stories");
   expect(blob.put).toHaveBeenCalledWith(
     "instagram-sent/100.json", JSON.stringify({ slug: story.slug }),

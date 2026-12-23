@@ -26,12 +26,19 @@ if (read("LIBERTY_DATA_DIR") || read("LIBERTY_TEST_RUN") || read("ADMIN_LOCAL_DE
 }
 if (!read("ADMIN_ACTIVATION_EMAIL")) warnings.push("Hace falta ADMIN_ACTIVATION_EMAIL si todavía no se activó la cuenta.");
 if (!read("LEGAL_OWNER")) warnings.push("Pendiente el nombre público del titular en LEGAL_OWNER.");
-if (read("INSTAGRAM_PUBLISH_ENABLED") === "true") {
-  if (!read("INSTAGRAM_ACCESS_TOKEN")) problems.push("Falta INSTAGRAM_ACCESS_TOKEN para la publicación automática.");
-  if (read("INSTAGRAM_PUBLISH_MODE") !== "stories") warnings.push("El destino de Instagram no está configurado como Stories.");
-} else warnings.push("La publicación automática en Instagram está desactivada.");
-if (!read("INSTAGRAM_ACCESS_TOKEN") || read("INSTAGRAM_IMPORT_ENABLED") === "false") {
-  warnings.push("La revisión de Instagram al iniciar sesión no está habilitada.");
+if (Boolean(read("INSTAGRAM_APP_ID")) !== Boolean(read("INSTAGRAM_APP_SECRET"))) {
+  problems.push("INSTAGRAM_APP_ID e INSTAGRAM_APP_SECRET deben configurarse juntos.");
+}
+if (!read("INSTAGRAM_APP_ID") && !read("INSTAGRAM_ACCESS_TOKEN")) {
+  warnings.push("Instagram no podrá conectarse hasta configurar la app de Meta.");
+}
+if (read("INSTAGRAM_PUBLISH_ENABLED") === "false") {
+  warnings.push("La publicación automática en Instagram está desactivada.");
+} else if (read("INSTAGRAM_PUBLISH_MODE") && read("INSTAGRAM_PUBLISH_MODE") !== "stories") {
+  warnings.push("El destino de Instagram no está configurado como Stories.");
+}
+if (read("INSTAGRAM_IMPORT_ENABLED") === "false") {
+  warnings.push("La revisión de Instagram al iniciar sesión está desactivada.");
 }
 for (const message of warnings) console.warn("Revisar · " + message);
 for (const message of problems) console.error("Error · " + message);

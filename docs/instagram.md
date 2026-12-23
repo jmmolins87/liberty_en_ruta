@@ -1,0 +1,45 @@
+# Conexión de Instagram
+
+La persona que activa la cuenta no necesita facilitar sus credenciales a nadie:
+tras registrarse, la web le pregunta si acepta conectar `@liberty_en_ruta`.
+Si acepta, inicia sesión en Instagram mediante el flujo oficial de Meta y
+autoriza `instagram_business_basic` e `instagram_business_content_publish`.
+
+El servidor intercambia el código por un token de larga duración, comprueba
+que la cuenta sea exactamente `@liberty_en_ruta` y guarda el token cifrado
+(AES-256-GCM) en el Blob privado. No se guarda en el navegador ni en el Blob
+público. Cuando el token tiene más de 24 horas, la web lo renueva
+automáticamente al usarlo y guarda la nueva versión cifrada, para que la
+sincronización siga activa sin copiar tokens manualmente cada 60 días.
+
+Con la cuenta conectada:
+
+- Al publicar una historia en la web, se envía por defecto a las Stories de
+  Instagram con fotos, título, lugar, región, fechas, coordenadas y relato.
+- Al entrar en el panel, la web revisa Stories y publicaciones nuevas de
+  Instagram y pregunta si se quieren añadir a la web antes de importarlas.
+
+## Configuración previa única
+
+Meta exige una app propia; una web no puede crearla ni obtener su secreto sin
+una cuenta de desarrollador. En Meta for Developers hay que crear una app de
+tipo Business, añadir Instagram API with Instagram Login y registrar esta URI
+de redirección exacta:
+
+`https://www.libertyenruta.com/api/admin/instagram/connect`
+
+Después se configuran en Vercel Production, una sola vez:
+
+- `INSTAGRAM_APP_ID`: Instagram App ID de la app.
+- `INSTAGRAM_APP_SECRET`: Instagram App Secret de la app.
+
+No hace falta configurar `INSTAGRAM_ACCESS_TOKEN`: ese valor queda solo como
+compatibilidad opcional. El token de la cuenta lo obtiene y renueva la web
+tras la autorización de la persona registrada. Tampoco es posible que la
+propia web escriba variables de entorno en Vercel sin entregar una credencial
+de administración de Vercel a la aplicación, algo que no debe hacerse; el
+almacén privado cifrado cumple esa función de forma más segura.
+
+`INSTAGRAM_PUBLISH_ENABLED=false` desactiva la publicación saliente.
+`INSTAGRAM_PUBLISH_MODE=feed` cambia Stories por el feed.
+`INSTAGRAM_IMPORT_ENABLED=false` desactiva la revisión entrante.

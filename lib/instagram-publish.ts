@@ -3,6 +3,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { del, put } from "@vercel/blob";
 import sharp from "sharp";
 import { z } from "zod";
+import { getInstagramAccessToken, instagramProductionConfigured } from "@/lib/instagram-connection";
 import { storyPages, storySlide } from "@/lib/instagram-slides";
 import { savePrivate } from "@/lib/storage";
 import type { NewStory } from "@/lib/stories";
@@ -16,18 +17,17 @@ const processing = z.object({ status_code: z.string() });
 
 export type InstagramResult = "disabled" | "wrong-account" | "failed" | "unconfirmed" | "published" | "stories";
 
-export function instagramDestination() {
-  if (!instagramEnabled()) return "disabled";
+export async function instagramDestination() {
+  if (process.env.INSTAGRAM_PUBLISH_ENABLED === "false" || !instagramProductionConfigured()) {
+    return "disabled" as const;
+  }
   const mode = process.env.INSTAGRAM_PUBLISH_MODE?.trim();
-  if (!mode || mode === "feed") return "feed";
-  return mode === "stories" ? "stories" : "disabled";
-}
-
-export function instagramEnabled() {
-  return process.env.INSTAGRAM_PUBLISH_ENABLED === "true" &&
-    Boolean(process.env.INSTAGRAM_ACCESS_TOKEN?.trim() && process.env.BLOB_READ_WRITE_TOKEN) &&
-    process.env.NODE_ENV === "production" && !process.env.LIBERTY_DATA_DIR &&
-    process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production";
+  if (mode && mode !== "feed" && mode !== "stories") return "disabled" as const;
+  const token = await getInstagramAccessToken().catch(() => null);
+  if (!token) return "disabled" as const;
+  // Once the member accepts the connection, new web stories go to Instagram
+  // Stories by default, with every web field rendered into the slides.
+  return mode === "feed" ? "feed" as const : "stories" as const;
 }
 
 function captionFor(story: NewStory) {
@@ -74,8 +74,8 @@ export async function publishToInstagram(
   story: NewStory,
   photos: { file: File; alt: string }[],
 ): Promise<InstagramResult> {
-  const token = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
-  const destination = instagramDestination();
+  const token = await getInstagramAccessToken().catch(() => null);
+  const destination = await instagramDestination();
   if (destination === "disabled" || !token) return "disabled";
 
   const temporary: string[] = [];
