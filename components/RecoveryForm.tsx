@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import PasswordField from "@/components/PasswordField";
 
 export default function RecoveryForm({ action }: { action: "request" | "reset" }) {
   const token = useRef("");
@@ -55,7 +56,7 @@ export default function RecoveryForm({ action }: { action: "request" | "reset" }
           {["password", "confirm"].map(name => (
             <label key={name} className="block min-w-0 text-label-lg">
               {name === "password" ? "Nueva contraseña" : "Repite la contraseña"}
-              <input name={name} type="password" autoComplete="new-password" required minLength={12} maxLength={128}
+              <PasswordField name={name} autoComplete="new-password" required minLength={12} maxLength={128}
                 aria-describedby="password-hint" className="mt-2 block w-full min-w-0 rounded-md border border-outline bg-surface px-3 py-3 text-base font-normal" />
             </label>
           ))}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import logo from "@/resources/liberty.png";
 import { memberEmail } from "@/lib/features";
+import PasswordField from "@/components/PasswordField";
 
 const primary = "inline-flex min-h-12 items-center justify-center rounded-full bg-primary px-6 py-3 text-label-lg text-on-primary hover:bg-primary-container disabled:opacity-80";
 const input = "mt-2 block w-full min-w-0 rounded-md border border-outline bg-surface p-3 text-base font-normal";
@@ -89,11 +90,11 @@ export default function ActivationForm({ onReturn }: { onReturn: () => void }) {
                 </label>
                 <input type="hidden" name="username" value={memberEmail} autoComplete="username" />
                 <label className="text-label-lg">Nueva contraseña
-                  <input name="password" className={input} required type="password" autoComplete="new-password" minLength={12} maxLength={128} aria-describedby="gift-help" />
+                  <PasswordField name="password" className={input} required autoComplete="new-password" minLength={12} maxLength={128} aria-describedby="gift-help" />
                 </label>
                 <p className="text-body-md text-on-surface-variant" id="gift-help">Usa entre 12 y 128 caracteres.</p>
                 <label className="text-label-lg">Repite la contraseña
-                  <input name="confirm" className={input} required type="password" autoComplete="new-password" minLength={12} maxLength={128} />
+                  <PasswordField name="confirm" className={input} required autoComplete="new-password" minLength={12} maxLength={128} />
                 </label>
               </>
             )}
