@@ -11,9 +11,9 @@ export default function PasswordInput({ className = "", disabled, ...props }: Pr
       <input {...props} disabled={disabled} type={visible ? "text" : "password"}
         className={`${className.replace(/\bmt-2\b/g, "").trim()} pr-12`} />
       <button tabIndex={0} type="button" disabled={disabled}
-        aria-label={visible ? "Ocultar contraseña" : "Ver contraseña"}
+        aria-label={visible ? "Ocultar" : "Mostrar"}
         aria-pressed={visible}
-        title={visible ? "Ocultar contraseña" : "Ver contraseña"}
+        title={visible ? "Ocultar" : "Mostrar"}
         onClick={() => setVisible(!visible)}
         className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-on-surface-variant hover:text-primary disabled:opacity-50 cursor-pointer">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
