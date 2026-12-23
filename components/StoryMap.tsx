@@ -47,7 +47,7 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
       <a tabIndex={0} href={comoLlegarUrl(destination, label)} target="_blank" rel="noopener noreferrer"
         aria-describedby="directions-privacy"
         className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
-        Cómo llegar<span className="sr-only"> a {label} (abre en otra pestaña)</span>
+        Cómo llegar{" "}<span className="sr-only">a {label} (abre en otra pestaña)</span>
       </a>
       <a tabIndex={0} href={directionsUrl(destination)} target="_blank" rel="noopener noreferrer"
         className="inline-flex min-h-11 items-center text-primary underline">

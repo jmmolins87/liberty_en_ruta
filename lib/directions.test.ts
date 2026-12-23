@@ -21,7 +21,7 @@ it.each([
   [{ lat: ["40.55", "41"], lng: "0", nombre: "X" }, "latitud repetida"],
   [{ lat: "40.55", lng: "-1.65", nombre: "   " }, "nombre vacío"],
   [{ lat: "40.55", lng: "-1.65", nombre: "x".repeat(121) }, "nombre demasiado largo"],
-])("rechaza el destino inválido: %s", params => {
+])("rechaza el destino inválido: %s", (params: Record<string, string | string[] | undefined>) => {
   expect(parseDestination(params)).toBeNull();
 });
 
