@@ -19,6 +19,9 @@ for (const path of ["/", "/historias", "/historias/orihuela-del-tremedal", ...(C
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectPointers(page);
+    // /admin ships with the submit disabled until hydration (`ready`); scan
+    // the hydrated, enabled state rather than the transient disabled one.
+    if (path === "/admin") await expect(page.getByRole("button", { name: "Entrar" })).toBeEnabled();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.filter(v => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
   });

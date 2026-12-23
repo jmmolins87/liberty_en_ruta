@@ -5,7 +5,7 @@ import Image from "next/image";
 import logo from "@/resources/liberty.png";
 import { memberEmail } from "@/lib/features";
 
-const primary = "inline-flex min-h-12 items-center justify-center rounded-full bg-primary px-6 py-3 text-label-lg text-on-primary hover:bg-primary-container disabled:opacity-60";
+const primary = "inline-flex min-h-12 items-center justify-center rounded-full bg-primary px-6 py-3 text-label-lg text-on-primary hover:bg-primary-container disabled:opacity-80";
 const input = "mt-2 block w-full min-w-0 rounded-md border border-outline bg-surface p-3 text-base font-normal";
 
 export default function ActivationForm({ onReturn }: { onReturn: () => void }) {

@@ -16,7 +16,7 @@ const panel = "rounded-xl border border-outline-variant bg-surface-container-low
 const heading = "font-headline text-headline-lg-mobile md:text-headline-lg";
 const field = "block min-w-0 text-label-lg";
 const input = "mt-2 block w-full min-w-0 rounded-md border border-outline bg-surface px-3 py-3 text-base font-normal text-on-surface";
-const action = "rounded-full bg-primary text-on-primary px-6 py-3 text-label-lg hover:bg-primary-container disabled:opacity-60 cursor-pointer disabled:cursor-wait motion-safe:transition motion-safe:active:scale-95";
+const action = "rounded-full bg-primary text-on-primary px-6 py-3 text-label-lg hover:bg-primary-container disabled:opacity-80 cursor-pointer disabled:cursor-wait motion-safe:transition motion-safe:active:scale-95";
 
 type Publication = { slug: string; instagram: InstagramResult };
 const confirmation: Record<InstagramResult, string> = {

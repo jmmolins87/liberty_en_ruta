@@ -176,7 +176,7 @@ export default function EditStory({ story, version }: { story: Story; version: s
             <button tabIndex={0} disabled={reading} type="submit" aria-haspopup="dialog" onClick={event => {
               event.preventDefault();
               if (form.current?.reportValidity()) setConfirmation("save");
-            }} className="rounded-full bg-primary text-on-primary px-6 py-3 text-label-lg hover:bg-primary-container disabled:opacity-60">
+            }} className="rounded-full bg-primary text-on-primary px-6 py-3 text-label-lg hover:bg-primary-container disabled:opacity-80">
               {busy ? "Guardando…" : "Guardar cambios"}
             </button>
             <Link tabIndex={0} prefetch={false} href="/admin/historias" className="text-primary underline py-3">Cancelar</Link>
