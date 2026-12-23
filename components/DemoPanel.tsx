@@ -13,7 +13,7 @@ export default function DemoPanel({ children }: { children: ReactNode }) {
     }}>
       <p className="mb-5 rounded-lg bg-surface-container-low px-4 py-3 text-body-md text-on-surface-variant">
         <strong>Modo demo.</strong> Puedes probar el panel y ver las historias ya publicadas.
-        Los mensajes son ejemplos y las novedades de Instagram también.
+        Los mensajes son ejemplos; las novedades de Instagram se comprueban en lectura, pero no se importa nada.
         Aunque un formulario hable de publicar, enviar un código o responder, en la demo no se guarda nada en la web,
         no se suben fotos, no se envían correos ni códigos y no se publica en Instagram.
         Solo el borrador de texto de una historia nueva puede quedar guardado en este navegador.

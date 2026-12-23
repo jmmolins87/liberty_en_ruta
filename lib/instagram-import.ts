@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import publications from "@/content/instagram-stories.json";
+import {
+  fetchPublicProfile, publicCandidates, publicSlug,
+} from "@/lib/instagram-public";
 import { instagramApi } from "@/lib/instagram-publish";
 import { privateRecords } from "@/lib/storage";
 import { createStory, getStories } from "@/lib/stories";
@@ -41,16 +44,22 @@ export type InstagramPreview = {
   publishedAt: string; source: string; images: string[];
 };
 
+async function catalogState() {
+  const [catalog, sent] = await Promise.all([getStories(), privateRecords("instagram-sent")]);
+  return {
+    existing: new Set(catalog.map(story => story.slug)),
+    links: new Set(catalog.map(story => postLink(story.source)).filter(Boolean)),
+    known: new Set(sent.map(key => key.slice("instagram-sent/".length, -5))),
+  };
+}
+
 // Refresh the account and candidates for both preview and confirmation. Never accept
 // download URLs, captions or account IDs from the browser.
 export async function instagramPreview(token: string) {
   const api = instagramApi(token, AbortSignal.timeout(25_000));
   const owner = await api.ownerId();
   if (!owner) throw new Error("Cuenta distinta");
-  const [catalog, sent] = await Promise.all([getStories(), privateRecords("instagram-sent")]);
-  const existing = new Set(catalog.map(story => story.slug));
-  const links = new Set(catalog.map(story => postLink(story.source)).filter(Boolean));
-  const known = new Set(sent.map(key => key.slice("instagram-sent/".length, -5)));
+  const { existing, links, known } = await catalogState();
   const items: InstagramPreview[] = [];
   let skipped = 0;
   let truncated = false;
@@ -122,8 +131,11 @@ async function download(url: string) {
   return new File(chunks, "foto", { type });
 }
 
-export async function importSelection(token: string, keys: string[]) {
-  const { items } = await instagramPreview(token);
+async function importItems(
+  items: InstagramPreview[],
+  keys: string[],
+  slug: (key: string) => string,
+) {
   const selected = items.filter(item => keys.includes(item.key));
   if (!keys.length || selected.length !== keys.length) return null;
   const saved: string[] = [];
@@ -135,7 +147,7 @@ export async function importSelection(token: string, keys: string[]) {
         photos.push({ file: await download(url), alt: title + " · Foto " + (photos.length + 1) });
       }
       await createStory({
-        slug: slugFor(item.key.split(".")[0]), title, summary, publishedAt, source,
+        slug: slug(item.key), title, summary, publishedAt, source,
         location: null, region: null, coordinates: null,
       }, photos);
       saved.push(item.key);
@@ -144,4 +156,34 @@ export async function importSelection(token: string, keys: string[]) {
     }
   }
   return saved;
+}
+
+export async function importSelection(token: string, keys: string[]) {
+  const { items } = await instagramPreview(token);
+  return importItems(items, keys, key => slugFor(key.split(".")[0]));
+}
+
+/**
+ * Public fallback preview: no Meta app or token needed. The raw profile is
+ * cached for 60 seconds in lib/instagram-public, but candidates are rebuilt
+ * against the current catalogue on every call, so a post imported a moment
+ * ago is not offered again. Throws when Instagram blocks or rate-limits the
+ * public check; the route turns that into a clear notice, not an error page.
+ */
+export async function publicInstagramPreview() {
+  const [payload, state] = await Promise.all([fetchPublicProfile(), catalogState()]);
+  return publicCandidates(payload, state, baseline);
+}
+
+/**
+ * Imports a confirmed public selection. The candidates are rebuilt on the
+ * server (from the short-lived cache or a fresh public check), so download
+ * URLs, captions and slugs never come from the browser: the browser only
+ * sends the shortcode.version keys it was shown, and a changed post no
+ * longer matches its key. Downloads reuse the same CDN download validation
+ * as the OAuth import.
+ */
+export async function importPublicSelection(keys: string[]) {
+  const { items } = await publicInstagramPreview();
+  return importItems(items, keys, key => publicSlug(key.split(".")[0]));
 }

@@ -35,6 +35,66 @@ it("la guía técnica es secundaria si falta la app de Instagram", async () => {
   expect(view.getByText(/Aceptar y conectar Instagram/)).toBeTruthy();
 });
 
+const newPost = {
+  key: "DhQCTPSDlBe." + "a".repeat(64),
+  kind: "Publicación" as const,
+  title: "Atardecer en la ruta",
+  summary: "Atardecer en la ruta",
+  publishedAt: "2026-12-22T12:00:00.000Z",
+  source: "https://www.instagram.com/p/DhQCTPSDlBe/",
+  images: ["https://scontent.cdninstagram.com/v/foto.jpg"],
+};
+const example = { ...newPost, key: "ejemplo." + "b".repeat(64), title: "Ejemplo de la demo" };
+
+function jsonFetch(body: unknown) {
+  return vi.fn(async () => new Response(JSON.stringify(body), {
+    headers: { "content-type": "application/json" },
+  }));
+}
+
+it("al acceder a la membresía comprueba Instagram y pregunta si actualizar", async () => {
+  const fetchMock = jsonFetch({
+    items: [newPost], skipped: 0, truncated: false,
+    source: "public", connectAvailable: false,
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const view = render(<InstagramReview />);
+  expect(await view.findByText(/Hay publicaciones en Instagram que no están en la web/)).toBeTruthy();
+  expect(view.getByText("Atardecer en la ruta")).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock.mock.calls[0][0]).toBe("/api/admin/instagram");
+  expect((view.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+  expect(view.getByRole("button", { name: "Importar selección (1)" })).toBeTruthy();
+});
+
+it("la demo también comprueba en lectura y no escribe nada", async () => {
+  const fetchMock = jsonFetch({
+    items: [newPost], skipped: 0, truncated: false,
+    source: "public", connectAvailable: true,
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const view = render(<InstagramReview example={example} />);
+  expect(await view.findByText(/novedades son reales, pero no se importará nada/)).toBeTruthy();
+  expect(view.getByText("Atardecer en la ruta")).toBeTruthy();
+  expect(view.queryByRole("link", { name: /conectar Instagram/i })).toBeNull();
+  fireEvent.click(view.getByRole("button", { name: "Importar selección (1)" }));
+  expect(await view.findByText("Modo demo. La selección no se ha importado.")).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock.mock.calls.every(call => !(call[1] as RequestInit | undefined)?.method)).toBe(true);
+});
+
+it("si la comprobación pública está bloqueada avisa y la demo usa el ejemplo", async () => {
+  vi.stubGlobal("fetch", jsonFetch({
+    disabled: true, publicCheckFailed: true, connectAvailable: false,
+    profileUrl: "https://www.instagram.com/liberty_en_ruta/",
+  }));
+  const view = render(<InstagramReview example={example} />);
+  expect(await view.findByText(/límite de consultas o bloqueo temporal/)).toBeTruthy();
+  expect(view.getByRole("link", { name: /@liberty_en_ruta en Instagram/ }).getAttribute("href"))
+    .toBe("https://www.instagram.com/liberty_en_ruta/");
+  expect(view.getByText("Ejemplo de la demo")).toBeTruthy();
+});
+
 it("ofrece conectar cuando la app sí está configurada", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(
     JSON.stringify({ disabled: true, connectAvailable: true }),

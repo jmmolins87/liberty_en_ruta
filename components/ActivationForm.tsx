@@ -101,7 +101,7 @@ export default function ActivationForm({ onReturn, siteKey }: { onReturn: () => 
     const controller = new AbortController();
     fetch("/api/admin/instagram", { cache: "no-store", signal: controller.signal })
       .then(response => response.ok ? response.json() : null)
-      .then(data => { if (data?.disabled && data.connectAvailable) setInstagramAvailable(true); })
+      .then(data => { if (data?.connectAvailable) setInstagramAvailable(true); })
       .catch(() => { /* Sin conexión a Instagram se oculta la opción. */ });
     return () => controller.abort();
   }, [step]);

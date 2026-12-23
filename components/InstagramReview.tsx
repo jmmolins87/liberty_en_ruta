@@ -18,18 +18,24 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [connectAvailable, setConnectAvailable] = useState(false);
   const [setupNeeded, setSetupNeeded] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
+  const [publicCheckFailed, setPublicCheckFailed] = useState(false);
+  const [profileUrl, setProfileUrl] = useState("https://www.instagram.com/liberty_en_ruta/");
+  const [source, setSource] = useState<"oauth" | "public" | null>(null);
   const [refresh, setRefresh] = useState(0);
   const { approve, dialog } = useUploadApproval();
 
   useEffect(() => {
     const controller = new AbortController();
     async function check() {
-      if (example) {
+      // Entering the membership panel (member or demo) checks Instagram
+      // every time, read-only in the demo. The example is only the fallback
+      // when the check cannot be completed.
+      const fallbackToExample = () => {
+        if (!example) return false;
         setReview({ items: [example], skipped: 0, truncated: false });
         setSelected([example.key]);
-        setNotice("");
-        return;
-      }
+        return true;
+      };
       const result = new URLSearchParams(window.location.search).get("instagram");
       if (result === "connected" || result === "error") {
         try { window.localStorage.removeItem("liberty-instagram-connect"); } catch { /* Sin almacenamiento local. */ }
@@ -40,15 +46,32 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (!response.ok) {
+          if (fallbackToExample()) {
+            return setNotice("Modo demo. No se pudo comprobar Instagram; se muestra un ejemplo.");
+          }
           setNotice("");
           return setError(data.error || "No se pudo consultar Instagram.");
         }
         if (data.disabled) {
           setConnectAvailable(Boolean(data.connectAvailable));
-          setSetupNeeded(!data.connectAvailable);
+          setSetupNeeded(!data.connectAvailable && !data.importDisabled);
+          if (data.publicCheckFailed) {
+            setPublicCheckFailed(true);
+            if (typeof data.profileUrl === "string") setProfileUrl(data.profileUrl);
+          }
+          if (fallbackToExample()) {
+            setNotice(data.publicCheckFailed
+              ? "Modo demo. Se muestra un ejemplo porque la comprobación pública no fue posible."
+              : "Modo demo. Se muestra un ejemplo de novedades de Instagram.");
+            return;
+          }
           if (result === "error") {
             setNotice("");
             setError("No se pudo conectar Instagram. Comprueba que autorizas @liberty_en_ruta e inténtalo de nuevo.");
+          } else if (data.importDisabled) {
+            setNotice("La revisión de novedades de Instagram está desactivada.");
+          } else if (data.publicCheckFailed) {
+            setNotice("No se pudo comprobar si hay publicaciones nuevas en Instagram. Puedes seguir utilizando el panel con normalidad.");
           } else {
             setNotice(data.connectAvailable
               ? "Conecta @liberty_en_ruta para sincronizar siempre la web y Instagram."
@@ -64,13 +87,22 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         }
         setReview(data);
         setSelected(data.items.slice(0, 10).map((item: InstagramPreview) => item.key));
+        setConnectAvailable(Boolean(data.connectAvailable));
+        setSetupNeeded(!data.connectAvailable);
+        setSource(data.source === "public" ? "public" : "oauth");
         setNotice(result === "connected"
           ? "Instagram conectado. La sincronización quedará activa."
-          : data.items.length ? "" : "Sin historias nuevas para importar.");
+          : example && data.items.length
+            ? "Modo demo: estas novedades son reales, pero no se importará nada."
+            : data.items.length ? "" : "Sin historias nuevas para importar.");
       } catch {
         if (!controller.signal.aborted) {
-          setNotice("");
-          setError("No se pudo consultar Instagram. Puedes seguir utilizando el panel.");
+          if (fallbackToExample()) {
+            setNotice("Modo demo. No se pudo comprobar Instagram; se muestra un ejemplo.");
+          } else {
+            setNotice("");
+            setError("No se pudo consultar Instagram. Puedes seguir utilizando el panel.");
+          }
         }
       }
     }
@@ -108,24 +140,43 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
     <section aria-label="Novedades de Instagram" className="mb-6 grid gap-3 rounded-xl bg-surface-container-low p-4 text-body-md">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-headline text-title-lg">@liberty_en_ruta</h2>
-        {(review || error || setupNeeded) && <button tabIndex={0} type="button" className={control} disabled={busy} onClick={() => {
+        {(review || error || setupNeeded || publicCheckFailed) && <button tabIndex={0} type="button" className={control} disabled={busy} onClick={() => {
           setReview(null);
+          setSelected([]);
           setSetupNeeded(false);
           setShowSetup(false);
+          setPublicCheckFailed(false);
+          setSource(null);
           setError("");
           setNotice("Buscando novedades en Instagram…");
           setRefresh(value => value + 1);
         }}>Comprobar de nuevo</button>}
       </div>
       {notice && <p aria-live="polite">{notice}</p>}
-      {connectAvailable && !review && (
+      {publicCheckFailed && (
         <p>
-          <a tabIndex={0} href={endpoint + "/connect"} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
-            Aceptar y conectar Instagram
-          </a>
+          Instagram no ha permitido comprobar el perfil público ahora mismo
+          (límite de consultas o bloqueo temporal). No se ha perdido nada:
+          puedes revisar{" "}
+          <a tabIndex={0} className="text-primary underline" href={profileUrl} target="_blank" rel="noreferrer">
+            @liberty_en_ruta en Instagram
+          </a>{" "}
+          y volver a comprobarlo en unos minutos.
         </p>
       )}
-      {setupNeeded && !review && (
+      {connectAvailable && !example && (!review || source === "public") && (
+        <div className="grid gap-2">
+          {source === "public" && (
+            <p>La comprobación pública no necesita conectar la cuenta. Conectarla solo añade las Stories y la publicación automática en Instagram.</p>
+          )}
+          <p>
+            <a tabIndex={0} href={endpoint + "/connect"} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
+              Aceptar y conectar Instagram
+            </a>
+          </p>
+        </div>
+      )}
+      {setupNeeded && !example && (!review || source === "public") && (
         <div className="grid gap-3">
           {/* Optional technical setup: deliberately a quiet secondary
               action so publishing on the web stays the main task. */}
@@ -138,7 +189,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           </p>
           {showSetup && (
             <div id="instagram-setup-steps" className="grid gap-3 rounded-md bg-surface-container-lowest p-4">
-              <p><strong>Configuración única de Meta y Vercel, solo cuando quieras conectar Instagram.</strong> No es necesaria para publicar en la web. No compartas el secreto de la app por chat ni por correo: se pega solo en Vercel.</p>
+              <p><strong>Configuración única de Meta y Vercel, solo cuando quieras conectar Instagram.</strong> No es necesaria para publicar en la web ni para detectar publicaciones nuevas de Instagram. No compartas el secreto de la app por chat ni por correo: se pega solo en Vercel.</p>
               <ol className="grid list-decimal gap-2 pl-5">
                 <li>
                   En <a tabIndex={0} className="text-primary underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">Meta for Developers</a>,
