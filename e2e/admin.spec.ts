@@ -254,10 +254,12 @@ test("el avatar abre el panel al pulsar y ofrece cerrar sesión con ratón y tec
   await expect(password).toBeFocused();
   await page.keyboard.insertText(ADMIN_PASSWORD);
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Mostrar" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(enter).toBeFocused();
   await expect(enter).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Shift+Tab");
-  await expect(password).toBeFocused();
+  await expect(page.getByRole("button", { name: "Mostrar" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(enter).toBeFocused();
   await page.keyboard.press("Enter");
@@ -401,6 +403,8 @@ test("acceso solo con teclado desde el header y envío único con Enter en contr
   expect(submissions).toBe(1);
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText(ADMIN_PASSWORD);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Mostrar" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Entrar" })).toBeFocused();
   await page.keyboard.press("Enter");

@@ -121,6 +121,8 @@ async function withDemo(browser: Browser, baseURL: string | undefined,
     await expect(demo.getByLabel("Contraseña")).toBeFocused();
     await demo.keyboard.insertText("demo");
     await demo.keyboard.press("Tab");
+    await expect(demo.getByRole("button", { name: "Mostrar" })).toBeFocused();
+    await demo.keyboard.press("Tab");
     await expect(demo.getByRole("button", { name: "Entrar" })).toBeFocused();
     await demo.keyboard.press("Enter");
     await expect(demo.getByText("Modo demo.", { exact: true })).toBeVisible();
