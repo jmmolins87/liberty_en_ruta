@@ -49,7 +49,11 @@ function decimal(value: string) {
 export function roundCoordinate(value: number) {
   // Round halves away from zero so western/southern coordinates round the
   // same way as eastern/northern ones (Math.round alone rounds -1662.5 up).
-  return String(Math.sign(value) * Math.round(Math.abs(value) * 1000) / 1000);
+  // The epsilon absorbs binary float error from the EXIF degrees/minutes/
+  // seconds sum (40.5525 can arrive as 40.55249999… and round down to
+  // 40.552); at 1e-9 of the scaled value it cannot move a real coordinate
+  // across a boundary, only restore an exact half.
+  return String(Math.sign(value) * Math.round(Math.abs(value) * 1000 + 1e-9) / 1000);
 }
 
 function coordinates({ gps, xmp }: ExpandedTags): Point | undefined {

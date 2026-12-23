@@ -309,6 +309,9 @@ test("movimiento reducido elimina la transición y la escala de la imagen", asyn
 test("axe no detecta infracciones graves o críticas en la landing", async ({ page }) => {
   await openLanding(page);
   await expect(page.getByRole("link", { name: `Abrir la historia «${latest.title}»` })).toBeVisible();
+  // Scanning while the brand loader is visible makes Firefox/WebKit axe
+  // report false label/name mismatches (same guard as the gallery test).
+  await expect(page.locator(".brand-loader")).toBeHidden();
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.filter(({ impact }) => impact === "critical" || impact === "serious")).toEqual([]);
 });

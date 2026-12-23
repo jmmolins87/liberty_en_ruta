@@ -43,7 +43,7 @@ export default function LegalNotice() {
         Las sugerencias de localidades se basan en <a tabIndex={0} href="https://www.geonames.org/" rel="noreferrer">GeoNames</a>,
         con licencia <a tabIndex={0} href="https://creativecommons.org/licenses/by/4.0/deed.es" rel="noreferrer">CC BY 4.0</a>.</p>
       <p>Al visitar Instagram u otros sitios enlazados se aplican las condiciones de cada servicio. Puedes leer las historias sin activar los mapas.</p>
-      <p>El botón «Cómo llegar» solo solicita tu ubicación cuando lo pulsas y prepara el enlace dentro de esta web. Nada se envía a Google Maps hasta que abres ese enlace; entonces Google recibe el destino y, si diste permiso, tu punto de partida. También puedes abrir solo el destino, sin compartir tu ubicación. No guardamos tu ubicación.</p>
+      <p>«Cómo llegar» abre en otra pestaña una página de esta web que solo entonces solicita tu ubicación para preparar la ruta; la historia que estás leyendo no la pide. Si das permiso, esa pestaña continúa a Google Maps, que recibe tu punto de partida y el destino. Si lo deniegas, puedes abrir la ruta solo con el destino, sin compartir tu ubicación. No guardamos tu ubicación.</p>
 
       <h2>Privacidad y cookies</h2>
       <p>La <a tabIndex={0} href="/privacidad">política de privacidad</a> explica cómo usamos tus datos y cómo ejercer tus derechos.

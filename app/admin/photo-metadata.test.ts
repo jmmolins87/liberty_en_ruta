@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { afterEach, expect, it, vi } from "vitest";
-import { suggestStory } from "@/app/admin/photo-metadata";
+import { roundCoordinate, suggestStory } from "@/app/admin/photo-metadata";
 import { isHeicPhoto, maxPhotos, photoError } from "@/app/admin/prepare-photos";
 import { parseStoryDraft } from "@/components/StoryFields";
 
@@ -137,4 +137,15 @@ it("recupera el borrador local de texto y descarta el caducado o corrupto sin gu
   expect(parseStoryDraft(saved, now + 8 * 24 * 60 * 60 * 1000)).toBeNull();
   expect(parseStoryDraft("{corrupto", now)).toBeNull();
   expect(parseStoryDraft(null, now)).toBeNull();
+});
+
+it("redondea las mitades exactas alejándose de cero pese al error binario", () => {
+  // 40.5525 can arrive from the EXIF sum as 40.55249999…; it must still
+  // become 40.553, and the western/southern mirror -1.663, not -1.662.
+  expect(roundCoordinate(40.5525)).toBe("40.553");
+  expect(roundCoordinate(40.55249999999999)).toBe("40.553");
+  expect(roundCoordinate(-1.6625)).toBe("-1.663");
+  expect(roundCoordinate(-1.6624999999999998)).toBe("-1.663");
+  expect(roundCoordinate(40.5524)).toBe("40.552");
+  expect(roundCoordinate(-1.6624)).toBe("-1.662");
 });

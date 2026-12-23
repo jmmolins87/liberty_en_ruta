@@ -18,7 +18,9 @@ async function update(form: FormData) {
     const parsed = Number(entry);
     return form.get("gpsExact") === "on" || !Number.isFinite(parsed)
       ? parsed
-      : Math.sign(parsed) * Math.round(Math.abs(parsed) * 1000) / 1000;
+      // Epsilon as in roundCoordinate: exact halves round away from zero
+      // despite binary float error (40.5525 must not become 40.552).
+      : Math.sign(parsed) * Math.round(Math.abs(parsed) * 1000 + 1e-9) / 1000;
   };
   const parsed = place.safeParse({
     slug: value("slug"), location: value("location"), region: value("region"),

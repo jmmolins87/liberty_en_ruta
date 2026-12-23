@@ -2,7 +2,10 @@ import { CookieSettings, useMapsAllowed } from "@/components/CookiePreferences";
 import BrandSpinner from "@/components/BrandSpinner";
 import { useRef, useState } from "react";
 import AlbumMap from "@/components/AlbumMap";
+import { comoLlegarUrl, directionsUrl } from "@/lib/directions";
 import type { GeoPoint, Story } from "@/lib/stories";
+
+export { directionsUrl };
 
 export type MapPoint = GeoPoint & { label: string };
 
@@ -26,66 +29,26 @@ function mapLink({ latitude, longitude }: GeoPoint) {
   return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=13/${latitude}/${longitude}`;
 }
 
-export function directionsUrl(destination: GeoPoint, origin?: GeoPoint) {
-  const params = new URLSearchParams({
-    api: "1",
-    destination: destination.latitude + "," + destination.longitude,
-  });
-  if (origin) params.set("origin", origin.latitude + "," + origin.longitude);
-  return "https://www.google.com/maps/dir/?" + params;
-}
-
 export default function StoryMap({ points, place }: { points: MapPoint[]; place: string }) {
   const { latitude: lat, longitude: lon } = points[0];
   const mapsAllowed = useMapsAllowed();
   const [open, setOpen] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [notice, setNotice] = useState("");
-  // The route link is built inside the modal and only opened when the reader
-  // activates it: no blank tab is pre-opened while geolocation resolves.
-  const [route, setRoute] = useState<{ href: string; label: string } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLAnchorElement>(null);
   const href = mapLink(points[0]);
   const bbox = [Math.max(-180, lon - 0.04), Math.max(-90, lat - 0.025), Math.min(180, lon + 0.04), Math.min(90, lat + 0.025)];
   const params = new URLSearchParams({ bbox: bbox.join(","), layer: "mapnik", marker: lat + "," + lon });
 
-  // Location is requested only here, after the reader presses «Cómo llegar».
-  // Nothing is sent to Google until they activate the resulting link.
-  function howToGet(destination: GeoPoint, label: string) {
-    if (locating) return;
-    setNotice("");
-    setRoute(null);
-    const ready = (origin?: GeoPoint) => {
-      setLocating(false);
-      setRoute({ href: directionsUrl(destination, origin), label });
-    };
-    if (!navigator.geolocation) {
-      setNotice("Tu navegador no comparte la ubicación; la ruta se abrirá solo con el destino.");
-      return ready();
-    }
-    setLocating(true);
-    setNotice("Buscando tu ubicación… Tu navegador te pedirá permiso; no se enviará nada a Google hasta que abras el enlace de la ruta.");
-    navigator.geolocation.getCurrentPosition(
-      position => {
-        setNotice("Ubicación encontrada. Abre la ruta cuando quieras; Google Maps recibirá tu punto de partida y el destino.");
-        ready({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-      },
-      () => {
-        setNotice("Sin tu ubicación, la ruta se abrirá solo con el destino; elige allí el punto de partida.");
-        ready();
-      },
-      { timeout: 10000 },
-    );
-  }
-
+  // «Cómo llegar» is a plain link to our own /como-llegar page in a new tab:
+  // this story page never asks for location and no blank tab is pre-opened.
+  // That visible page requests the location and continues to Google Maps.
   const directionsButton = (destination: GeoPoint, label: string) => (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-      <button tabIndex={0} type="button" disabled={locating} aria-describedby="directions-privacy"
-        onClick={() => howToGet(destination, label)}
-        className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary disabled:opacity-50">
-        {locating ? "Buscando tu ubicación…" : "Cómo llegar"}
-      </button>
+      <a tabIndex={0} href={comoLlegarUrl(destination, label)} target="_blank" rel="noopener noreferrer"
+        aria-describedby="directions-privacy"
+        className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
+        Cómo llegar<span className="sr-only"> a {label} (abre en otra pestaña)</span>
+      </a>
       <a tabIndex={0} href={directionsUrl(destination)} target="_blank" rel="noopener noreferrer"
         className="inline-flex min-h-11 items-center text-primary underline">
         Abrir solo el destino<span className="sr-only"> en Google Maps, sin compartir tu ubicación (abre en otra pestaña)</span>
@@ -110,17 +73,8 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
             <h2 id="map-title" className="font-headline text-title-lg [overflow-wrap:anywhere]">Mapa de {place}</h2>
             <button tabIndex={0} type="button" className="min-h-11 shrink-0 px-3 text-primary text-label-lg" onClick={() => dialog.current?.close()}>Cerrar mapa</button>
             <p id="directions-privacy" className="w-full text-body-md text-on-surface-variant">
-              «Cómo llegar» solo pide tu ubicación al pulsarlo. No la guardamos; si abres el enlace resultante, Google Maps recibirá tu punto de partida y el destino.
+              «Cómo llegar» abre otra pestaña de esta web que te pedirá tu ubicación allí para preparar la ruta en Google Maps. No la guardamos. Si prefieres no compartirla, usa «Abrir solo el destino».
             </p>
-            {notice && <p role="status" aria-live="polite" className="w-full text-body-md">{notice}</p>}
-            {route && (
-              <p className="w-full">
-                <a tabIndex={0} href={route.href} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
-                  Abrir ruta a {route.label} en Google Maps<span className="sr-only"> (abre en otra pestaña)</span>
-                </a>
-              </p>
-            )}
           </div>
           {open && !mapsAllowed ? (
             <div className="grid place-items-center overflow-y-auto bg-surface-container-low p-4 text-center">
@@ -141,7 +95,7 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
                     <a tabIndex={0} href={mapLink(point)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline">
                       {point.label} · {point.latitude}, {point.longitude}<span className="sr-only"> en OpenStreetMap (abre en otra pestaña)</span>
                     </a>
-                    {directionsButton(point, point.label)}
+                    {directionsButton(point, place + " · " + point.label)}
                   </li>
                 ))}
               </ol>
