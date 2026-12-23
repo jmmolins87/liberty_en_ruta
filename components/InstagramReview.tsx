@@ -9,7 +9,7 @@ type Review = { items: InstagramPreview[]; skipped: number; truncated: boolean }
 const endpoint = "/api/admin/instagram";
 const control = "min-h-11 px-2 py-2 text-label-lg text-primary underline disabled:opacity-50";
 
-export default function InstagramReview() {
+export default function InstagramReview({ example }: { example?: InstagramPreview }) {
   const [review, setReview] = useState<Review | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -21,6 +21,12 @@ export default function InstagramReview() {
   useEffect(() => {
     const controller = new AbortController();
     async function check() {
+      if (example) {
+        setReview({ items: [example], skipped: 0, truncated: false });
+        setSelected([example.key]);
+        setNotice("");
+        return;
+      }
       try {
         const response = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
         const data = await response.json();
@@ -42,10 +48,11 @@ export default function InstagramReview() {
     }
     void check();
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, example]);
 
   async function confirm() {
     if (busy || !selected.length || !review) return;
+    if (example) return setNotice("Modo demo. La selección no se ha importado.");
     const body = new FormData();
     for (const key of selected) body.append("selection", key);
     setBusy(true);
@@ -73,7 +80,7 @@ export default function InstagramReview() {
     <section aria-label="Novedades de Instagram" className="mb-6 grid gap-3 rounded-xl bg-surface-container-low p-4 text-body-md">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-headline text-title-lg">@liberty_en_ruta</h2>
-        {(review || error) && <button type="button" className={control} disabled={busy} onClick={() => {
+        {(review || error) && <button tabIndex={0} type="button" className={control} disabled={busy} onClick={() => {
           setReview(null);
           setError("");
           setNotice("Buscando novedades en Instagram…");
@@ -89,7 +96,7 @@ export default function InstagramReview() {
         <div className="grid min-w-0 gap-3 max-h-[50dvh] overflow-y-auto p-1">
           {review.items.map(item => (
             <label key={item.key} className="flex items-start gap-3 rounded-md bg-surface-container-lowest p-3">
-              <input type="checkbox" className="mt-1 size-5 shrink-0 accent-primary" checked={selected.includes(item.key)}
+              <input tabIndex={0} type="checkbox" className="mt-1 size-5 shrink-0 accent-primary" checked={selected.includes(item.key)}
                 disabled={busy || (selected.length >= 10 && !selected.includes(item.key))}
                 onChange={event => setSelected(event.target.checked ? [...selected, item.key] : selected.filter(key => key !== item.key))} />
               <span className="grid min-w-0 flex-1 gap-2 [overflow-wrap:anywhere]">
@@ -105,11 +112,11 @@ export default function InstagramReview() {
           ))}
         </div>
         <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={confirm} disabled={!selected.length || busy}
+          <button tabIndex={0} type="button" onClick={confirm} disabled={!selected.length || busy}
             className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary disabled:opacity-50">
             {busy ? "Esperando confirmación…" : "Importar selección (" + selected.length + ")"}
           </button>
-          <button type="button" className={control} disabled={busy} onClick={() => {
+          <button tabIndex={0} type="button" className={control} disabled={busy} onClick={() => {
             setReview({ ...review, items: [] });
             setError("");
             setNotice("No se ha importado nada de esta selección.");

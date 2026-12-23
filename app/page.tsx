@@ -1,3 +1,4 @@
+import { CookieNotice } from "@/components/CookiePreferences";
 import BrandLoader from "@/components/BrandLoader";
 import { getStories } from "@/lib/stories";
 import { storyCovers } from "@/content/instagram";
@@ -41,14 +42,14 @@ async function Landing() {
   const stories = data?.stories;
   return (
     <section
-      id="carrusel-historias"
-      className="scroll-mt-32 bg-surface-container-low border-y border-outline-variant py-section-lg"
+      className="bg-surface-container-low border-y border-outline-variant py-section-lg"
     >
-      <div className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin">
+      <div id="carrusel-historias" className="scroll-mt-24 max-w-[1200px] mx-auto px-gutter-md md:px-page-margin">
         {data && stories?.length ? (
           <Carousel key={stories[0].slug} story={stories[0]} photos={data.latestPhotos}>
             <ThumbnailStrip stories={stories} />
             <Link
+              tabIndex={0}
               href="/historias"
               className="self-center text-label-lg text-primary hover:underline underline-offset-4 flex flex-wrap items-center justify-center gap-2"
             >
@@ -70,7 +71,8 @@ export default function Home() {
   return (
     <div className="min-h-dvh flex flex-col">
       <Header />
-      <main className="flex-1">
+      <CookieNotice />
+      <main id="contenido" tabIndex={-1} className="flex-1">
         <Hero
           stats={
             <Suspense fallback={<span className="h-10 w-56 rounded-full bg-surface-container-low" />}>

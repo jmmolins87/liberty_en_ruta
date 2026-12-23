@@ -117,9 +117,9 @@ export default function PlaceFields({ defaults, editing = false, children }: {
           </select>
         </label>
         {results.total > 20 && <div className="flex justify-between gap-3 text-label-lg text-primary">
-          <button type="button" className="py-2 disabled:opacity-50" disabled={!results.offset}
+          <button tabIndex={0} type="button" className="py-2 disabled:opacity-50" disabled={!results.offset}
             onClick={() => search({ source, params: results.params, offset: results.offset - 20 })}>Anteriores</button>
-          <button type="button" className="py-2 disabled:opacity-50" disabled={end >= results.total}
+          <button tabIndex={0} type="button" className="py-2 disabled:opacity-50" disabled={end >= results.total}
             onClick={() => search({ source, params: results.params, offset: end })}>Siguientes</button>
         </div>}
       </div>
@@ -130,7 +130,7 @@ export default function PlaceFields({ defaults, editing = false, children }: {
     <>
       <div className="grid gap-1">
         <label className="flex items-center gap-2 py-2 text-label-lg">
-          <input type="checkbox" checked={linked} className="size-5 accent-primary" onChange={event => {
+          <input tabIndex={0} type="checkbox" checked={linked} className="size-5 accent-primary" onChange={event => {
             stop();
             setLinked(event.target.checked);
           }} /> Vincular los campos

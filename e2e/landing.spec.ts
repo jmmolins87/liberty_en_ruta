@@ -101,7 +101,9 @@ test("metadatos, navegación, portada y pie de página", async ({ page }) => {
     await next.click();
     await expect.poll(() => visibleCards(page)).toContain(Math.min(start + 3, stories.length - 1));
   }
-  await expect(next).toBeDisabled();
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect.poll(() => visibleCards(page)).toEqual([0, 1, 2, 3]);
   await expect.poll(() => page.locator("img:visible").evaluateAll((images) =>
     images.filter((img) => img instanceof HTMLImageElement && !img.naturalWidth)
       .map((img) => img.getAttribute("src")),
@@ -134,15 +136,14 @@ test("cada miniatura abre su álbum y el carrusel conserva la última historia",
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(stories.at(-1)!.title);
 });
 
-test("los puntos se activan con Enter o espacio y conservan el foco visible", async ({ page, browserName }) => {
+test("los puntos se activan con Enter o espacio y conservan el foco visible", async ({ page }) => {
   await openLanding(page);
   await page.getByRole("link", { name: "Inicio" }).press("ArrowRight");
   await expectPhoto(page, 1);
   const previous = page.getByRole("button", { name: "Foto 1", exact: true });
   const next = page.getByRole("button", { name: "Foto 2", exact: true });
   await previous.focus();
-  // WebKit on macOS uses Option+Tab to include buttons in sequential navigation.
-  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await page.keyboard.press("Tab");
   await expect(next).toBeFocused();
   await expect(next).toHaveCSS("outline-width", "2px");
   await expect(next).toHaveCSS("outline-offset", "2px");
@@ -191,6 +192,23 @@ for (const [width, columns] of [[375, 1], [768, 2], [1440, 4]]) {
     await expect.poll(() => visibleCards(page)).toEqual(first.map(i => i + columns));
     await previous.click();
     await expect.poll(() => visibleCards(page)).toEqual(first);
+    await thumbnails.first().press("End");
+    await expect.poll(() => visibleCards(page)).toEqual(first.map(i => stories.length - columns + i));
+    await expect(next).toBeEnabled();
+    const track = page.getByRole("navigation", { name: "Todas las historias" });
+    const animated = await track.evaluateHandle(row => {
+      const end = row.scrollLeft;
+      const result = { moved: false };
+      row.addEventListener("scroll", function check() {
+        if (row.scrollLeft > 1 && row.scrollLeft < end - 1) result.moved = true;
+        if (row.scrollLeft <= 1) row.removeEventListener("scroll", check);
+      });
+      return result;
+    });
+    await next.click();
+    await expect.poll(() => visibleCards(page)).toEqual(first);
+    expect(await animated.jsonValue()).toEqual({ moved: true });
+    await expect(previous).toBeDisabled();
     await expectPhoto(page, 2);
     const carousel = page.getByRole("region", { name: "Fotos de la última historia" });
     const initialHeight = await carousel.evaluate((element) => element.getBoundingClientRect().height);
@@ -218,10 +236,19 @@ test("el carrusel de tarjetas permite llegar al último álbum y volver con el t
   await links.first().press("End");
   await expect(links.last()).toBeFocused();
   await expect.poll(() => visibleCards(page)).toEqual([8, 9, 10, 11]);
-  await expect(page.getByRole("button", { name: "Historias siguientes" })).toBeDisabled();
+  const next = page.getByRole("button", { name: "Historias siguientes" });
+  await expect(next).toBeEnabled();
   await page.keyboard.press("ArrowLeft");
   await expect(links.nth(stories.length - 2)).toBeFocused();
-  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(links.first()).toBeFocused();
+  await expect.poll(() => visibleCards(page)).toEqual([0, 1, 2, 3]);
+  await page.keyboard.press("End");
+  await next.press("Enter");
+  await expect(next).toBeFocused();
+  await expect.poll(() => visibleCards(page)).toEqual([0, 1, 2, 3]);
+  await links.last().press("Home");
   await expect(links.first()).toBeFocused();
   await expect.poll(() => visibleCards(page)).toEqual([0, 1, 2, 3]);
 });
@@ -248,7 +275,10 @@ test("axe no detecta infracciones graves o críticas en la landing", async ({ pa
 
 test.describe("portada táctil", () => {
   test.use({ hasTouch: true });
-  test("deslizar no cambia la foto y tocar un punto respeta el movimiento reducido", async ({ page }) => {
+  test("deslizar cambia la foto sin abrir la historia y respeta el movimiento reducido", async ({ page, browserName }) => {
+    // Long multi-step touch journey (synthetic events + CDP swipes across three
+    // pages); CI runners are much slower than local machines.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 375, height: 812 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await openLanding(page);
@@ -259,6 +289,13 @@ test.describe("portada táctil", () => {
     await expect(panel).toBeInViewport();
     await panel.dispatchEvent("touchstart", { touches: [{ identifier: 0, clientX: 275, clientY: 260 }] });
     await panel.dispatchEvent("touchend", { changedTouches: [{ identifier: 0, clientX: 42, clientY: 266 }] });
+    await expectPhoto(page, 2);
+    const second = page.getByRole("group", { name: "2 de " + total });
+    await second.dispatchEvent("touchstart", { touches: [{ identifier: 1, clientX: 42, clientY: 260 }] });
+    await second.dispatchEvent("touchend", { changedTouches: [{ identifier: 1, clientX: 275, clientY: 266 }] });
+    await expectPhoto(page, 1);
+    await panel.dispatchEvent("touchstart", { touches: [{ identifier: 2, clientX: 275, clientY: 260 }] });
+    await panel.dispatchEvent("touchend", { changedTouches: [{ identifier: 2, clientX: 215, clientY: 100 }] });
     await expectPhoto(page, 1);
     await page.getByRole("button", { name: "Foto 2", exact: true }).tap();
     await expectPhoto(page, 2);
@@ -267,5 +304,70 @@ test.describe("portada táctil", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(visiblePhoto).toHaveCSS("animation-name", "none");
     await expect(page.locator("html")).toHaveCSS("scroll-behavior", "auto");
+
+    // Chromium exposes native touch input over CDP, including scroll and tap synthesis.
+    if (browserName === "chromium") {
+      const session = await page.context().newCDPSession(page);
+      async function swipeLeft(target: typeof panel) {
+        await target.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+        const box = await target.boundingBox();
+        if (!box) throw new Error("Falta la superficie táctil");
+        const y = box.y + box.height / 2;
+        const x = box.x + box.width * 0.85;
+        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        for (let i = 1; i <= 8; i++) {
+          await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - i * box.width * 0.09, y }] });
+        }
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
+      await swipeLeft(visiblePhoto);
+      await expectPhoto(page, 3);
+      const cards = page.getByRole("navigation", { name: "Todas las historias" });
+      await swipeLeft(cards);
+      await expect.poll(() => cards.evaluate(track => track.scrollLeft)).toBeGreaterThan(50);
+      await expect(page).toHaveURL(/#carrusel-historias$/);
+      await page.getByRole("group", { name: "3 de " + total }).tap();
+      await expect(page).toHaveURL("/historias/" + latest.slug);
+      const tabs = page.getByRole("tablist", { name: "Seleccionar historia" });
+      await expect(tabs).toBeVisible();
+      await expect(page.locator(".brand-loader")).toBeHidden();
+      await swipeLeft(tabs);
+      await expect.poll(() => tabs.evaluate(track => track.scrollLeft)).toBeGreaterThan(50);
+      await expect(page.getByRole("heading", { name: latest.title })).toBeVisible();
+      const viewer = page.getByRole("dialog", { name: "Vista ampliada de fotografía" });
+      // The story page arrives via client navigation; a tap that lands
+      // before its hydration completes is lost, so retry until it opens.
+      await expect.poll(async () => {
+        await page.getByRole("button", { name: /^Ampliar foto 1 / }).tap({ timeout: 3_000 }).catch(() => {});
+        return viewer.isVisible().catch(() => false);
+      }, { timeout: 15_000, intervals: [500] }).toBe(true);
+      const photo = viewer.getByRole("img");
+      await swipeLeft(photo);
+      await expect(photo).toHaveAttribute("src", latest.photos[1].url);
+      const strip = viewer.getByRole("group", { name: "Miniaturas del álbum" });
+      await swipeLeft(strip);
+      await expect.poll(() => strip.evaluate(track => track.scrollLeft)).toBeGreaterThan(10);
+      await viewer.getByRole("button", { name: "Cerrar vista ampliada" }).tap();
+      await expect(viewer).toBeHidden();
+    }
   });
 });
+
+for (const width of [375, 1440]) {
+  test("Explorar el carrusel deja Última historia bajo la cabecera a " + width + " px", async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await openLanding(page);
+    const heading = page.getByRole("heading", { name: "Última historia", exact: true });
+    await page.getByRole("link", { name: "Explorar el carrusel" }).click();
+    await expect(page).toHaveURL(/#carrusel-historias$/);
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    // Fonts/layout can settle after the smooth scroll on slower runners;
+    // measure only once the header height is final.
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(async () => {
+      const header = (await page.getByRole("banner").boundingBox())!;
+      const gap = (await heading.boundingBox())!.y - header.y - header.height;
+      return gap >= 0 && gap <= 32;
+    }, { timeout: 15_000, intervals: [250] }).toBe(true);
+  });
+}

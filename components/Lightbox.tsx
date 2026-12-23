@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import Photo, { PhotoSpinner } from "@/components/Photo";
+import { useLayoutEffect, useRef, useState } from "react";
 import { formatCoordinates } from "@/content/instagram";
 import type { Story } from "@/lib/stories";
 import styles from "@/components/StoryGallery.module.css";
@@ -12,12 +13,14 @@ type Props = {
 
 export default function Lightbox({ story, initialIndex, onDismiss }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const [{ index, direction }, setSlide] = useState({ index: initialIndex, direction: 0 });
   const photo = story.photos[index];
   const count = story.photos.length;
+  const coordinates = photo.point ?? story.coordinates;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const modal = dialog.current!;
     const previous = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
@@ -33,6 +36,14 @@ export default function Lightbox({ story, initialIndex, onDismiss }: Props) {
       document.documentElement.style.overflow = previous;
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const row = strip.current;
+    const active = row?.children[index] as HTMLButtonElement | undefined;
+    if (!row || !active) return;
+    row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+    if (row.contains(document.activeElement)) active.focus({ preventScroll: true });
+  }, [index]);
 
   function close() {
     const modal = dialog.current;
@@ -68,7 +79,10 @@ export default function Lightbox({ story, initialIndex, onDismiss }: Props) {
       }}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
       onKeyDown={(event) => {
-        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        if (event.key === "Home" || event.key === "End") {
+          event.preventDefault();
+          move((event.key === "Home" ? 0 : count - 1) - index);
+        } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
           event.preventDefault();
           move(event.key === "ArrowRight" ? 1 : -1);
         }
@@ -78,16 +92,17 @@ export default function Lightbox({ story, initialIndex, onDismiss }: Props) {
         <div className="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm">
           <p className="font-mono text-mono-sm text-primary">
             Parada {String(index + 1).padStart(2, "0")}
-            {story.coordinates && <span className="block sm:inline"> · {formatCoordinates(story.coordinates)}</span>}
+            {coordinates && <span className="block sm:inline"> · {formatCoordinates(coordinates)}</span>}
           </p>
-          <button type="button" className={styles.arrow} aria-label="Cerrar vista ampliada" onClick={close}>
+          <span className="ml-auto shrink-0 font-mono text-mono-sm tabular-nums text-primary">{index + 1} / {count}</span>
+          <button tabIndex={0} type="button" className={styles.arrow} aria-label="Cerrar vista ampliada" onClick={close}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M6 6 18 18M6 18 18 6" />
             </svg>
           </button>
         </div>
         <div
-          className="relative h-[min(65dvh,calc(100dvh-14rem))] min-h-32 overflow-hidden bg-surface-container touch-pan-y touch-pinch-zoom"
+          className="relative h-[min(65dvh,calc(96dvh-15rem))] min-h-32 overflow-hidden bg-surface-container touch-pan-y touch-pinch-zoom"
           onTouchStart={({ touches }) => {
             start.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
           }}
@@ -104,23 +119,21 @@ export default function Lightbox({ story, initialIndex, onDismiss }: Props) {
         </div>
         <div className="p-gutter-md sm:px-gutter-lg">
           {count > 1 && (
-            <div className="mb-gutter-sm flex items-center gap-gutter-md">
-              <button type="button" className={styles.arrow} aria-label="Foto anterior" onClick={() => move(-1)}>
+            <div className="mb-gutter-sm flex items-center gap-2 sm:gap-4">
+              <button tabIndex={0} type="button" className={styles.arrow} aria-label="Foto anterior" onClick={() => move(-1)}>
                 <span aria-hidden="true" className="material-symbols-outlined">&#xe5c4;</span>
               </button>
-              <div className={styles.scrubber}>
-                <span aria-hidden="true" style={{ transform: `scaleX(${index / (count - 1)})` }} />
-                <input
-                  type="range"
-                  className="w-full h-10 cursor-pointer"
-                  aria-label="Seleccionar foto"
-                  min={1} max={count} value={index + 1}
-                  aria-valuetext={`Foto ${index + 1} de ${count}`}
-                  onChange={(event) => move(event.currentTarget.valueAsNumber - index - 1)}
-                />
+              <div className={styles.thumbnails} ref={strip} role="group" aria-label="Miniaturas del álbum">
+                {story.photos.map((item, position) => (
+                  <button type="button" key={position} aria-current={position === index ? "true" : undefined}
+                    aria-label={`Ver foto ${position + 1} de ${count}. ${item.alt}`}
+                    tabIndex={position === index ? 0 : -1}
+                    onClick={() => move(position - index)}>
+                    <Photo src={item.url} alt="" width={80} height={60} className="size-full rounded-sm object-cover" />
+                  </button>
+                ))}
               </div>
-              <span className="font-mono text-mono-sm tabular-nums text-primary">{index + 1} / {count}</span>
-              <button type="button" className={styles.arrow} aria-label="Foto siguiente" onClick={() => move(1)}>
+              <button tabIndex={0} type="button" className={styles.arrow} aria-label="Foto siguiente" onClick={() => move(1)}>
                 <span aria-hidden="true" className="material-symbols-outlined">&#xe5c8;</span>
               </button>
             </div>
@@ -140,11 +153,11 @@ function OriginalPhoto({ photo, direction }: { photo: Story["photos"][number]; d
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   return (
     <div className="relative grid place-content-center h-full text-center text-body-md text-on-surface-variant">
-      {status === "loading" && <span role="status">Cargando foto…</span>}
+      {status === "loading" && <PhotoSpinner announce />}
       {status === "failed" ? (
         <div>
           <p role="alert">No se ha podido cargar esta foto.</p>
-          <button type="button" className="p-gutter-sm text-primary text-label-lg underline cursor-pointer" onClick={() => setStatus("loading")}>
+          <button tabIndex={0} type="button" className="p-gutter-sm text-primary text-label-lg underline cursor-pointer" onClick={() => setStatus("loading")}>
             Reintentar
           </button>
         </div>

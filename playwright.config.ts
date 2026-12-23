@@ -11,6 +11,7 @@ const env = {
   LANDING_URL: baseURL, ADMIN_USERNAME: "admin@libertyenruta.com", ADMIN_PASSWORD: run,
   ADMIN_SITE_URL: baseURL, ADMIN_ACTIVATION_EMAIL: "gift@example.test", ADMIN_RECOVERY_EMAIL: "admin@libertyenruta.com",
   ADMIN_MAIL_FROM: "sender@example.test", RESEND_API_KEY: randomUUID(),
+  RECAPTCHA_API_KEY: "", RECAPTCHA_SITE_KEY: "", RECAPTCHA_PROJECT_ID: "",
   ADMIN_DEMO_ENABLED: "true", RESEND_RECEIVING_API_KEY: "", VERCEL_ENV: "",
   ADMIN_SESSION_SECRET: randomUUID(), VERCEL: "", BLOB_READ_WRITE_TOKEN: "",
   INBOX_READ_WRITE_TOKEN: "", PAYLOAD_URL: "",

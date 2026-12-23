@@ -1,5 +1,6 @@
 "use client";
 
+import { addRecaptcha, RecaptchaNotice } from "@/components/Recaptcha";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useActionState, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -13,7 +14,7 @@ const fields = [
   ["mensaje", "Mensaje", "¿Qué te gustaría contarnos?"],
 ] as const;
 
-export default function ContactForm() {
+export default function ContactForm({ siteKey }: { siteKey?: string }) {
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<Contact>({
     mode: "onTouched",
     resolver: zodResolver(messageSchema),
@@ -31,6 +32,10 @@ export default function ContactForm() {
       if (typeof value === "string") form.set(name, value);
     }
     form.set("permiso", data.permiso ? "on" : "");
+    if (!await addRecaptcha(form, siteKey, "CONTACT")) {
+      setResult({ error: "No se pudo cargar reCAPTCHA. Comprueba tu conexión e inténtalo de nuevo." });
+      return;
+    }
     try {
       const response = await submitStoryForm(null, form);
       setResult(response);
@@ -76,7 +81,7 @@ export default function ContactForm() {
 
         <div>
           <label className="flex cursor-pointer items-start gap-gutter-sm text-body-md text-on-surface-variant">
-            <input type="checkbox" required {...register("permiso")} aria-invalid={!!errors.permiso}
+            <input tabIndex={0} type="checkbox" required {...register("permiso")} aria-invalid={!!errors.permiso}
               aria-describedby={errors.permiso ? "permiso-error" : undefined} className="mt-1 size-4 shrink-0 accent-primary" />
             Acepto que Liberty en ruta use mis datos para responder a esta consulta.
           </label>
@@ -85,7 +90,7 @@ export default function ContactForm() {
       </fieldset>
 
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <button type="submit" disabled={isSubmitting}
+        <button tabIndex={0} type="submit" disabled={isSubmitting}
           className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-gutter-sm rounded-full bg-primary px-gutter-lg py-gutter-sm text-label-lg text-on-primary transition-colors duration-state-change hover:bg-primary-container disabled:cursor-progress">
           {isSubmitting ? "Enviando…" : "Enviar mensaje"}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
@@ -94,6 +99,7 @@ export default function ContactForm() {
         </button>
       </div>
 
+      {siteKey && <RecaptchaNotice />}
       {result && ("success" in result
         ? <p role="status" className="rounded-lg bg-secondary-container p-gutter-md text-body-md text-on-surface">¡Mensaje recibido! Lo revisaremos en la próxima parada.</p>
         : <p role="alert" className="rounded-lg bg-error-container p-gutter-md text-body-md text-on-error-container">{result.error}</p>

@@ -12,11 +12,14 @@ if (!directory || path.dirname(directory) !== path.resolve(".data") ||
     !path.basename(directory).startsWith("e2e-") || process.env.BLOB_READ_WRITE_TOKEN ||
     process.env.INBOX_READ_WRITE_TOKEN) throw new Error("Se requiere almacenamiento de pruebas local.");
 mkdirSync(directory, { recursive: true, mode: 0o700 });
-const salt = randomBytes(16).toString("hex");
-const hash = scryptSync(process.env.LIBERTY_TEST_RUN, salt, 32, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }).toString("hex");
-const account = "member-" + createHash("sha256").update("admin@libertyenruta.com").digest("hex") + ".json";
-mkdirSync(path.join(directory, "auth"), { recursive: true, mode: 0o700 });
-writeFileSync(path.join(directory, "auth", account), JSON.stringify({ salt, hash }), { mode: 0o600, flag: "wx" });
+const activation = process.argv.includes("--activation");
+if (!activation) {
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(process.env.LIBERTY_TEST_RUN, salt, 32, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }).toString("hex");
+  const account = "member-" + createHash("sha256").update("admin@libertyenruta.com").digest("hex") + ".json";
+  mkdirSync(path.join(directory, "auth"), { recursive: true, mode: 0o700 });
+  writeFileSync(path.join(directory, "auth", account), JSON.stringify({ salt, hash }), { mode: 0o600, flag: "wx" });
+}
 const file = path.join(directory, "localhost.pem");
 const cert = execFileSync("openssl", [
   "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
@@ -55,11 +58,14 @@ globalThis.fetch = async (input, init) => {
 };
 
 const hostname = "localhost";
-const port = 3299;
+const port = activation ? 3300 : 3299;
+if (activation) process.env.ADMIN_SITE_URL = "https://localhost:" + port;
 const app = next({ dev: false, hostname, port });
 await app.prepare();
 const handle = app.getRequestHandler();
 createServer({ key, cert }, (request, response) => {
   request.headers["x-forwarded-proto"] = "https";
   return handle(request, response);
-}).listen(port, hostname);
+}).listen(port, hostname, () => {
+  if (activation) process.send?.("ready");
+});

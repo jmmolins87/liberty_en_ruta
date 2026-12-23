@@ -1,8 +1,7 @@
 const maxBytes = 4_000_000;
-const maxFiles = 10;
 
 export function photoError(files: File[]) {
-  if (!files.length || files.length > maxFiles) return "Selecciona de una a diez fotos.";
+  if (!files.length) return "Selecciona al menos una foto.";
   if (files.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || !file.size)) {
     return "Selecciona fotos en formato JPEG, PNG o WebP.";
   }

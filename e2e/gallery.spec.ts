@@ -50,6 +50,7 @@ test("el mapa abre un diálogo e Instagram otra pestaña sin perder la historia"
   await context.route(url => ["www.openstreetmap.org", "www.instagram.com"].includes(url.hostname),
     route => route.fulfill({ contentType: "text/html", body: "<title>Destino externo</title>" }));
   await page.goto(story);
+  await page.getByRole("button", { name: "Aceptar", exact: true }).click();
   const map = page.getByRole("link", { name: "Ver en el mapa" });
   await expect(page.locator("iframe")).toHaveCount(0);
   await map.click();
@@ -60,6 +61,10 @@ test("el mapa abre un diálogo e Instagram otra pestaña sin perder la historia"
     const backdrop = getComputedStyle(node, "::backdrop");
     return backdrop.getPropertyValue("backdrop-filter") || backdrop.getPropertyValue("-webkit-backdrop-filter");
   })).toContain("blur(");
+  const viewport = page.viewportSize()!;
+  const bounds = await dialog.locator("iframe").boundingBox();
+  expect(bounds!.width).toBeGreaterThan(viewport.width * 0.9);
+  expect(bounds!.height).toBeGreaterThan(viewport.height * 0.7);
   const frame = await dialog.locator("iframe").getAttribute("src");
   expect(new URL(frame!).searchParams.get("marker")).toBe(first.coordinates!.latitude + "," + first.coordinates!.longitude);
   await page.keyboard.press("Escape");
@@ -90,6 +95,9 @@ test("teclado, historial, enlaces directos y accesibilidad", async ({ page }) =>
   await expect(active).toHaveText(second.location!);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(second.title);
   await expect(page).toHaveTitle(`${second.title} — Liberty en ruta`);
+  // goBack() triggers the navigation loader; scanning while it covers the
+  // page makes Firefox/WebKit axe report false label/name mismatches.
+  await expect(page.locator(".brand-loader")).toBeHidden();
   expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
 });
 
@@ -111,7 +119,20 @@ test("el visor permite avanzar, volver, saltar y cerrar devolviendo el foco", as
   await expect(image).toHaveAttribute("src", first.photos[0].url);
   await dialog.getByRole("button", { name: "Foto siguiente" }).click();
   await expect(image).toHaveAttribute("src", first.photos[1].url);
-  await dialog.getByRole("slider").press("End");
+  await expect(dialog.getByRole("slider")).toHaveCount(0);
+  const thumbnails = dialog.getByRole("group", { name: "Miniaturas del álbum" }).getByRole("button");
+  await expect(thumbnails).toHaveCount(first.photos.length);
+  await expect(thumbnails.nth(1)).toHaveAttribute("aria-current", "true");
+  for (const [i, photo] of first.photos.entries()) {
+    const source = await thumbnails.nth(i).locator("img").getAttribute("src");
+    const url = new URL(source!, origin);
+    expect(url.searchParams.get("url") ?? url.href).toBe(photo.url);
+  }
+  await thumbnails.nth(2).click();
+  await expect(image).toHaveAttribute("src", first.photos[2].url);
+  await expect(thumbnails.nth(2)).toHaveAttribute("aria-current", "true");
+  await thumbnails.nth(2).press("End");
+  await expect(thumbnails.last()).toBeFocused();
   await expect(image).toHaveAttribute("src", first.photos.at(-1)!.url);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -146,6 +167,10 @@ test.describe("móvil", () => {
     await photo.dispatchEvent("touchstart", { touches: [{ identifier: 0, clientX: 250, clientY: 400 }] });
     await photo.dispatchEvent("touchend", { changedTouches: [{ identifier: 0, clientX: 50, clientY: 402 }] });
     await expect(photo).toHaveAttribute("src", first.photos[2].url);
+    const last = dialog.getByRole("button", { name: /^Ver foto / }).last();
+    await last.tap();
+    await expect(photo).toHaveAttribute("src", first.photos.at(-1)!.url);
+    await expect(last).toBeInViewport({ ratio: 0.99 });
     await expect(photo).toHaveCSS("animation-name", "none");
     await dialog.getByRole("button", { name: "Cerrar vista ampliada" }).tap();
     await expect(dialog).toHaveCount(0);
@@ -161,7 +186,7 @@ test("una historia inexistente muestra una salida a las historias publicadas", a
   await expect(page.locator("meta[name=robots][content*=noindex]").first()).toBeAttached();
 });
 
-test("el loader acompaña enlaces, cambios de historia y navegación por el historial", async ({ page }) => {
+test("el loader solo aparece al entrar y salir del carrusel de lugares", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const overlay = page.locator(".brand-loader");
@@ -174,8 +199,114 @@ test("el loader acompaña enlaces, cambios de historia y navegación por el hist
   }
   await checkNavigation(() => page.getByRole("navigation", { name: "Navegación principal" })
     .getByRole("link", { name: "Historias" }).click(), gallery);
-  await checkNavigation(() => page.getByRole("button", { name: "Siguiente historia" }).click(), gallery + "/" + second.slug);
-  await checkNavigation(() => page.goBack(), gallery);
-  await checkNavigation(() => page.goForward(), gallery + "/" + second.slug);
+  // Observe every painted frame, including brief flashes that an eventual hidden assertion would miss.
+  const monitor = await overlay.evaluateHandle(loader => {
+    const state = { visible: false, frames: 0 };
+    function frame() {
+      state.visible ||= getComputedStyle(loader).visibility === "visible";
+      state.frames++;
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    return state;
+  });
+  async function checkTab(action: () => Promise<unknown>, target: string, title: string) {
+    await action();
+    await expect(page).toHaveURL(target);
+    await expect(page.getByRole("tabpanel").getByRole("heading", { level: 1 })).toHaveText(title);
+    const state = await monitor.evaluate(value => new Promise<typeof value>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(value)))));
+    expect(state.frames).toBeGreaterThan(0);
+    expect(state.visible).toBe(false);
+  }
+  await checkTab(() => page.getByRole("button", { name: "Siguiente historia" }).click(), gallery + "/" + second.slug, second.title);
+  await checkTab(() => page.goBack(), gallery, first.title);
+  await checkTab(() => page.goForward(), gallery + "/" + second.slug, second.title);
+  await checkTab(() => page.getByRole("tab").first().click(), gallery + "/" + first.slug, first.title);
+  await checkTab(() => page.getByRole("tab", { selected: true }).press("ArrowRight"), gallery + "/" + second.slug, second.title);
   await checkNavigation(() => page.getByRole("link", { name: "Volver al inicio" }).click(), origin + "/");
+});
+
+test("una historia muestra el loader desde el primer fotograma sin repetirlo al hidratar", async ({ page }) => {
+  // Hold the hydration scripts so that the server-rendered page paints first.
+  let resume!: () => void;
+  const scriptsReady = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/_next/static/**/*.js", async route => {
+    await scriptsReady;
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const states: string[] = [];
+    Object.assign(window, { storyFrames: states });
+    function sample() {
+      const loader = document.querySelector(".brand-loader");
+      const content = document.querySelector("#story-panel");
+      const front = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+      const state = loader?.contains(front) ? "loader" : content?.getClientRects().length ? "story" : "";
+      if (state && states.at(-1) !== state) states.push(state);
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
+  const frames = () => page.evaluate(() => (window as Window & { storyFrames?: string[] }).storyFrames);
+  try {
+    await page.goto(gallery + "/" + first.slug, { waitUntil: "commit" });
+    await expect.poll(frames).toEqual(["loader", "story"]);
+  } finally {
+    resume();
+  }
+  await page.waitForLoadState("load");
+  await expect(page.getByRole("tabpanel").getByRole("heading", { level: 1 })).toHaveText(first.title);
+  await expect(page.locator(".brand-loader")).toBeHidden();
+  expect(await frames()).toEqual(["loader", "story"]);
+});
+
+test("el menú móvil cubre la pantalla, se cierra con Escape y permite ir a Historias", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Abrir menú" });
+  const menu = page.getByRole("dialog", { name: "Menú principal" });
+  await expect(page.getByRole("navigation", { name: "Navegación principal" })).toHaveCount(0);
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS("animation-name", "curtain-down");
+  await expect(page.locator("html")).toHaveCSS("overflow", "hidden");
+  await expect.poll(() => menu.boundingBox()).toEqual({ x: 0, y: 0, width: 375, height: 812 });
+  const current = menu.getByRole("link", { name: "Inicio" });
+  await expect(current).toHaveAttribute("aria-current", "page");
+  await expect(current).toHaveCSS("text-decoration-line", "underline");
+  await expect(menu.getByRole("link", { name: "Acceder" })).toHaveAttribute("href", "/admin");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await trigger.press("Enter");
+  await expect(menu).toHaveCSS("animation-name", "none");
+  await menu.getByRole("button", { name: "Cerrar menú" }).click();
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await menu.getByRole("link", { name: "Historias", exact: true }).click();
+  await expect(page).toHaveURL(gallery);
+  await expect(menu).toBeHidden();
+  await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
+});
+
+test("el paseo entre murallas muestra el castillo de Sigüenza en el mapa móvil", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.route("https://www.openstreetmap.org/**", route => route.fulfill({ contentType: "text/html", body: "<title>Mapa</title>" }));
+  await page.goto(gallery + "/murallas-de-noviembre");
+  await page.getByRole("button", { name: "Aceptar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Un paseo entre murallas y soportales" })).toBeVisible();
+  await page.getByRole("link", { name: "Ver en el mapa" }).click();
+  const map = page.getByRole("dialog", { name: /Mapa de Sigüenza · Guadalajara/ });
+  await expect(map.locator("iframe")).toHaveAttribute("src", /marker=41\.06461%2C-2\.64137/);
+  await map.getByRole("button", { name: "Cerrar mapa" }).click();
+  await expect(map).toBeHidden();
 });

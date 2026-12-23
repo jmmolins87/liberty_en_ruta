@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { fork } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 
 test("recuperar la contraseña por correo, iniciar sesión y rechazar la reutilización", async ({ page, baseURL }) => {
   const { LIBERTY_DATA_DIR, ADMIN_USERNAME, LIBERTY_TEST_RUN } = process.env;
@@ -93,28 +95,147 @@ test("una carga breve mantiene el logo visible al menos 500 ms y después lo ocu
   await expect(overlay).toBeHidden();
 });
 
-test("Acceder permite activar con un código y retira el correo invitado y la demo", async ({ page, browser, baseURL }) => {
+async function withDemo(browser: Browser, baseURL: string | undefined,
+  run: (demo: Page, directory: string, origin: string, username: string) => Promise<void>) {
   const { LIBERTY_DATA_DIR, ADMIN_USERNAME, LIBERTY_TEST_RUN } = process.env;
   if (!LIBERTY_TEST_RUN || LIBERTY_DATA_DIR !== path.resolve(".data", "e2e-" + LIBERTY_TEST_RUN) ||
       ADMIN_USERNAME !== "admin@libertyenruta.com" || baseURL !== "https://localhost:3299" ||
       process.env.VERCEL || process.env.INBOX_READ_WRITE_TOKEN) throw new Error("Se requiere el entorno local de pruebas.");
-  const auth = path.join(LIBERTY_DATA_DIR, "auth");
-  const file = path.join(auth, "member-" + createHash("sha256").update(ADMIN_USERNAME).digest("hex") + ".json");
-  const original = await readFile(file);
-  const demo = await browser.newPage({ baseURL, ignoreHTTPSErrors: true });
-  const password = randomUUID();
-  await unlink(file);
+  // Each browser starts with a fresh account and its own per-instance rate limiter.
+  const directory = await mkdtemp(path.resolve(".data", "e2e-activation-"));
+  const origin = "https://localhost:3300";
+  const demo = await browser.newPage({ baseURL: origin, ignoreHTTPSErrors: true });
+  const server = fork("e2e/server.mjs", ["--activation"], {
+    execArgv: [], env: { ...process.env, LIBERTY_DATA_DIR: directory },
+  });
+  const exited = once(server, "exit");
   try {
+    const [status] = await Promise.race([once(server, "message"), exited]);
+    expect(status).toBe("ready");
     await demo.goto("/admin");
-    await demo.getByRole("button", { name: "Volver al acceso" }).click();
-    await demo.getByLabel("Usuario").fill("demo");
-    await demo.getByLabel("Contraseña").fill("demo");
-    await demo.getByRole("button", { name: "Entrar" }).click();
-    await expect(demo.getByText(/Modo demo/)).toBeVisible();
-    await expect(demo.getByRole("button", { name: "Publicar historia" })).toHaveCount(0);
+    await expect(demo.getByRole("dialog", { name: "Este diario es para ti" })).toBeVisible();
+    await demo.keyboard.press("Escape");
+    await expect(demo.getByLabel("Usuario")).toBeFocused();
+    await demo.keyboard.insertText("demo");
+    await demo.keyboard.press("Tab");
+    await expect(demo.getByLabel("Contraseña")).toBeFocused();
+    await demo.keyboard.insertText("demo");
+    await demo.keyboard.press("Tab");
+    await expect(demo.getByRole("button", { name: "Entrar" })).toBeFocused();
+    await demo.keyboard.press("Enter");
+    await expect(demo.getByText("Modo demo.", { exact: true })).toBeVisible();
+    await expect(demo.getByRole("button", { name: "Publicar historia" })).toBeVisible();
+    await run(demo, directory, origin, ADMIN_USERNAME);
+  } finally {
+    server.kill();
+    await exited;
+    await demo.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test("la demo permite recorrer el panel sin acceder a mensajes privados ni escribir", async ({ browser, baseURL }) => {
+  await withDemo(browser, baseURL, async (demo, directory, origin) => {
+    const requests: string[] = [];
+    demo.on("request", request => {
+      if (request.method() === "POST" && !request.url().endsWith("/photo-location")) requests.push(request.url());
+    });
+    const close = demo.getByRole("button", { name: "Volver al formulario" });
+    const nav = demo.getByRole("navigation", { name: "Área de miembros" });
+    await expect(nav.getByRole("link")).toHaveText(["Editar historias", "Mensajes", "Ubicaciones"]);
+    const review = demo.getByRole("region", { name: "Novedades de Instagram" });
+    await review.getByRole("button", { name: /Importar selección/ }).click();
+    await expect(review).toContainText("La selección no se ha importado");
+    await nav.getByRole("link", { name: "Editar historias" }).click();
+    await demo.getByRole("main").getByRole("link", { name: /Editar$/ }).first().click();
+    await expect(demo.getByRole("textbox", { name: "Título", exact: true })).toBeVisible();
+    const rows = demo.getByRole("list", { name: "Orden de las fotos" }).getByRole("listitem");
+    await expect(rows.nth(1)).toBeVisible();
+    const count = await rows.count();
+    const second = await rows.nth(1).getByRole("textbox").inputValue();
+    const remove = rows.first().getByRole("button", { name: "Quitar foto 1", exact: true });
+    await remove.press("Enter");
+    const prompt = demo.getByRole("dialog", { name: "¿Quitar la foto 1?" });
+    await expect(prompt).toContainText("La siguiente foto será la portada");
+    await demo.keyboard.press("Escape");
+    await expect(remove).toBeFocused();
+    await expect(rows).toHaveCount(count);
+    await remove.click();
+    await prompt.getByRole("button", { name: "Quitar foto" }).click();
+    await expect(rows).toHaveCount(count - 1);
+    await expect(rows.first().getByRole("textbox")).toHaveValue(second);
+    const save = demo.getByRole("button", { name: "Guardar cambios" });
+    await save.click();
+    const confirm = demo.getByRole("dialog", { name: "¿Guardar los cambios?" });
+    await confirm.getByRole("button", { name: "Cancelar" }).click();
+    await expect(close).toBeHidden();
+    await rows.first().getByRole("textbox").press("Enter");
+    await confirm.getByRole("button", { name: "Guardar cambios" }).click();
+    await close.click();
+    await demo.goto("/admin/ubicaciones");
+    await demo.locator("summary").first().click();
+    await demo.getByRole("button", { name: "Guardar ubicación" }).first().click();
+    await close.click();
+
+    const folder = path.join(directory, "messages");
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(folder, "1-private.json"), JSON.stringify({
+      id: randomUUID(), nombre: "Privado", email: "private@example.test", ruta: "Solo para el miembro",
+      mensaje: "Datos de prueba privados", createdAt: "2026-12-10T00:00:00Z",
+    }));
+    await demo.goto("/admin/mensajes");
+    await expect(demo.getByRole("article")).toContainText("elena@example.org");
+    await expect(demo.getByRole("main")).not.toContainText("Solo para el miembro");
+    await demo.getByText("Responder", { exact: true }).click();
+    await demo.getByLabel(/Respuesta para/).fill("Mensaje de ejemplo");
+    await demo.getByRole("button", { name: "Enviar respuesta" }).click();
+    await close.click();
+    await demo.getByRole("link", { name: "hola@libertyenruta.com" }).click();
+    await demo.getByRole("link", { name: /Senderos de Orihuela/ }).click();
+    await expect(demo.getByRole("article")).toContainText("marcos@example.org");
+    expect(requests).toEqual([]);
+
+    for (const action of ["stories", "stories/edit", "reply", "upload-approval", "instagram"]) {
+      const response = await demo.request.post(origin + "/api/admin/" + action, {
+        headers: { origin }, multipart: { action: "send" },
+      });
+      expect(response.status()).toBe(401);
+    }
+    expect((await demo.request.get(origin + "/api/admin/instagram")).status()).toBe(401);
+
+    await demo.setViewportSize({ width: 375, height: 812 });
+    await demo.goto("/contacto");
+    const avatar = demo.getByRole("banner").getByRole("link", { name: "Área de miembros" });
+    await expect(demo.getByRole("button", { name: "Abrir menú" })).toBeVisible();
+    await expect(avatar).toHaveCount(0);
+    await demo.setViewportSize({ width: 1440, height: 900 });
+    await expect(avatar).toHaveText("D");
+    await expect(avatar).toBeVisible();
+    await demo.setViewportSize({ width: 375, height: 812 });
+    await expect(avatar).toHaveCount(0);
+    await demo.getByRole("button", { name: "Abrir menú" }).click();
+    const menu = demo.getByRole("dialog", { name: "Menú principal" });
+    await expect(menu.getByRole("link", { name: "Acceder" })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Área de miembros" })).toHaveText("D");
+    await expect(menu.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+    await menu.getByRole("link", { name: "Área de miembros" }).click();
+    await expect(demo.getByRole("heading", { name: "Nueva historia" })).toBeVisible();
+    await demo.getByRole("button", { name: "Abrir menú" }).click();
+    await menu.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(demo).toHaveURL(origin + "/");
+    await demo.getByRole("button", { name: "Abrir menú" }).click();
+    await expect(menu.getByRole("link", { name: "Acceder" })).toBeVisible();
+    await expect(avatar).toHaveCount(0);
+  });
+});
+
+test("Acceder permite activar con un código y retira el correo invitado y la demo", async ({ page, browser, baseURL }) => {
+  const password = randomUUID();
+  await withDemo(browser, baseURL, async (demo, directory, origin, ADMIN_USERNAME) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/contacto");
-    const access = page.getByRole("banner").getByRole("link", { name: "Acceder" });
+    await page.goto(origin + "/contacto");
+    await page.getByRole("button", { name: "Abrir menú" }).click();
+    const access = page.getByRole("dialog", { name: "Menú principal" }).getByRole("link", { name: "Acceder" });
     await expect(access).toBeVisible();
     await expect(access).toHaveAttribute("href", "/admin");
     await access.click();
@@ -127,7 +248,7 @@ test("Acceder permite activar con un código y retira el correo invitado y la de
     await modal.getByRole("button", { name: "Enviar código" }).click();
     const code = modal.getByLabel("Código de activación");
     await expect(code).toBeFocused();
-    const mailbox = path.join(LIBERTY_DATA_DIR, "activation-code.txt");
+    const mailbox = path.join(directory, "activation-code.txt");
     const value = await readFile(mailbox, "utf8");
     await unlink(mailbox);
     expect(value).toMatch(/^\d{6}$/);
@@ -159,11 +280,5 @@ test("Acceder permite activar con un código y retira el correo invitado y la de
     await page.getByLabel("Contraseña").fill(password);
     await page.getByRole("button", { name: "Entrar" }).click();
     await expect(page.getByRole("button", { name: "Publicar historia" })).toBeVisible();
-  } finally {
-    await demo.close();
-    await writeFile(file, original, { mode: 0o600 });
-    await unlink(path.join(auth, "activation-codes.json")).catch(error => {
-      if (error.code !== "ENOENT") throw error;
-    });
-  }
+  });
 });

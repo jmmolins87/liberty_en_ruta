@@ -1,3 +1,4 @@
+import PhotoLocation from "@/components/PhotoLocation";
 import PlaceFields from "@/components/PlaceFields";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -66,13 +67,14 @@ export default function StoryFields({ reading, onReading }: Props) {
       <div className="grid gap-3">
         <label className={field}>Fotos
           <input
+            tabIndex={0}
             className={`${input} text-label-lg file:mr-3 file:text-primary file:font-semibold`}
             type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required
             aria-describedby="photo-tips" onChange={select}
           />
         </label>
         <p id="photo-tips" className="text-body-md text-on-surface-variant">
-          Elige hasta 10 fotos JPEG, PNG o WebP. La primera será la portada.
+          Elige una o varias fotos JPEG, PNG o WebP. La primera será la portada.
           Usaremos sus datos para preparar un borrador editable. Si superan los 4 MB en total, se comprimirán antes del envío.
         </p>
         {error && <p role="alert" className="text-error">{error}</p>}
@@ -81,20 +83,23 @@ export default function StoryFields({ reading, onReading }: Props) {
             <>
               <p>Revisa el texto, las descripciones y la ubicación antes de publicar. Puedes modificar cualquier campo.</p>
               {suggestions.usedGazetteer && <p>Localidad sugerida a partir del GPS con datos de{" "}
-                <a className="text-primary underline" href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>.
+                <a tabIndex={0} className="text-primary underline" href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>.
               </p>}
-              {suggestions.fields.latitude && <p>Las coordenadas se mostrarán en el mapa. Borra ambas para ocultarlas.</p>}
+              <p>El mapa será público. Revisa las coordenadas de la historia y las de cada foto. Borra los puntos que prefieras mantener en privado.</p>
             </>
           )}
         </div>
       </div>
       <StoryDetails defaults={suggestions?.fields} />
       {photos.map((photo, index) => (
-        <div key={photo.url} className="flex items-center gap-3">
-          <Image unoptimized src={photo.url} width={80} height={80} alt="" className="size-20 rounded-md object-cover" />
-          <label className={`${field} flex-1`}>Descripción de la foto {index + 1}
-            <input name="alt" {...editable(photo.id, suggestions?.descriptions[index])} className={input} required maxLength={250} />
-          </label>
+        <div key={photo.url} className="grid min-w-0 gap-1">
+          <div className="flex items-center gap-3">
+            <Image unoptimized src={photo.url} width={80} height={80} alt={index === 0 ? "Portada" : ""} className={`size-16 sm:size-20 shrink-0 rounded-lg object-cover ${index === 0 ? "outline-3 outline-offset-2 outline-secondary" : ""}`} />
+            <label className={`${field} flex-1`}>Descripción de la foto {index + 1}
+              <input name="alt" {...editable(photo.id, suggestions?.descriptions[index])} className={input} required maxLength={250} />
+            </label>
+          </div>
+          {!reading && <PhotoLocation number={index + 1} point={suggestions?.points[index]} />}
         </div>
       ))}
     </>
@@ -128,10 +133,10 @@ export function StoryDetails({ defaults, editing = false }: { defaults?: Details
       </PlaceFields>
       <div className="grid gap-5 sm:grid-cols-2">
         <label className={field}>Fecha de inicio
-          <input {...start} className={input} type="date" required={Boolean(end.value)} aria-describedby="date-help" />
+          <input tabIndex={0} {...start} className={input} type="date" required={Boolean(end.value)} aria-describedby="date-help" />
         </label>
         <label className={field}>Fecha de fin
-          <input {...end} className={input} type="date" required={Boolean(start.value)} min={start.value || undefined}
+          <input tabIndex={0} {...end} className={input} type="date" required={Boolean(start.value)} min={start.value || undefined}
             aria-invalid={reversed || undefined} aria-describedby={reversed ? "date-error" : "date-help"} />
         </label>
         <p id="date-help" className="sm:col-span-2 text-body-md text-on-surface-variant">

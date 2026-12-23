@@ -1,4 +1,4 @@
-import type { Story } from "@/lib/stories";
+import type { GeoPoint, Story } from "@/lib/stories";
 import type { LandingStory } from "@/lib/landing-stories";
 
 
@@ -17,7 +17,7 @@ export function storyDate({ startDate, endDate, publishedAt }: Pick<Story, "star
   return formatDate(startDate || publishedAt);
 }
 
-export function formatCoordinates(point: Story["coordinates"]) {
+export function formatCoordinates(point: GeoPoint | null) {
   if (!point) return undefined;
   const { latitude, longitude } = point;
   return `${Math.abs(latitude).toFixed(4)}° ${latitude < 0 ? "S" : "N"} · ${Math.abs(longitude).toFixed(4)}° ${longitude < 0 ? "O" : "E"}`;

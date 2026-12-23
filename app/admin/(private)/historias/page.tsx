@@ -3,12 +3,12 @@ import Image from "next/image";
 import EditStory from "@/components/EditStory";
 import { storyDate } from "@/content/instagram";
 import { getStories, storyVersion } from "@/lib/stories";
-import { requireMember } from "../session";
+import { requirePanelRole } from "../session";
 
 export const metadata = { title: "Editar historias — Liberty en ruta" };
 
 export default async function Stories({ searchParams }: PageProps<"/admin/historias">) {
-  await requireMember();
+  await requirePanelRole();
   const params = await searchParams;
   const stories = await getStories().catch(() => null);
   if (!stories) return <p role="alert" className="mt-6">No se han podido cargar las historias. Inténtalo de nuevo.</p>;
@@ -23,11 +23,11 @@ export default async function Stories({ searchParams }: PageProps<"/admin/histor
       <h1 className="font-headline text-headline-lg">Editar historias</h1>
       {params.editar && <p role="alert" className="text-error">No se ha encontrado esa historia.</p>}
       {saved && <p role="status" className="rounded-lg bg-secondary-container p-4 text-on-secondary-container">
-        Cambios guardados en «{saved.title}». <a className="underline" href={"/historias/" + saved.slug}>Ver historia</a>
+        Cambios guardados en «{saved.title}». <a tabIndex={0} className="underline" href={"/historias/" + saved.slug}>Ver historia</a>
       </p>}
       {!stories.length && <p>Aún no hay historias publicadas.</p>}
       {stories.map(story => (
-        <Link key={story.slug} href={"/admin/historias?editar=" + story.slug} prefetch={false}
+        <Link tabIndex={0} key={story.slug} href={"/admin/historias?editar=" + story.slug} prefetch={false}
           className="flex items-center gap-4 rounded-xl bg-surface-container-lowest border border-outline-variant p-4 hover:border-primary">
           <Image unoptimized src={story.photos[0].url} width={80} height={80} alt="" className="size-16 sm:size-20 shrink-0 rounded-lg object-cover" />
           <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">

@@ -51,7 +51,8 @@ export async function requestCode(request: NextRequest, config: MailConfig, form
   const count = form.get("count");
   const action = form.get("operation");
   if (typeof fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(fingerprint) ||
-      typeof count !== "string" || !/^(?:[1-9]|10)$/.test(count) || (action !== "create" && action !== "edit" && action !== "import")) {
+      typeof count !== "string" || !/^[1-9]\d*$/.test(count) || !Number.isSafeInteger(Number(count)) ||
+      (action === "import" && Number(count) > 10) || (action !== "create" && action !== "edit" && action !== "import")) {
     return adminResponse(400, "Revisa las fotos seleccionadas.");
   }
   const { approval, save } = await current();

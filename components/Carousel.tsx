@@ -2,7 +2,7 @@
 
 import { typography } from "@/components/typography";
 import { useEffect, useRef, type ReactNode } from "react";
-import Image from "next/image";
+import Photo from "@/components/Photo";
 import type { LandingStory } from "@/lib/landing-stories";
 import CarouselControls from "@/components/CarouselControls";
 import { mountCarousel, photoCounter } from "@/components/carousel-navigation";
@@ -29,7 +29,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
             Última historia
           </h2>
           <p className="font-body text-body-md text-on-surface-variant max-w-prose" {...typography("body-md")}>
-            {total > 1 && "Usa los puntos para cambiar de foto. "}Pulsa en la fotografía para abrir el álbum completo.
+            {total > 1 && "Desliza la foto o usa los puntos para cambiarla. "}Pulsa en la fotografía para abrir el álbum completo.
           </p>
         </div>
         <span id="carousel-counter" aria-live="polite" aria-atomic="true" className="font-mono text-mono-sm text-primary tabular-nums shrink-0" {...typography("mono-sm")}>
@@ -45,10 +45,11 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
         className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-lg"
       >
         <a
+          tabIndex={0}
           href={`/historias/${story.slug}`}
           className="group grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center rounded-lg [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          <div className="lg:col-span-7 relative aspect-[16/10] rounded-lg overflow-hidden bg-surface-container">
+          <div data-swipe-photos className="lg:col-span-7 relative aspect-[16/10] rounded-lg overflow-hidden bg-surface-container touch-pan-y touch-pinch-zoom">
             {photos.map((photo, i) => (
               <div
                 key={i}
@@ -59,7 +60,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
                 hidden={i !== 0}
                 className="absolute inset-0"
               >
-                <Image
+                <Photo
                   src={photo.url}
                   alt={photo.alt}
                   unoptimized={photo.url.startsWith("https://lh3.googleusercontent.com/")}

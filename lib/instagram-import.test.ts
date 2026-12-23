@@ -25,6 +25,7 @@ const timestamp = "2026-12-20T08:30:00+0000";
 const image = (id: string) => ({ id, timestamp, media_type: "IMAGE", media_url: "https://scontent.cdninstagram.com/" + id });
 let cookie: string;
 let caption: string;
+let album: ReturnType<typeof image>[];
 let username: string;
 
 beforeEach(async () => {
@@ -32,6 +33,7 @@ beforeEach(async () => {
   photos.length = 0;
   username = "Liberty_en_ruta";
   caption = "Pasamos por el puerto.";
+  album = [image("23"), image("24")];
   const user = memberEmail;
   const password = testPassword;
   vi.stubEnv("NODE_ENV", "production");
@@ -80,7 +82,7 @@ beforeEach(async () => {
     ], paging: { next: "https://other.test/", cursors: { after: "more" } } });
     return Response.json({ data: [
       { id: "22", timestamp, caption, media_type: "CAROUSEL_ALBUM", permalink: "https://www.instagram.com/p/Nueva/",
-        children: { data: [image("23"), image("24")] } },
+        children: { data: album } },
     ] });
   });
   await provision();
@@ -104,6 +106,17 @@ async function submit(keys: string[], confirmed = true, source = origin) {
   if (confirmed) await approve(request, body, "import");
   return POST(request);
 }
+
+it("importa todas las imágenes de un álbum completo de más de diez fotos", async () => {
+  album = Array.from({ length: 12 }, (_, i) => image(String(30 + i)));
+  const { items } = await preview();
+  const post = items.find((item: { kind: string }) => item.kind === "Publicación");
+  expect(post?.images).toEqual(album.map(item => item.media_url));
+  expect(await (await submit([post.key])).json()).toEqual({ saved: [post.key] });
+  const saved = (await getStories()).find(item => item.source === "https://www.instagram.com/p/Nueva/");
+  expect(saved?.photos).toHaveLength(album.length);
+  expect(photos).toEqual(album.map(item => "/" + item.id));
+});
 
 it("revisa sin escribir y solo importa las imágenes confirmadas, una vez y en orden", async () => {
   const { items, skipped } = await preview();

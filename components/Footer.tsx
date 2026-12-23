@@ -1,3 +1,4 @@
+import { CookieSettings } from "@/components/CookiePreferences";
 import { typography } from "@/components/typography";
 import logo from "@/resources/stitch_visual_storytelling_landing_page/captura_de_pantalla_2026_12_17_a_las_20_dd1d0e.png/screen.png";
 import Image from "next/image";
@@ -5,7 +6,7 @@ import Image from "next/image";
 export default function Footer() {
   return (
     <footer className="bg-surface-container-lowest border-t border-outline-variant">
-      <div className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-xl flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+      <div className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-gutter-xl pb-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-md">
           <Image
             src={logo}
@@ -19,10 +20,16 @@ export default function Footer() {
           </p>
         </div>
         <div className="flex items-center gap-gutter-md">
-          <a href="https://www.instagram.com/liberty_en_ruta/" rel="noreferrer" className="font-mono text-mono-sm text-primary hover:underline" {...typography("mono-sm")}>
+          <a tabIndex={0} href="https://www.instagram.com/liberty_en_ruta/" rel="noreferrer" className="font-mono text-mono-sm text-primary hover:underline" {...typography("mono-sm")}>
             @Liberty_en_ruta
           </a>
         </div>
+      </div>
+      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-center gap-x-5 border-t border-outline-variant px-gutter-md py-3 text-label-lg text-primary">
+        <a tabIndex={0} className="inline-flex min-h-11 items-center hover:underline" href="/aviso-legal">Aviso legal</a>
+        <a tabIndex={0} className="inline-flex min-h-11 items-center hover:underline" href="/privacidad">Política de privacidad</a>
+        <a tabIndex={0} className="inline-flex min-h-11 items-center hover:underline" href="/cookies">Política de cookies</a>
+        <CookieSettings />
       </div>
     </footer>
   );

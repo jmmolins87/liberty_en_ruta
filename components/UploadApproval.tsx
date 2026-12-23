@@ -92,12 +92,12 @@ function CodeDialog({ pending, finish }: { pending: Pending & { id: string }; fi
         </label>
         {error && <p role="alert" className="text-error">{error}</p>}
         {resent && <p role="status">Te hemos enviado un código nuevo.</p>}
-        <button disabled={busy} className="rounded-full bg-primary px-6 py-3 text-label-lg text-on-primary">
+        <button tabIndex={0} disabled={busy} className="rounded-full bg-primary px-6 py-3 text-label-lg text-on-primary">
           {busy ? "Verificando…" : "Aprobar y subir"}
         </button>
         <div className="flex flex-wrap justify-between gap-3 text-primary text-label-lg">
-          <button type="button" disabled={busy} className="py-3" onClick={() => finish(null)}>Cancelar</button>
-          <button value="resend" formNoValidate disabled={busy} className="py-3">Reenviar código</button>
+          <button tabIndex={0} type="button" disabled={busy} className="py-3" onClick={() => finish(null)}>Cancelar</button>
+          <button tabIndex={0} value="resend" formNoValidate disabled={busy} className="py-3">Reenviar código</button>
         </div>
       </form>
     </dialog>

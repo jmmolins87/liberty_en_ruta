@@ -64,3 +64,9 @@ it("protege los datos si falla la escritura", async () => {
   vi.mocked(submitDraft).mockRejectedValueOnce(new Error(contact.email));
   expect(await submitStoryForm(null, proposal())).toEqual({ error: "Error al enviar. Inténtalo de nuevo." });
 });
+
+it("no guarda una consulta sin la verificación de reCAPTCHA", async () => {
+  vi.stubEnv("RECAPTCHA_SITE_KEY", "local-test");
+  expect(await submitStoryForm(null, proposal())).toHaveProperty("error", expect.stringContaining("reCAPTCHA"));
+  expect(submitDraft).not.toHaveBeenCalled();
+});
