@@ -78,7 +78,7 @@ export default function ActivationForm({ onReturn }: { onReturn: () => void }) {
               }}>Sí, entrar y conectar Instagram</a>
               <a tabIndex={0} href="/admin" className="inline-flex min-h-11 items-center justify-center text-label-lg text-primary underline" onClick={() => {
                 try { window.localStorage.removeItem("liberty-instagram-connect"); } catch { /* Sin almacenamiento local. */ }
-              }}>Ahora no</a>
+              }}>Iniciar sesión</a>
             </div>
           </>
         ) : (
