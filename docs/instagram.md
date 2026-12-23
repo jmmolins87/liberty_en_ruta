@@ -22,16 +22,32 @@ Con la cuenta conectada:
 ## Configuración previa única
 
 Meta exige una app propia; una web no puede crearla ni obtener su secreto sin
-una cuenta de desarrollador. En Meta for Developers hay que crear una app de
-tipo Business, añadir Instagram API with Instagram Login y registrar esta URI
-de redirección exacta:
+una cuenta de desarrollador. Mientras falte, el panel muestra
+«La sincronización con Instagram está pendiente de configurar» con un botón
+**Configurar ahora** que despliega estos mismos pasos:
 
-`https://www.libertyenruta.com/api/admin/instagram/connect`
+1. En [Meta for Developers](https://developers.facebook.com/apps/) crear una
+   app de tipo Business y añadir Instagram API with Instagram Login.
+2. Registrar esta URI de redirección exacta:
 
-Después se configuran en Vercel Production, una sola vez:
+   `https://www.libertyenruta.com/api/admin/instagram/connect`
 
-- `INSTAGRAM_APP_ID`: Instagram App ID de la app.
-- `INSTAGRAM_APP_SECRET`: Instagram App Secret de la app.
+   La autorización pedirá `instagram_business_basic` e
+   `instagram_business_content_publish`. Si la app sigue en modo desarrollo,
+   añadir `@liberty_en_ruta` como cuenta de prueba de Instagram y aceptar la
+   invitación desde esa cuenta.
+3. Copiar el Instagram App ID y el Instagram App Secret de la app. El secreto
+   no se comparte por chat ni por correo: se pega solo en Vercel.
+4. En Vercel, proyecto `liberty-en-ruta`, Environment Variables, crear en
+   Production, una sola vez:
+
+   - `INSTAGRAM_APP_ID`: Instagram App ID de la app.
+   - `INSTAGRAM_APP_SECRET`: Instagram App Secret de la app.
+5. Redesplegar Production: las variables nuevas no entran en vigor hasta el
+   redespliegue.
+6. Volver al panel y pulsar «Comprobar de nuevo». El aviso cambiará por el
+   botón «Aceptar y conectar Instagram»; autorizar exactamente
+   `@liberty_en_ruta`. Conectar no publica nada.
 
 No hace falta configurar `INSTAGRAM_ACCESS_TOKEN`: ese valor queda solo como
 compatibilidad opcional. El token de la cuenta lo obtiene y renueva la web
