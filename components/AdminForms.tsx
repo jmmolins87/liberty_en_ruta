@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { addRecaptcha, RecaptchaNotice } from "@/components/Recaptcha";
 import ActivationForm from "@/components/ActivationForm";
+import PasswordInput from "@/components/PasswordInput";
 import RecoveryForm from "@/components/RecoveryForm";
 import { useUploadApproval } from "@/components/UploadApproval";
 import InstagramReview from "@/components/InstagramReview";
@@ -102,7 +103,7 @@ export function AdminLogin({ enabled, recovery, canActivate, siteKey }: { siteKe
             if (ready && !busy && !event.repeat) event.currentTarget.requestSubmit();
           }}>
           <label className={field}>Usuario<input ref={username} tabIndex={0} disabled={!ready} className={input} name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" /></label>
-          <label className={field}>Contraseña<input tabIndex={0} disabled={!ready} className={input} type="password" name="password" required autoComplete="current-password" enterKeyHint="go" /></label>
+          <label className={field}>Contraseña<PasswordInput tabIndex={0} disabled={!ready} className={input} name="password" required autoComplete="current-password" enterKeyHint="go" /></label>
           {message && <p role="alert" className="text-error">{message}</p>}
           <button tabIndex={0} type="submit" className={action} disabled={!ready || busy}>{busy ? "Entrando…" : "Entrar"}</button>
           {siteKey && <RecaptchaNotice />}
