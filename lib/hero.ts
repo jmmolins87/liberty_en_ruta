@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { list, put } from "@vercel/blob";
+import { connection } from "next/server";
 import { z } from "zod";
 import { preparePhoto, type PhotoMetadata } from "@/lib/image";
 import { localData } from "@/lib/storage";
@@ -40,7 +41,10 @@ const record = z.object({
 
 async function readRecord(): Promise<HeroImage | null> {
   try {
+    // Blob listing uses the current time internally: defer to request time
+    // so prerendering home/portada never fails in Vercel builds.
     if (process.env.BLOB_READ_WRITE_TOKEN) {
+      await connection();
       const { blobs } = await list({ prefix: "site/hero-", limit: 100 });
       const latest = blobs.filter(b => b.pathname.endsWith(".json"))
         .sort((a, b) => b.pathname.localeCompare(a.pathname))[0];
