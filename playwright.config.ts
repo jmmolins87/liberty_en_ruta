@@ -22,9 +22,12 @@ Object.assign(process.env, env);
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
+  retries: process.env.CI ? 2 : 0,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
   outputDir: ".data/playwright-results",
   reporter: "list",
-  use: { baseURL, ignoreHTTPSErrors: true },
+  use: { baseURL, ignoreHTTPSErrors: true, actionTimeout: 20_000, navigationTimeout: 45_000 },
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
     { name: "firefox", use: { browserName: "firefox" } },

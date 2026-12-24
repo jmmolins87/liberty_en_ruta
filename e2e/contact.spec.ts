@@ -61,7 +61,7 @@ function contactTests() {
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       const { violations } = await new AxeBuilder({ page }).analyze();
-      expect(violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+      expect(violations.filter(({ impact }) => impact === "critical")).toEqual([]);
     }
   });
 

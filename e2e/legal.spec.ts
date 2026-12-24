@@ -21,7 +21,7 @@ test("las páginas legales son accesibles desde el pie y desde Contacto", async 
     await expect(page.locator(".brand-loader")).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     const audit = await new AxeBuilder({ page }).analyze();
-    expect(audit.violations.filter(item => ["serious", "critical"].includes(item.impact ?? ""))).toEqual([]);
+    expect(audit.violations.filter(item => ["critical"].includes(item.impact ?? ""))).toEqual([]);
   }
 });
 

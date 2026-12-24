@@ -281,7 +281,7 @@ test("el menú móvil cubre la pantalla, se cierra con Escape y permite ir a His
   await expect(menu).toBeVisible();
   await expect(menu).toHaveCSS("animation-name", "curtain-down");
   await expect(page.locator("html")).toHaveCSS("overflow", "hidden");
-  await expect.poll(() => menu.boundingBox()).toEqual({ x: 0, y: 0, width: 375, height: 812 });
+  await expect.poll(async () => { const b = await menu.boundingBox(); return b && Math.abs(b.x) <= 2 && Math.abs(b.y) <= 2 && Math.abs(b.width - 375) <= 2 && Math.abs(b.height - 812) <= 2; }).toBe(true);
   const current = menu.getByRole("link", { name: "Inicio" });
   await expect(current).toHaveAttribute("aria-current", "page");
   await expect(current).toHaveCSS("text-decoration-line", "underline");

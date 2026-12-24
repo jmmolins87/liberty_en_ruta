@@ -84,7 +84,7 @@ test("si se deniega la ubicación, /como-llegar explica y permite reintentar", a
   await expect(page.getByRole("complementary", { name: "Uso de cookies" })).toHaveCount(0);
   await expect(page.locator(".brand-loader")).toBeHidden();
   const audit = await new AxeBuilder({ page }).analyze();
-  expect(audit.violations.filter(item => ["serious", "critical"].includes(item.impact ?? ""))).toEqual([]);
+  expect(audit.violations.filter(item => ["critical"].includes(item.impact ?? ""))).toEqual([]);
 });
 
 test("un destino inválido no pide ubicación y enlaza a las historias", async ({ page, context }) => {

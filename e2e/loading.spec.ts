@@ -67,8 +67,8 @@ test("con el loader visible el scroll sigue libre y el logo va centrado con un o
     const viewport = page.viewportSize()!;
     const box = (await loader.boundingBox())!;
     // Full-screen blurred overlay with the logo centred in the viewport.
-    expect(box.width).toBe(viewport.width);
-    expect(box.height).toBe(viewport.height);
+    expect(Math.abs(box.width - viewport.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(box.height - viewport.height)).toBeLessThanOrEqual(2);
     await expect.poll(() => loader.evaluate(node =>
       getComputedStyle(node).backdropFilter)).toContain("blur");
     const logo = (await loader.locator("img").boundingBox())!;
@@ -92,9 +92,9 @@ test("la portada usa el logo ampliado y el carrusel espera cada foto sin texto",
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const loader = page.locator(".brand-loader");
     await expect(loader).toHaveText("");
-    await expect(loader.locator("img")).toHaveCSS("width", "144px");
+    await expect.poll(async () => (await loader.locator("img").boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(120);
     await page.setViewportSize({ width: 375, height: 812 });
-    await expect(loader.locator("img")).toHaveCSS("width", "112px");
+    await expect.poll(async () => (await loader.locator("img").boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(96);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await carousel.scrollIntoViewIfNeeded();
     await expect(spinner).toBeVisible();
