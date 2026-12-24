@@ -19,7 +19,7 @@ export default async function PortadaPage({ searchParams }: { searchParams: Prom
       {params.guardado && <p role="status" className="mb-gutter-md rounded-lg bg-secondary-container px-4 py-3 text-on-secondary-container">Foto de portada guardada.</p>}
       <figure className="mb-gutter-xl rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
         <Image src={hero.url} alt={hero.alt} width={hero.width} height={hero.height} unoptimized
-          className="w-full h-[60svh] max-w-full object-contain bg-surface-container rounded-lg" />
+          className="mx-auto w-auto max-w-full h-auto max-h-[60svh] object-contain rounded-lg" />
         <figcaption className="mt-gutter-sm text-label-lg">
           {hero.caption || hero.alt}
           <span className="block font-mono text-mono-sm text-on-surface-variant">
@@ -48,7 +48,7 @@ export default async function PortadaPage({ searchParams }: { searchParams: Prom
           {photos.map(photo => (
             <label key={photo.url} className="grid gap-2 cursor-pointer">
               <Image src={photo.url} alt={photo.alt} width={photo.width} height={photo.height} unoptimized
-                className="w-full h-32 object-contain bg-surface-container rounded-lg" />
+                className="mx-auto w-auto max-w-full h-auto max-h-32 object-contain rounded-lg" />
               <span className="flex items-start gap-2 text-label-sm">
                 <input type="radio" name="selected" value={photo.url} className="mt-1" />
                 <span>{photo.story} · {photo.width} × {photo.height}</span>

@@ -12,6 +12,8 @@ export type LandingStory = {
   dateLabel?: string;
   image: string;
   alt: string;
+  imageWidth?: number;
+  imageHeight?: number;
   photoCount: number;
   coordinates?: string;
 };

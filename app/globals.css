@@ -262,6 +262,10 @@
   visibility: hidden;
 }
 
+.brand-loader[data-visible="true"] {
+  visibility: visible;
+}
+
 body:has([data-brand-loading]:not([hidden] *)) > .brand-loader {
   visibility: visible;
   animation: brand-loader-start 1ms;

@@ -35,6 +35,8 @@ export function storyCovers(publications: Story[]): LandingStory[] {
     coordinates: formatCoordinates(post.coordinates),
     image: post.photos[0].url,
     alt: post.photos[0].alt,
+    imageWidth: post.photos[0].width,
+    imageHeight: post.photos[0].height,
     photoCount: post.photos.length,
   }));
 }

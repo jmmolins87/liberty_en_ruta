@@ -10,6 +10,8 @@ export default defineConfig({
     restoreMocks: true,
     coverage: {
       provider: "v8",
+      // Versioned photo data (base64), not logic.
+      exclude: ["lib/instagram-navidad-photo.ts"],
       thresholds: { lines: 80, functions: 70, branches: 70, statements: 80 },
     },
   },

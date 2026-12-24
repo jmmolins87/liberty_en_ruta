@@ -7,13 +7,13 @@ import Photo from "@/components/Photo";
 export default function FeaturedSnapshot({ story }: { story: LandingStory }) {
   return (
     <a tabIndex={0} href={`/historias/${story.slug}`} className="group [overflow-wrap:anywhere] bg-surface-container-lowest hover:border-primary rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
-      <div className="relative rounded-lg overflow-hidden bg-surface-container-low">
+      <div className="relative flex justify-center rounded-lg overflow-hidden">
         <Photo
           src={story.image}
           alt={story.alt}
-          className="w-full h-72 max-w-full object-contain bg-surface-container"
-          width={1600}
-          height={1200}
+          className="mx-auto w-auto max-w-full h-auto max-h-72 object-contain"
+          width={story.imageWidth ?? 1600}
+          height={story.imageHeight ?? 1200}
           sizes="(max-width: 768px) 100vw, 50vw"
           preload
           fetchPriority="high"

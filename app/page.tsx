@@ -1,5 +1,4 @@
 import { CookieNotice } from "@/components/CookiePreferences";
-import BrandLoader from "@/components/BrandLoader";
 import { getStories } from "@/lib/stories";
 import { storyCovers } from "@/content/instagram";
 import Link from "next/link";
@@ -32,7 +31,7 @@ const loadStories = cache(async () => {
     const catalog = await getStories();
     return {
       stories: storyCovers(catalog),
-      latestPhotos: catalog[0]?.photos.map(({ url, alt }) => ({ url, alt })) ?? [],
+      latestPhotos: catalog[0]?.photos.map(({ url, alt, width, height }) => ({ url, alt, width, height })) ?? [],
       photos: catalog.reduce((sum, story) => sum + story.photos.length, 0),
     };
   } catch {
@@ -95,7 +94,7 @@ export default function Home() {
             </Suspense>
           }
           snapshot={
-            <Suspense fallback={<div className="grid aspect-square place-items-center rounded-xl bg-surface-container-low"><BrandLoader label="Cargando historias…" /></div>}>
+            <Suspense fallback={<div aria-hidden="true" className="rounded-xl bg-surface-container-low min-h-72" />}>
               <Snapshot />
             </Suspense>
           }

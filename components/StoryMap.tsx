@@ -49,10 +49,6 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
         className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
         Cómo llegar{" "}<span className="sr-only">a {label} (abre en otra pestaña)</span>
       </a>
-      <a tabIndex={0} href={directionsUrl(destination)} target="_blank" rel="noopener noreferrer"
-        className="inline-flex min-h-11 items-center text-primary underline">
-        Abrir solo el destino<span className="sr-only"> en Google Maps, sin compartir tu ubicación (abre en otra pestaña)</span>
-      </a>
     </span>
   );
 
@@ -73,7 +69,7 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
             <h2 id="map-title" className="font-headline text-title-lg [overflow-wrap:anywhere]">Mapa de {place}</h2>
             <button tabIndex={0} type="button" className="min-h-11 shrink-0 px-3 text-primary text-label-lg" onClick={() => dialog.current?.close()}>Cerrar mapa</button>
             <p id="directions-privacy" className="w-full text-body-md text-on-surface-variant">
-              «Cómo llegar» abre otra pestaña de esta web que te pedirá tu ubicación allí para preparar la ruta en Google Maps. No la guardamos. Si prefieres no compartirla, usa «Abrir solo el destino».
+              «Cómo llegar» abre otra pestaña de esta web que te pedirá tu ubicación allí para preparar la ruta en Google Maps. No la guardamos. Si no das permiso, esa pestaña abrirá igualmente la ruta solo con el destino.
             </p>
           </div>
           {open && !mapsAllowed ? (

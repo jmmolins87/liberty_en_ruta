@@ -41,7 +41,7 @@ it("«Cómo llegar» enlaza en otra pestaña a /como-llegar sin pedir ubicación
   expect(view.queryByRole("button", { name: /Cómo llegar/, hidden: true })).toBeNull();
 });
 
-it("cada punto del álbum enlaza a su propio destino y se mantiene «Abrir solo el destino»", () => {
+it("cada punto del álbum enlaza a su propio destino sin enlace directo", () => {
   const getCurrentPosition = vi.fn();
   Object.defineProperty(navigator, "geolocation", {
     configurable: true,
@@ -62,8 +62,6 @@ it("cada punto del álbum enlaza a su propio destino y se mantiene «Abrir solo 
     ["40.55", "Orihuela del Tremedal · Foto 1", "_blank"],
     ["40.56", "Orihuela del Tremedal · Foto 2", "_blank"],
   ]);
-  const direct = view.getAllByRole("link", { name: /Abrir solo el destino/, hidden: true });
-  expect(direct).toHaveLength(2);
-  expect(new URL(direct[0].getAttribute("href")!).searchParams.has("origin")).toBe(false);
+  expect(view.queryByRole("link", { name: /Abrir solo el destino/, hidden: true })).toBeNull();
   expect(getCurrentPosition).not.toHaveBeenCalled();
 });

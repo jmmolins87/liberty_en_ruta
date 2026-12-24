@@ -9,7 +9,7 @@ import { mountCarousel, photoCounter } from "@/components/carousel-navigation";
 
 type CarouselProps = {
   story: LandingStory;
-  photos: { url: string; alt: string }[];
+  photos: { url: string; alt: string; width?: number; height?: number }[];
   children: ReactNode;
 };
 
@@ -58,16 +58,16 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
                 aria-label={`Foto ${i + 1} de ${total}: ${photo.alt}`}
                 data-slide-index={i}
                 hidden={i !== 0}
-                className="relative h-[48svh] lg:h-[58svh]"
+                className="relative flex items-center justify-center"
               >
                 <Photo
                   src={photo.url}
                   alt={photo.alt}
                   unoptimized={photo.url.startsWith("https://lh3.googleusercontent.com/")}
-                  className="w-full h-full max-w-full object-contain bg-surface-container"
+                  className="mx-auto w-auto max-w-full h-auto max-h-[48svh] lg:max-h-[58svh] object-contain"
                   loading="lazy"
-                  width={1600}
-                  height={1200}
+                  width={photo.width ?? 1600}
+                  height={photo.height ?? 1200}
                   sizes="(max-width: 768px) 100vw, 50vw"
                 />
               </div>
