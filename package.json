@@ -23,7 +23,7 @@
     "test:all": "pnpm lint && pnpm typecheck && pnpm test:unit --coverage && pnpm build && pnpm test:e2e"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.21",
+    "@hookform/resolvers": "^7.0.24",
     "@vercel/blob": "^2.9.0",
     "cities.json": "1.1.67",
     "exifreader": "4.58.0",
