@@ -63,12 +63,12 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
         setOpen(false);
         trigger.current?.focus({ preventScroll: true });
       }} onClick={event => { if (event.currentTarget === event.target) dialog.current?.close(); }}
-        className="m-auto h-[94dvh] max-h-none w-[96vw] max-w-none rounded-xl bg-surface-container-lowest text-on-surface backdrop:bg-black/45 backdrop:backdrop-blur-md">
+        className="m-auto h-[97dvh] max-h-none w-[96vw] max-w-none rounded-xl bg-surface-container-lowest text-on-surface backdrop:bg-black/45 backdrop:backdrop-blur-md">
         <div className="grid h-full grid-rows-[auto_minmax(8rem,1fr)_auto]">
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
             <h2 id="map-title" className="font-headline text-title-lg [overflow-wrap:anywhere]">Mapa de {place}</h2>
             <button tabIndex={0} type="button" className="min-h-11 shrink-0 px-3 text-primary text-label-lg" onClick={() => dialog.current?.close()}>Cerrar mapa</button>
-            <p id="directions-privacy" className="w-full text-body-md text-on-surface-variant">
+            <p id="directions-privacy" className="w-full text-body-sm text-on-surface-variant">
               «Cómo llegar» abre otra pestaña de esta web que te pedirá tu ubicación allí para preparar la ruta en Google Maps. No la guardamos. Si no das permiso, esa pestaña te explicará cómo activarlo y reintentar.
             </p>
           </div>

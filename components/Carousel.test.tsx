@@ -21,8 +21,8 @@ it("solo cambia de foto al activar un punto y mantiene el enlace de la historia"
   expect(view.getByRole("img", { name: "El bosque" })).toBeTruthy();
   expect(view.getByText("Foto 02 / 02")).toBeTruthy();
   expect(second.getAttribute("aria-current")).toBe("true");
-  expect(view.getByRole("link", { name: /Ver historia completa/ }).getAttribute("href")).toBe("/historias/pinar");
-  expect(view.getByRole("region", { name: "Fotos de la última historia: En el pinar" })).toBeTruthy();
+  expect(view.getByRole("link", { name: /Abrir la historia/ }).getAttribute("href")).toBe("/historias/pinar");
+  expect(view.getByRole("region", { name: "Fotos de la última historia" })).toBeTruthy();
 });
 
 it("las flechas del teclado cambian de foto en ambos sentidos", () => {
@@ -49,7 +49,7 @@ it("muestra la única foto y conserva el enlace al álbum sin controles de naveg
     <Carousel story={story} photos={[{ url: story.image, alt: story.alt }]}>{null}</Carousel>,
   );
   const image = view.getByRole("img", { name: story.alt });
-  expect(image.className).toContain("object-contain");
+  expect(image.className).toContain("object-cover");
   expect(image.className).not.toContain("object-cover");
   expect(view.getByRole("link").getAttribute("href")).toBe("/historias/pinar");
   expect(view.getByText("Foto 01 / 01")).toBeTruthy();

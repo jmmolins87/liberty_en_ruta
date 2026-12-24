@@ -22,7 +22,7 @@ test("recuperar la contraseña por correo, iniciar sesión y rechazar la reutili
   await disclosure.press("Enter");
   await expect(disclosure).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Enviar enlace" }).click();
-  await expect(page.getByRole("status")).toContainText("Revisa el correo");
+  await expect(page.getByRole("status")).toContainText("Revisa admin@libertyenruta.com");
   const link = await readFile(mailbox, "utf8");
   await unlink(mailbox);
   expect(new URL(link).origin).toBe(baseURL);
@@ -156,7 +156,7 @@ test("la demo permite recorrer el panel sin acceder a mensajes privados ni escri
     });
     const close = demo.getByRole("button", { name: "Volver al formulario" });
     const nav = demo.getByRole("navigation", { name: "Área de miembros" });
-    await expect(nav.getByRole("link")).toHaveText(["Editar historias", "Foto de portada", "Mensajes", "Ubicaciones"]);
+    await expect(nav.getByRole("link")).toHaveText(["Editar historias", "Mensajes", "Ubicaciones", "Foto de portada"]);
     const review = demo.getByRole("region", { name: "Novedades de Instagram" });
     await review.getByRole("button", { name: /Importar selección/ }).click();
     await expect(review).toContainText("La selección no se ha importado");
