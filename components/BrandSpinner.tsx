@@ -1,7 +1,7 @@
 import Image from "next/image";
 import logo from "@/resources/liberty.png";
 
-export const minimumDuration = 500;
+export const minimumDuration = 1200;
 
 export default function BrandSpinner() {
   return (

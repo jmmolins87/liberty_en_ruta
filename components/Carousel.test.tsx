@@ -50,7 +50,6 @@ it("muestra la única foto y conserva el enlace al álbum sin controles de naveg
   );
   const image = view.getByRole("img", { name: story.alt });
   expect(image.className).toContain("object-cover");
-  expect(image.className).not.toContain("object-cover");
   expect(view.getByRole("link").getAttribute("href")).toBe("/historias/pinar");
   expect(view.getByText("Foto 01 / 01")).toBeTruthy();
   expect(view.queryByRole("slider")).toBeNull();

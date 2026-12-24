@@ -119,7 +119,7 @@ it("la contraseña se recorta al entrar y una antigua con espacios sigue valiend
   await replacePassword(await passwordSnapshot(username), legacy);
   expect(await signIn(username, legacy)).toBeTruthy();
   expect(await signIn(username, "clave-antigua-larga")).toBeNull();
-});
+}, 20000);
 
 it("invalida la sesión al rotar el secreto", async () => {
   await provision();

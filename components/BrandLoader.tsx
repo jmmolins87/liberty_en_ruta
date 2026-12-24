@@ -38,7 +38,7 @@ export function BrandOverlay() {
           The inline script above intentionally sets data-visible before
           hydration so the loader can appear during the initial document
           load; suppressHydrationWarning covers only that attribute. */}
-      <div aria-hidden="true" suppressHydrationWarning className="brand-loader pointer-events-none fixed right-3 bottom-3 z-[100] origin-bottom-right scale-50 text-primary">
+      <div aria-hidden="true" suppressHydrationWarning className="brand-loader pointer-events-none fixed right-3 bottom-3 z-[100] origin-bottom-right scale-75 text-primary">
         <BrandSpinner />
       </div>
       <script dangerouslySetInnerHTML={{ __html: keepVisible }} />
