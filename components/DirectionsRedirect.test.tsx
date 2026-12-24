@@ -16,8 +16,8 @@ function stubGeolocation(value: unknown) {
 
 it("pide la ubicación al cargar, muestra el estado y redirige con origen y destino", () => {
   let succeed!: PositionCallback;
-  const getCurrentPosition = vi.fn(
-    (success: PositionCallback) => {
+  const getCurrentPosition = vi.fn<(success: PositionCallback, error?: PositionErrorCallback, options?: PositionOptions) => void>(
+    success => {
       succeed = success;
     },
   );

@@ -8,7 +8,7 @@ it("acepta un destino válido y recorta el nombre", () => {
     .toEqual({ latitude: -90, longitude: 180, name: "Extremo" });
 });
 
-it.each([
+const invalidDestinations: [Record<string, string | string[] | undefined>, string][] = [
   [{ lng: "-1.65", nombre: "X" }, "sin latitud"],
   [{ lat: "40.55", nombre: "X" }, "sin longitud"],
   [{ lat: "40.55", lng: "-1.65" }, "sin nombre"],
@@ -21,7 +21,9 @@ it.each([
   [{ lat: ["40.55", "41"], lng: "0", nombre: "X" }, "latitud repetida"],
   [{ lat: "40.55", lng: "-1.65", nombre: "   " }, "nombre vacío"],
   [{ lat: "40.55", lng: "-1.65", nombre: "x".repeat(121) }, "nombre demasiado largo"],
-])("rechaza el destino inválido: %s", (params: Record<string, string | string[] | undefined>) => {
+];
+
+it.each(invalidDestinations)("rechaza un destino inválido", params => {
   expect(parseDestination(params)).toBeNull();
 });
 
