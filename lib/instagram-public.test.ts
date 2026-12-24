@@ -168,3 +168,17 @@ it("elige la variante completa sin recorte del embed de Instagram", async () => 
   expect(uncroppedEmbedCandidate(html, "123_n.jpg")).toContain("oh=c");
   expect(uncroppedEmbedCandidate("", "123_n.jpg")).toBeNull();
 });
+
+it("resuelve la URL completa desde el embed y degrada a la original si falla", async () => {
+  const { uncroppedInstagramUrl } = await import("@/lib/instagram-public");
+  const cropped = "https://scontent.cdninstagram.com/v/t51/123_n.jpg?stp=c241.0.723.723a_dst-jpg_e35_s640x640&oh=a";
+  const full = "https://scontent.cdninstagram.com/v/t51/123_n.jpg?stp=dst-jpg_e35_tt6&oh=c";
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(full, { status: 200 })));
+  await expect(uncroppedInstagramUrl(cropped, "DhQCTPSDlBe")).resolves.toBe(full);
+  await expect(uncroppedInstagramUrl(full, "DhQCTPSDlBe")).resolves.toBe(full);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 429 })));
+  await expect(uncroppedInstagramUrl(cropped, "DhQCTPSDlBe")).resolves.toBe(cropped);
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("red"); }));
+  await expect(uncroppedInstagramUrl(cropped, "DhQCTPSDlBe")).resolves.toBe(cropped);
+  vi.unstubAllGlobals();
+});

@@ -6,7 +6,8 @@ import Link from "next/link";
 import { cache, Suspense } from "react";
 import { connection } from "next/server";
 import Header from "@/components/Header";
-import FeaturedSnapshot from "@/components/FeaturedSnapshot";
+import HeroImageCard from "@/components/HeroImageCard";
+import { getHeroImage } from "@/lib/hero";
 import Hero, { HeroStats } from "@/components/Hero";
 import ThumbnailStrip from "@/components/ThumbnailStrip";
 import Footer from "@/components/Footer";
@@ -46,8 +47,9 @@ async function Stats() {
 }
 
 async function Snapshot() {
-  const story = (await loadStories())?.stories[0];
-  return story ? <FeaturedSnapshot story={story} /> : null;
+  // Independent hero image, editable from the panel; never derived
+  // automatically from the first story.
+  return <HeroImageCard hero={await getHeroImage()} />;
 }
 
 async function Landing() {

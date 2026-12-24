@@ -208,6 +208,7 @@ export function AdminEditor({ instagram, example }: { example?: InstagramPreview
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/historias">Editar historias</Link>
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/mensajes">Mensajes</Link>
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/ubicaciones">Ubicaciones</Link>
+          <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/portada">Foto de portada</Link>
         </nav>
       </div>
       {!example && <MemberTutorial />}
