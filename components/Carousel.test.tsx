@@ -19,7 +19,7 @@ it("solo cambia de foto al activar un punto y mantiene el enlace de la historia"
   expect(view.getByRole("img", { name: "El bosque" })).toBeTruthy();
   expect(view.getByText("Foto 02 / 02")).toBeTruthy();
   expect(second.getAttribute("aria-current")).toBe("true");
-  expect(view.getByRole("link", { name: "Abrir la historia «En el pinar»" }).getAttribute("href")).toBe("/historias/pinar");
+  expect(view.getByRole("link", { name: /Ver historia completa/ }).getAttribute("href")).toBe("/historias/pinar");
   expect(view.getByRole("region", { name: "Fotos de la última historia: En el pinar" })).toBeTruthy();
 });
 

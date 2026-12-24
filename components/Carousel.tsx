@@ -47,7 +47,6 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
         <a
           tabIndex={0}
           href={`/historias/${story.slug}`}
-          aria-label={`Abrir la historia «${story.title}»`}
           className="group grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center rounded-lg [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <div data-swipe-photos className="lg:col-span-7 relative rounded-lg overflow-hidden bg-surface-container touch-pan-y touch-pinch-zoom">
