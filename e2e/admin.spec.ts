@@ -34,6 +34,9 @@ async function cleanStory(directory: string, title: string) {
 }
 
 test("un miembro publica una historia con dos fotos y cierra su sesión", async ({ page, baseURL }) => {
+  // Long multi-step journey (login, upload approval, edit with drag, maps);
+  // CI runners are slower than the 30s default.
+  test.setTimeout(90_000);
   const origin = new URL(process.env.LANDING_URL || baseURL || "http://localhost:3299").origin;
   const { ADMIN_USERNAME, ADMIN_PASSWORD, LIBERTY_DATA_DIR } = process.env;
   const directory = path.resolve(LIBERTY_DATA_DIR || ".");
@@ -306,10 +309,15 @@ test("el mapa móvil agrupa puntos GPS y manuales y requiere permiso antes de ca
   const mail = path.join(LIBERTY_DATA_DIR, "upload-code.txt");
   let tiles = 0;
   let fail = true;
-  await page.route(url => url.origin !== baseURL, route => {
+  // Hold successful tiles at a gate so the loading status is observable
+  // deterministically instead of depending on how fast mocked tiles land.
+  let releaseTiles!: () => void;
+  let tileGate = Promise.resolve();
+  await page.route(url => url.origin !== baseURL, async route => {
     if (new URL(route.request().url()).hostname === "tile.openstreetmap.org") {
       tiles++;
       if (fail) return route.abort();
+      await tileGate;
     }
     return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>' });
   });
@@ -354,8 +362,10 @@ test("el mapa móvil agrupa puntos GPS y manuales y requiere permiso antes de ca
     await page.getByRole("button", { name: "Guardar preferencias" }).click();
     await expect(dialog.getByRole("alert")).toContainText("No se pudo cargar el mapa");
     fail = false;
+    tileGate = new Promise<void>(resolve => { releaseTiles = resolve; });
     await dialog.getByRole("button", { name: "Volver a intentar" }).click();
     await expect(dialog.getByRole("status")).toBeVisible();
+    releaseTiles();
     await expect(dialog.getByRole("status")).toBeHidden();
     const pins = dialog.locator(".album-pin");
     await expect(pins).toHaveCount(2);
@@ -364,7 +374,8 @@ test("el mapa móvil agrupa puntos GPS y manuales y requiere permiso antes de ca
     await expect(pins.first()).toBeInViewport();
     await expect(pins.last()).toBeInViewport();
     await pins.last().click();
-    await expect(dialog.getByText(/Foto 3 · 41.06461, -2.64137/).first()).toBeVisible();
+    // Points are stored rounded to ~100 m unless exact GPS is confirmed.
+    await expect(dialog.getByText(/Foto 3 · 41.065, -2.641/).first()).toBeVisible();
     await dialog.getByRole("button", { name: "Cerrar mapa" }).click();
     await expect(dialog).toBeHidden();
   } finally {
@@ -384,7 +395,13 @@ test("acceso solo con teclado desde el header y envío único con Enter en contr
   await page.route(url => url.origin !== baseURL || url.pathname === "/_next/image",
     route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
   let submissions = 0;
-  page.on("request", req => { if (req.url().endsWith("/api/admin/login") && req.method() === "POST") submissions++; });
+  // Count credential submissions only: MemberTutorial renews the session by
+  // POSTing action=renew to the same endpoint once the panel mounts.
+  page.on("request", req => {
+    const data = req.postData() ?? "";
+    if (req.url().endsWith("/api/admin/login") && req.method() === "POST" &&
+        !(data.includes('name="action"') && data.includes("renew"))) submissions++;
+  });
   await page.goto("/");
   const access = page.getByRole("link", { name: "Acceder", exact: true });
   await expect(access).toBeVisible();

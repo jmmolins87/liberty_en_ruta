@@ -217,7 +217,9 @@ test("la demo permite recorrer el panel sin acceder a mensajes privados ni escri
       });
       expect(response.status()).toBe(401);
     }
-    expect((await demo.request.get(origin + "/api/admin/instagram")).status()).toBe(401);
+    // GET is a read-only preview check the demo is allowed to perform (see
+    // lib/instagram-route.test.ts); only writes/imports are member-only.
+    expect((await demo.request.get(origin + "/api/admin/instagram")).status()).toBe(200);
 
     await demo.setViewportSize({ width: 375, height: 812 });
     await demo.goto("/contacto");

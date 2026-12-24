@@ -10,7 +10,10 @@ const imported = new Set(publications.map(story => story.slug));
 // Once the layout has streamed, notFound() can change the UI but no longer the HTTP status.
 async function exists(slug: string) {
   if (imported.has(slug)) return true;
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*-[a-f0-9]{8}$/.test(slug) || slug.length > 100) return false;
+  // Any well-formed slug may exist (panel stories carry a 12-char hash suffix
+  // derived from the client key, imported ones their own); the file/head
+  // existence check below is what actually decides.
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 100) return false;
   try {
     if (process.env.BLOB_READ_WRITE_TOKEN) await head("stories/" + slug + ".json");
     else await access(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ localData(), "stories", slug + ".json"));

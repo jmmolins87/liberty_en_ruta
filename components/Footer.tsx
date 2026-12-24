@@ -6,7 +6,7 @@ import Image from "next/image";
 export default function Footer() {
   return (
     <footer className="bg-surface-container-lowest border-t border-outline-variant">
-      <div className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-gutter-xl pb-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+      <div data-reveal className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-gutter-xl pb-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-md">
           <Image
             src={logo}

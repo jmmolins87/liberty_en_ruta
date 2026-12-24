@@ -1,4 +1,5 @@
 import { BrandOverlay } from "@/components/BrandLoader";
+import Reveal from "@/components/Reveal";
 import type { Metadata, Viewport } from "next";
 import { Crimson_Pro, Merriweather_Sans, Spline_Sans_Mono } from "next/font/google";
 import "./globals.css";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="bg-surface text-on-surface font-body antialiased min-h-full flex flex-col">
         <BrandOverlay />
+        <Reveal />
         {children}
       </body>
     </html>

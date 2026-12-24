@@ -5,13 +5,17 @@ import stories from "../content/instagram-stories.json";
 const mapStory = stories.find(story => story.coordinates)!;
 
 test("el logo local cubre el mapa hasta que termina la carga y reaparece al abrirlo de nuevo", async ({ page }) => {
+  // Re-armable gate: each map load is held until the test releases it, so
+  // the loader state is deterministic on both the first open and re-open
+  // (a resolved-once promise lets the second load finish before assertions).
   let resume!: () => void;
-  const ready = new Promise<void>(resolve => { resume = resolve; });
+  let gate = new Promise<void>(resolve => { resume = resolve; });
+  const rearm = () => { gate = new Promise<void>(resolve => { resume = resolve; }); };
   await page.route(url => url.hostname !== "localhost" ||
     (url.pathname === "/_next/image" && /^https?:/.test(url.searchParams.get("url") ?? "")),
     async route => {
       if (new URL(route.request().url()).hostname === "www.openstreetmap.org") {
-        await ready;
+        await gate;
         return route.fulfill({ contentType: "text/html", body: "<title>Mapa simulado</title>" });
       }
       return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
@@ -40,9 +44,11 @@ test("el logo local cubre el mapa hasta que termina la carga y reaparece al abri
   await expect(dialog.locator("iframe")).toHaveAttribute("aria-busy", "false");
   await page.keyboard.press("Escape");
   await expect(map).toBeFocused();
+  rearm();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await map.click();
   await expect(loader).toBeVisible();
+  resume();
   await close.click();
   await expect(dialog).toBeHidden();
   await expect(map).toBeFocused();

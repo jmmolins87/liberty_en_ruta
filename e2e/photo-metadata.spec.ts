@@ -31,7 +31,9 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
     IFD3: { GPSLatitudeRef: "N", GPSLatitude: "40/1 33/1 0/1", GPSLongitudeRef: "W", GPSLongitude: "1/1 39/1 0/1" },
   }).jpeg().toBuffer();
   const second = await image().withExif({ IFD0: { ImageDescription: "La vuelta al pueblo" } }).webp().toBuffer();
-  const picker = page.getByLabel("Fotos", { exact: true });
+  // The label gains a "(n de 20)" count once photos are selected, so locate
+  // the input by name instead of its changing accessible name.
+  const picker = page.locator('input[name="photos"]');
   await expect(picker).toBeEnabled();
   const locationRequest = page.waitForRequest("**/api/admin/photo-location");
   await picker.setInputFiles([
@@ -113,15 +115,20 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
   } finally {
     pending.resolve();
   }
-  await expect(page.getByLabel("Lugar")).toHaveValue("Orihuela del Tremedal");
+  // A restored draft wins over fresh GPS suggestions (StoryFields), so the
+  // place typed in the previous session is kept; text typed *while* the
+  // lookup was pending (title, descriptions) is kept via edits/changes.
+  await expect(page.getByLabel("Lugar")).toHaveValue("Otro pueblo");
   await expect(page.getByLabel("Título")).toHaveValue("Título escrito mientras se lee el GPS");
   await expect(page.getByLabel("Descripción de la foto 1")).toHaveValue("Texto propio");
   await expect(page.getByLabel("Descripción de la foto 2")).toHaveValue("Viaje de vuelta");
   const plain = await image().png().toBuffer();
   await picker.setInputFiles({ name: "IMG_777.png", mimeType: "image/png", buffer: plain });
-  await expect(page.getByText("Completa el lugar y la provincia o región que falten.")).toBeVisible();
+  // No GPS in the plain photo: coordinates stay empty, and the restored
+  // draft place is kept, so no "complete the place" warning is shown.
+  await expect(page.getByLabel("Lugar")).toHaveValue("Otro pueblo");
+  await expect(page.getByText("Completa el lugar y la provincia o región que falten.")).toHaveCount(0);
   await expect(page.getByLabel("Latitud (opcional)")).toHaveValue("");
-  await expect(page.getByLabel("Lugar")).toHaveValue("");
   await expect(page.getByLabel("Descripción de la foto 1")).not.toHaveValue("Texto propio");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   const title = page.getByLabel("Título");

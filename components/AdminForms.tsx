@@ -40,9 +40,14 @@ function useAdminForm(
   const [message, setMessage] = useState("");
   const { approve, dialog } = useUploadApproval();
   const [expired, setExpired] = useState(false);
+  // Synchronous guard: Enter on a button can fire keydown (requestSubmit)
+  // and click activation in the same tick, before React re-renders with
+  // busy=true, so state alone would let a duplicate submission through.
+  const busyRef = useRef(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     const form = event.currentTarget;
     const body = new FormData(form);
     const headers = new Headers();
@@ -79,6 +84,7 @@ function useAdminForm(
         ? "Se perdió la conexión. Tu borrador queda guardado en este navegador; al reintentar con las mismas fotos no se duplicará la historia. Comprueba también Instagram."
         : "No se pudo contactar con el servidor. Comprueba tu conexión.");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }

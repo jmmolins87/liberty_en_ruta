@@ -22,7 +22,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
   }, [photos, total]);
 
   return (
-    <div ref={root} className="flex flex-col gap-gutter-xl">
+    <div ref={root} data-reveal="fade" className="flex flex-col gap-gutter-xl">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-sm">
           <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" {...typography("headline-lg")}>

@@ -31,6 +31,9 @@ async function openLanding(page: Page) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Viajar sin prisas, despertar frente al horizonte",
   );
+  // The fixed cookie notice can cover the hero CTA at 375px (hit-test lands
+  // on the notice), so dismiss it; no landing test needs map consent.
+  await page.getByRole("button", { name: "Rechazar", exact: true }).click();
 }
 
 async function expectPhoto(page: Page, number: number) {
@@ -92,13 +95,17 @@ test("metadatos, navegación, portada y pie de página", async ({ page }) => {
   await expect(page.getByText(/Entre los pinos de Orihuela del Tremedal/).first()).toBeVisible();
   await expect(page.getByText(latest.title).first()).toBeVisible();
   if (latest.coordinates) {
-    await expect(page.getByText(/° N · .*° O/)).toHaveCount(2);
+    // Only the carousel panel shows them; the editable cover snapshot does not.
+    await expect(page.getByText(/° N · .*° O/)).toHaveCount(1);
   }
   const latestDate = new Intl.DateTimeFormat("es-ES", {
     day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid",
   }).format(new Date(latest.publishedAt));
   await expect(page.getByText(latestDate).first()).toBeVisible();
-  await expect(page.getByRole("main").getByRole("img").first())
+  // The first photo of the latest story is the carousel's first slide (the
+  // cover snapshot is the separate editable hero image).
+  await expect(page.getByRole("region", { name: "Fotos de la última historia" })
+    .getByRole("img", { name: latest.photos[0].alt, exact: true }))
     .toHaveAttribute("src", new RegExp(latest.photos[0].url.split("/").pop()!.replace(".", "\\.")));
   expect(await page.evaluate(async () => (await document.fonts.load('20px "Material Symbols Outlined"')).length)).toBe(1);
   const main = page.getByRole("main");
@@ -257,7 +264,11 @@ for (const [width, columns] of [[375, 1], [768, 2], [1440, 4]]) {
     const photo = await snapshot.boundingBox();
     const title = await page.getByRole("heading", { level: 1 }).boundingBox();
     if (!photo || !title) throw new Error("Falta la imagen destacada o el titular");
-    expect(photo.width / photo.height).toBeCloseTo(4 / 3, 2);
+    // The cover is the editable hero photo (any aspect); it must render at
+    // its intrinsic aspect ratio without distortion.
+    const intrinsic = Number(await snapshot.getAttribute("width")) /
+      Number(await snapshot.getAttribute("height"));
+    expect(photo.width / photo.height).toBeCloseTo(intrinsic, 2);
     if (width >= 1024) expect(photo.x).toBeGreaterThan(title.x + title.width);
     else expect(photo.y).toBeGreaterThan(title.y + title.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

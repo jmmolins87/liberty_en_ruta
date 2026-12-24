@@ -113,7 +113,7 @@ function StoryHeader({ story }: { story: Story }) {
 
   const dateClass = place ? "w-full sm:w-auto" : "";
   return (
-    <header className="grid gap-gutter-md md:gap-gutter-lg lg:grid-cols-12 items-end mb-gutter-lg md:mb-gutter-xl">
+    <header data-reveal className="grid gap-gutter-md md:gap-gutter-lg lg:grid-cols-12 items-end mb-gutter-lg md:mb-gutter-xl">
       <div className="flex flex-col gap-gutter-sm md:gap-gutter-md lg:col-span-8 [overflow-wrap:anywhere]">
         <p className="flex flex-wrap gap-gutter-sm items-center uppercase font-mono text-mono-sm text-primary">
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">&#xe87a;</span>
@@ -179,7 +179,7 @@ function Album({ story }: { story: Story }) {
   const [selected, setSelected] = useState<number | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <section aria-label="Todas las imágenes de la historia">
+    <section data-reveal aria-label="Todas las imágenes de la historia">
       <div className="flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-gutter-xs mb-gutter-lg">
         <h2 className="font-headline text-headline-md">Álbum completo de la ruta</h2>
         <p className="hidden sm:block text-body-md text-on-surface-variant">Pulsa cualquier imagen para ampliarla</p>
