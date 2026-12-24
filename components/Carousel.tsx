@@ -49,7 +49,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
           href={`/historias/${story.slug}`}
           className="group grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center rounded-lg [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          <div data-swipe-photos className="lg:col-span-7 relative rounded-lg overflow-hidden bg-surface-container touch-pan-y touch-pinch-zoom">
+          <div data-swipe-photos className="lg:col-span-7 relative h-[52svh] lg:h-[62svh] rounded-lg overflow-hidden touch-pan-y touch-pinch-zoom">
             {photos.map((photo, i) => (
               <div
                 key={i}
@@ -58,13 +58,13 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
                 aria-label={`Foto ${i + 1} de ${total}: ${photo.alt}`}
                 data-slide-index={i}
                 hidden={i !== 0}
-                className="relative flex items-center justify-center"
+                className="relative flex h-full items-center justify-center"
               >
                 <Photo
                   src={photo.url}
                   alt={photo.alt}
                   unoptimized={photo.url.startsWith("https://lh3.googleusercontent.com/")}
-                  className="mx-auto w-auto max-w-full h-auto max-h-[48svh] lg:max-h-[58svh] object-contain"
+                  className="mx-auto w-auto max-w-full h-auto max-h-full object-contain"
                   loading="lazy"
                   width={photo.width ?? 1600}
                   height={photo.height ?? 1200}

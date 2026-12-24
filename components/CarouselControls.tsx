@@ -23,6 +23,15 @@ export default function CarouselControls({ total }: { total: number }) {
         dots[next].click();
       }}
     >
+      <button tabIndex={0} type="button" aria-label="Foto anterior"
+        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-primary hover:bg-surface-container"
+        onClick={event => {
+          const dots = Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>("[data-dot]"));
+          const current = dots.findIndex(dot => dot.getAttribute("aria-current") === "true");
+          dots[(current - 1 + dots.length) % dots.length]?.click();
+        }}>
+        <span aria-hidden="true" className="material-symbols-outlined">chevron_left</span>
+      </button>
       {Array.from({ length: total }, (_, i) => (
         <button
           tabIndex={0}
@@ -37,6 +46,15 @@ export default function CarouselControls({ total }: { total: number }) {
           <span className="absolute w-8 h-2 rounded-full bg-primary scale-x-25 opacity-0 group-aria-current:scale-x-100 group-aria-current:opacity-100 motion-safe:transition-[scale,opacity] duration-state-change ease-carousel-slide" />
         </button>
       ))}
+      <button tabIndex={0} type="button" aria-label="Foto siguiente"
+        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-primary hover:bg-surface-container"
+        onClick={event => {
+          const dots = Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>("[data-dot]"));
+          const current = dots.findIndex(dot => dot.getAttribute("aria-current") === "true");
+          dots[(current + 1) % dots.length]?.click();
+        }}>
+        <span aria-hidden="true" className="material-symbols-outlined">chevron_right</span>
+      </button>
     </div>
   );
 }

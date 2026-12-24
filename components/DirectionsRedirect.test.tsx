@@ -39,7 +39,7 @@ it("pide la ubicación al cargar, muestra el estado y redirige con origen y dest
   expect(view.getByRole("status").textContent).toContain("Abriendo la ruta");
 });
 
-it.each([1, 2, 3])("si la ubicación falla (código %i) ofrece la ruta solo con el destino", code => {
+it.each([1, 2, 3])("si la ubicación falla (código %i) muestra error y reintento sin enlace directo", code => {
   stubGeolocation({
     getCurrentPosition: (_success: PositionCallback, error: PositionErrorCallback) =>
       error({ code } as GeolocationPositionError),
@@ -48,19 +48,16 @@ it.each([1, 2, 3])("si la ubicación falla (código %i) ofrece la ruta solo con 
   const view = render(<DirectionsRedirect destination={destination} navigate={navigate} />);
   expect(navigate).not.toHaveBeenCalled();
   expect(view.getByRole("alert").textContent).toContain("No hemos podido obtener tu ubicación");
-  const link = view.getByRole("link", { name: /Abrir ruta solo con el destino/ });
-  const url = new URL(link.getAttribute("href")!);
-  expect(url.origin + url.pathname).toBe("https://www.google.com/maps/dir/");
-  expect(url.searchParams.get("destination")).toBe("40.55,-1.65");
-  expect(url.searchParams.has("origin")).toBe(false);
+  expect(view.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+  expect(view.queryByRole("link", { name: /solo con el destino/ })).toBeNull();
 });
 
-it("sin API de geolocalización muestra el mismo error y enlace", async () => {
+it("sin API de geolocalización muestra el mismo error y reintento", async () => {
   stubGeolocation(undefined);
   const navigate = vi.fn();
   const view = render(<DirectionsRedirect destination={destination} navigate={navigate} />);
   expect(view.getByRole("status").textContent).toContain("Buscando tu ubicación…");
   await waitFor(() => expect(view.getByRole("alert")).toBeTruthy());
   expect(navigate).not.toHaveBeenCalled();
-  expect(view.getByRole("link", { name: /Abrir ruta solo con el destino/ })).toBeTruthy();
+  expect(view.getByRole("button", { name: "Reintentar" })).toBeTruthy();
 });

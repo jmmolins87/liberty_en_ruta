@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import DirectionsRedirect from "@/components/DirectionsRedirect";
-import Footer from "@/components/Footer";
-import Header from "@/components/Header";
 import { parseDestination } from "@/lib/directions";
 
 export const instant = false;
@@ -23,8 +21,7 @@ export default async function ComoLlegar({ searchParams }: PageProps<"/como-lleg
   const destination = parseDestination(await searchParams);
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header />
-      <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-gutter-md py-section">
+      <main id="contenido" tabIndex={-1} className="mx-auto grid w-full max-w-3xl flex-1 place-content-center px-gutter-md py-section text-center">
         {destination ? (
           <>
             <h1 className="font-headline text-display-lg-mobile md:text-display-lg [overflow-wrap:anywhere]">
@@ -51,7 +48,6 @@ export default async function ComoLlegar({ searchParams }: PageProps<"/como-lleg
           </>
         )}
       </main>
-      <Footer />
     </div>
   );
 }

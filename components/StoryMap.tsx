@@ -69,7 +69,7 @@ export default function StoryMap({ points, place }: { points: MapPoint[]; place:
             <h2 id="map-title" className="font-headline text-title-lg [overflow-wrap:anywhere]">Mapa de {place}</h2>
             <button tabIndex={0} type="button" className="min-h-11 shrink-0 px-3 text-primary text-label-lg" onClick={() => dialog.current?.close()}>Cerrar mapa</button>
             <p id="directions-privacy" className="w-full text-body-md text-on-surface-variant">
-              «Cómo llegar» abre otra pestaña de esta web que te pedirá tu ubicación allí para preparar la ruta en Google Maps. No la guardamos. Si no das permiso, esa pestaña abrirá igualmente la ruta solo con el destino.
+              «Cómo llegar» abre otra pestaña de esta web que te pedirá tu ubicación allí para preparar la ruta en Google Maps. No la guardamos. Si no das permiso, esa pestaña te explicará cómo activarlo y reintentar.
             </p>
           </div>
           {open && !mapsAllowed ? (

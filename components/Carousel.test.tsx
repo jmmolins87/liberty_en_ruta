@@ -13,7 +13,9 @@ it("solo cambia de foto al activar un punto y mantiene el enlace de la historia"
   const photos = [{ url: story.image, alt: story.alt }, { url: "/bosque.jpg", alt: "El bosque" }];
   const view = render(<Carousel story={story} photos={photos}>{null}</Carousel>);
   expect(view.queryByRole("slider")).toBeNull();
-  expect(view.getAllByRole("button")).toHaveLength(photos.length);
+  expect(view.getAllByRole("button")).toHaveLength(photos.length + 2);
+  expect(view.getByRole("button", { name: "Foto anterior" })).toBeTruthy();
+  expect(view.getByRole("button", { name: "Foto siguiente" })).toBeTruthy();
   const second = view.getByRole("button", { name: "Foto 2 de 2" });
   fireEvent.click(second);
   expect(view.getByRole("img", { name: "El bosque" })).toBeTruthy();

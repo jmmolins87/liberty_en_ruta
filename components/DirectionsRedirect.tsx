@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { directionsUrl, type Destination } from "@/lib/directions";
+import BrandSpinner from "@/components/BrandSpinner";
 
 type State = "buscando" | "redirigiendo" | "error";
 
@@ -49,31 +50,26 @@ export default function DirectionsRedirect({
       <div>
         <p role="alert" className="text-body-lg text-on-surface-variant">
           No hemos podido obtener tu ubicación (permiso denegado, tiempo agotado o
-          no disponible en este navegador). Puedes abrir la ruta solo con el destino
-          y elegir allí el punto de partida.
+          no disponible en este navegador). Activa el permiso de ubicación para
+          esta pestaña y vuelve a intentarlo.
         </p>
         <p className="mt-6">
-          <a tabIndex={0} href={directionsUrl(destination)}
+          <button tabIndex={0} type="button" onClick={() => window.location.reload()}
             className="inline-flex min-h-11 items-center rounded-full bg-primary px-gutter-lg text-label-lg text-on-primary">
-            Abrir ruta solo con el destino en Google Maps
-          </a>
+            Reintentar
+          </button>
         </p>
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="grid place-items-center gap-6 py-10 text-center">
+      <BrandSpinner />
       <p role="status" aria-live="polite" className="text-body-lg text-on-surface-variant">
         {state === "buscando"
           ? "Buscando tu ubicación… Tu navegador te pedirá permiso; no la guardamos."
           : "Ubicación encontrada. Abriendo la ruta en Google Maps…"}
-      </p>
-      <p className="mt-6 text-body-md text-on-surface-variant">
-        ¿Prefieres no compartirla?{" "}
-        <a tabIndex={0} href={directionsUrl(destination)} className="inline-flex min-h-11 items-center text-primary underline">
-          Abrir la ruta solo con el destino
-        </a>
       </p>
     </div>
   );
