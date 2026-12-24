@@ -183,7 +183,7 @@ function Album({ story }: { story: Story }) {
                 src={photo.url} alt={photo.alt} width={photo.width} height={photo.height}
                 sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 380px"
                 loading={index === 0 ? "eager" : "lazy"}
-                className="w-full aspect-[4/3] object-cover motion-safe:transition-transform duration-carousel-slide motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105"
+                className="w-full aspect-[4/3] object-contain bg-surface-container motion-safe:transition-transform duration-carousel-slide  "
               />
             </span>
             <span id={`caption-${index}`} className="w-full flex flex-col p-gutter-lg gap-gutter-sm">

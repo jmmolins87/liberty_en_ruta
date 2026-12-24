@@ -46,7 +46,9 @@ it("muestra la única foto y conserva el enlace al álbum sin controles de naveg
   const view = render(
     <Carousel story={story} photos={[{ url: story.image, alt: story.alt }]}>{null}</Carousel>,
   );
-  expect(view.getByRole("img", { name: story.alt })).toBeTruthy();
+  const image = view.getByRole("img", { name: story.alt });
+  expect(image.className).toContain("object-contain");
+  expect(image.className).not.toContain("object-cover");
   expect(view.getByRole("link").getAttribute("href")).toBe("/historias/pinar");
   expect(view.getByText("Foto 01 / 01")).toBeTruthy();
   expect(view.queryByRole("slider")).toBeNull();

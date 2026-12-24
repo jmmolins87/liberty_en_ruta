@@ -246,7 +246,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
                 {item.summary !== item.title && <span className="whitespace-pre-line">{item.summary}</span>}
                 <span className="flex flex-wrap gap-2">
                   {item.images.map((src, index) => <Image key={src} src={src} width={100} height={120} unoptimized
-                    referrerPolicy="no-referrer" alt={"Foto " + (index + 1) + " de " + item.title} className="rounded-md object-contain" />)}
+                    referrerPolicy="no-referrer" alt={"Foto " + (index + 1) + " de " + item.title} className="rounded-md object-contain bg-surface-container" />)}
                 </span>
               </span>
             </label>

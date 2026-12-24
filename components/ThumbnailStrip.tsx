@@ -21,7 +21,7 @@ export default function ThumbnailStrip({ stories }: { stories: LandingStory[] })
               fill
               sizes="64px"
               loading="lazy"
-              className="object-cover"
+              className="object-contain bg-surface-container"
               unoptimized={story.image.startsWith("https://lh3.googleusercontent.com/")}
             />
           </span>

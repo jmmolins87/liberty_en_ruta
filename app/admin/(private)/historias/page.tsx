@@ -37,7 +37,7 @@ export default async function Stories({ searchParams }: PageProps<"/admin/histor
       {stories.map(story => (
         <Link tabIndex={0} key={story.slug} href={"/admin/historias?editar=" + story.slug} prefetch={false}
           className="flex items-center gap-4 rounded-xl bg-surface-container-lowest border border-outline-variant p-4 hover:border-primary">
-          <Image unoptimized src={story.photos[0].url} width={80} height={80} alt="" className="size-16 sm:size-20 shrink-0 rounded-lg object-cover" />
+          <Image unoptimized src={story.photos[0].url} width={80} height={80} alt="" className="size-16 sm:size-20 shrink-0 rounded-lg object-contain bg-surface-container" />
           <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
             <h2 className="font-headline text-title-lg text-primary">{story.title}</h2>
             <p className="mt-1 text-body-md text-on-surface-variant">

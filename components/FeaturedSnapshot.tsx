@@ -11,7 +11,7 @@ export default function FeaturedSnapshot({ story }: { story: LandingStory }) {
         <Photo
           src={story.image}
           alt={story.alt}
-          className="w-full h-full object-cover motion-safe:transition-transform duration-carousel-slide motion-safe:group-hover:scale-[1.03]"
+          className="w-full h-full object-contain bg-surface-container motion-safe:transition-transform duration-carousel-slide "
           fill
           sizes="(max-width: 768px) 100vw, 50vw"
           preload
@@ -24,7 +24,7 @@ export default function FeaturedSnapshot({ story }: { story: LandingStory }) {
             alt=""
             width={24}
             height={24}
-            className="shrink-0 w-6 h-6 rounded-full object-cover"
+            className="shrink-0 w-6 h-6 rounded-full object-contain bg-surface-container"
           />
           <span className="font-mono text-mono-sm text-on-surface" {...typography("mono-sm")}>
             Última salida · {story.region}

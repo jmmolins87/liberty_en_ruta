@@ -13,7 +13,7 @@ export default function Footer() {
             alt=""
             width={36}
             height={36}
-            className="w-9 h-9 rounded-full object-cover border border-outline-variant"
+            className="w-9 h-9 rounded-full object-contain bg-surface-container border border-outline-variant"
           />
           <p className="font-body text-body-md text-on-surface-variant" {...typography("body-md")}>
             Liberty en ruta · Historias en autocaravana

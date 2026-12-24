@@ -170,7 +170,7 @@ export default function EditStory({ story, version }: { story: Story; version: s
                   <span {...(canDrag ? handle(i) : {})}
                     className={`relative shrink-0 rounded-lg ${canDrag ? "touch-none select-none cursor-grab active:cursor-grabbing" : ""}`}>
                     <Image unoptimized draggable={false} src={photo.url} width={80} height={80} alt={i === 0 ? "Portada" : ""}
-                      className={`size-16 sm:size-20 rounded-lg object-cover ${i === 0 ? "outline-3 outline-offset-2 outline-secondary" : ""}`} />
+                      className={`size-16 sm:size-20 rounded-lg object-contain bg-surface-container ${i === 0 ? "outline-3 outline-offset-2 outline-secondary" : ""}`} />
                     {canDrag && (
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"
                         className="pointer-events-none absolute bottom-1 right-1 size-6 rounded-full bg-surface-container-lowest text-primary shadow">
@@ -197,7 +197,7 @@ export default function EditStory({ story, version }: { story: Story; version: s
           </ol>
           {drag && photos[drag.from] && (
             <Image ref={preview} unoptimized src={photos[drag.from].url} width={80} height={80} alt=""
-              className="pointer-events-none fixed left-0 top-0 z-50 size-20 -translate-x-1/2 -translate-y-1/2 rounded-lg object-cover shadow-xl"
+              className="pointer-events-none fixed left-0 top-0 z-50 size-20 -translate-x-1/2 -translate-y-1/2 rounded-lg object-contain bg-surface-container shadow-xl"
               style={{ transform: "translateX(-100%)" }} />
           )}
           <label className="min-w-0 text-label-lg">Añadir fotos ({photos.length} de {maxPhotos} en el álbum)

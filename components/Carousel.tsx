@@ -65,7 +65,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
                   src={photo.url}
                   alt={photo.alt}
                   unoptimized={photo.url.startsWith("https://lh3.googleusercontent.com/")}
-                  className="w-full h-full object-cover motion-safe:group-hover:scale-[1.02] transition-transform duration-carousel-slide ease-carousel-slide"
+                  className="w-full h-full object-contain bg-surface-container  transition-transform duration-carousel-slide ease-carousel-slide"
                   loading="lazy"
                   fill
                   sizes="(max-width: 768px) 100vw, 50vw"

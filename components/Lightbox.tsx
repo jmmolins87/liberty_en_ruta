@@ -129,7 +129,7 @@ export default function Lightbox({ story, initialIndex, onDismiss }: Props) {
                     aria-label={`Ver foto ${position + 1} de ${count}. ${item.alt}`}
                     tabIndex={position === index ? 0 : -1}
                     onClick={() => move(position - index)}>
-                    <Photo src={item.url} alt="" width={80} height={60} className="size-full rounded-sm object-cover" />
+                    <Photo src={item.url} alt="" width={80} height={60} className="size-full rounded-sm object-contain bg-surface-container" />
                   </button>
                 ))}
               </div>
@@ -172,7 +172,7 @@ function OriginalPhoto({ photo, direction }: { photo: Story["photos"][number]; d
           onLoad={() => setStatus("ready")}
           onError={() => setStatus("failed")}
           data-direction={status === "ready" ? direction : undefined}
-          className={`object-contain ${styles.photo}`}
+          className={`object-contain bg-surface-container ${styles.photo}`}
         />
       )}
     </div>

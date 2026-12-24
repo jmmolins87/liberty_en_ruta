@@ -34,8 +34,11 @@ export function BrandOverlay() {
   return (
     <>
       <Suspense fallback={null}><NavigationLoader duration={minimumDuration} /></Suspense>
-      {/* Non-blocking indicator: it never captures taps/keys or locks scroll. */}
-      <div aria-hidden="true" className="brand-loader pointer-events-none fixed right-4 bottom-4 z-[100] origin-bottom-right scale-50 text-primary">
+      {/* Non-blocking indicator: it never captures taps/keys or locks scroll.
+          The inline script above intentionally sets data-visible before
+          hydration so the loader can appear during the initial document
+          load; suppressHydrationWarning covers only that attribute. */}
+      <div aria-hidden="true" suppressHydrationWarning className="brand-loader pointer-events-none fixed right-4 bottom-4 z-[100] origin-bottom-right scale-50 text-primary">
         <BrandSpinner />
       </div>
       <script dangerouslySetInnerHTML={{ __html: keepVisible }} />
