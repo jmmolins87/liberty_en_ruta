@@ -24,13 +24,13 @@ export default function CarouselControls({ total }: { total: number }) {
       }}
     >
       <button tabIndex={0} type="button" aria-label="Foto anterior"
-        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-primary hover:bg-surface-container"
+        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-outline-variant bg-surface-container-lowest text-primary shadow-sm hover:bg-primary hover:text-on-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         onClick={event => {
           const dots = Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>("[data-dot]"));
           const current = dots.findIndex(dot => dot.getAttribute("aria-current") === "true");
           dots[(current - 1 + dots.length) % dots.length]?.click();
         }}>
-        <span aria-hidden="true" className="material-symbols-outlined">chevron_left</span>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m14.5 5.5-6.5 6.5 6.5 6.5" /></svg>
       </button>
       {Array.from({ length: total }, (_, i) => (
         <button
@@ -47,13 +47,13 @@ export default function CarouselControls({ total }: { total: number }) {
         </button>
       ))}
       <button tabIndex={0} type="button" aria-label="Foto siguiente"
-        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-primary hover:bg-surface-container"
+        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-outline-variant bg-surface-container-lowest text-primary shadow-sm hover:bg-primary hover:text-on-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         onClick={event => {
           const dots = Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>("[data-dot]"));
           const current = dots.findIndex(dot => dot.getAttribute("aria-current") === "true");
           dots[(current + 1) % dots.length]?.click();
         }}>
-        <span aria-hidden="true" className="material-symbols-outlined">chevron_right</span>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" /></svg>
       </button>
     </div>
   );
