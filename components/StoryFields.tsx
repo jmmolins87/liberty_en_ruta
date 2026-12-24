@@ -175,7 +175,7 @@ export default function StoryFields({ reading, onReading, draft }: Props) {
         </span>
       </label>
       {photos.map((photo, index) => (
-        <div key={photo.url} className="grid min-w-0 gap-1">
+        <div key={`${photo.url}-${index}`} className="grid min-w-0 gap-1">
           <div className="flex items-center gap-3">
             <Image unoptimized src={photo.url} width={80} height={80} alt={index === 0 ? "Portada" : ""} className={`size-16 sm:size-20 shrink-0 rounded-lg object-contain bg-surface-container ${index === 0 ? "outline-3 outline-offset-2 outline-secondary" : ""}`} />
             <label className={`${field} flex-1`}>Descripción de la foto {index + 1}

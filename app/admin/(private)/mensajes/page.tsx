@@ -6,6 +6,9 @@ import { getInbox } from "@/lib/inbox";
 import { formatDate } from "@/content/instagram";
 import { requirePanelRole } from "../session";
 
+// Panel pages read the session/stories at request time: never prerender.
+export const instant = false;
+
 export const metadata = { title: "Mensajes — Liberty en ruta" };
 const link = "py-3 text-primary underline";
 const card = "grid min-w-0 gap-3 rounded-xl bg-surface-container-lowest border border-outline-variant p-5 [overflow-wrap:anywhere]";

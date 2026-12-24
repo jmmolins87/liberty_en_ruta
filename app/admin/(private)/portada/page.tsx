@@ -2,13 +2,19 @@ import Image from "next/image";
 import { getHeroImage } from "@/lib/hero";
 import { getStories } from "@/lib/stories";
 
+// Panel pages read the session/stories at request time: never prerender.
+export const instant = false;
+
 export const metadata = { title: "Foto de portada — Liberty en ruta" };
 
 export default async function PortadaPage({ searchParams }: { searchParams: Promise<{ guardado?: string }> }) {
   const [hero, stories, params] = await Promise.all([
     getHeroImage(), getStories().catch(() => []), searchParams,
   ]);
-  const photos = stories.flatMap(story => story.photos.map(photo => ({ ...photo, story: story.title })));
+  const photos = [...new Map(
+    stories.flatMap(story => story.photos.map(photo => ({ ...photo, story: story.title })))
+      .map(photo => [photo.url, photo]),
+  ).values()];
   return (
     <>
       <h1 className="font-headline text-headline-lg mb-gutter-md">Foto de portada</h1>

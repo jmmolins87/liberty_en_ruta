@@ -5,6 +5,9 @@ import { storyDate } from "@/content/instagram";
 import { getStories, storyVersion } from "@/lib/stories";
 import { requirePanelRole } from "../session";
 
+// Panel pages read the session/stories at request time: never prerender.
+export const instant = false;
+
 export const metadata = { title: "Editar historias — Liberty en ruta" };
 
 // Keep in sync with maxPhotos in app/admin/prepare-photos.ts.

@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { getStories, place, saveLocation, storyVersion } from "@/lib/stories";
 import { requireMember, requirePanelRole } from "../session";
 
+// Panel pages read the session/stories at request time: never prerender.
+export const instant = false;
+
 export const metadata = { title: "Ubicaciones — Liberty en ruta" };
 
 async function update(form: FormData) {
