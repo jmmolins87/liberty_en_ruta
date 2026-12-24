@@ -11,6 +11,7 @@ it("aplica la orientación EXIF antes de eliminar metadatos y limitar el lado la
   const metadata = await sharp(result.data).metadata();
   expect(metadata.exif).toBeUndefined();
   expect(metadata).toMatchObject({ format: "webp", width: 80, height: 2560 });
+  expect(result.metadata).toMatchObject({ format: "jpeg", sizeBytes: jpeg.byteLength, exifAvailable: true, gpsAvailable: false });
   expect(result).toMatchObject({
     width: metadata.width, height: metadata.height,
     sha256: createHash("sha256").update(result.data).digest("hex"),

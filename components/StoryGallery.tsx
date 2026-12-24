@@ -134,6 +134,26 @@ function StoryHeader({ story }: { story: Story }) {
             </div>
           ))}
           <div>
+            <dt>Fecha</dt>
+            <dd className="mt-gutter-xs font-mono text-label-lg tabular-nums text-primary">{storyDate(story)}</dd>
+          </div>
+          <div>
+            <dt>Origen</dt>
+            <dd className="mt-gutter-xs text-label-lg text-primary">{story.source ? "Instagram" : "Liberty en ruta"}</dd>
+          </div>
+          {!place && (
+            <div>
+              <dt>Localización</dt>
+              <dd className="mt-gutter-xs text-label-lg text-on-surface-variant">Sin localización en la publicación</dd>
+            </div>
+          )}
+          {!point && (
+            <div>
+              <dt>Coordenadas</dt>
+              <dd className="mt-gutter-xs text-label-lg text-on-surface-variant">Sin coordenadas en la publicación</dd>
+            </div>
+          )}
+          <div>
             <dt>Imágenes</dt>
             <dd className="mt-gutter-xs font-mono text-label-lg sm:text-title-md tabular-nums text-primary">
               {story.photos.length} {story.photos.length === 1 ? "foto" : "fotos"}
@@ -183,7 +203,7 @@ function Album({ story }: { story: Story }) {
                 src={photo.url} alt={photo.alt} width={photo.width} height={photo.height}
                 sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 380px"
                 loading={index === 0 ? "eager" : "lazy"}
-                className="w-full aspect-[4/3] object-contain bg-surface-container motion-safe:transition-transform duration-carousel-slide  "
+                className="w-full h-auto max-h-[70vh] object-contain bg-surface-container"
               />
             </span>
             <span id={`caption-${index}`} className="w-full flex flex-col p-gutter-lg gap-gutter-sm">
@@ -193,6 +213,15 @@ function Album({ story }: { story: Story }) {
                 {(photo.point || story.coordinates) && <span className="text-on-surface-variant">{formatCoordinates(photo.point ?? story.coordinates)}</span>}
               </span>
               <span className="font-headline text-headline-md text-pretty [overflow-wrap:anywhere]">{photo.alt}</span>
+              <span className="font-mono text-mono-sm text-on-surface-variant">
+                {[`${photo.width} × ${photo.height} px`,
+                  photo.metadata?.format?.toUpperCase(),
+                  photo.metadata?.sizeBytes ? `${Math.round(photo.metadata.sizeBytes / 1024)} KB` : null,
+                  [photo.metadata?.cameraMake, photo.metadata?.cameraModel].filter(Boolean).join(" ") || null,
+                  photo.metadata?.capturedAt ? `Capturada el ${photo.metadata.capturedAt.slice(0, 10)}` : null,
+                  photo.metadata && !photo.metadata.exifAvailable ? "Sin EXIF en el origen" : null,
+                ].filter(Boolean).join(" · ")}
+              </span>
             </span>
           </button>
         ))}

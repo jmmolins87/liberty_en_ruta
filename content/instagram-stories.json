@@ -14,7 +14,16 @@
         "alt": "Familia Molins-Cortés celebrando la Navidad",
         "width": 640,
         "height": 640,
-        "sha256": "4977b81a86fad26c062a9f5c330428c9815d8dd5c77cf2122506769b73ecdcaa"
+        "sha256": "4977b81a86fad26c062a9f5c330428c9815d8dd5c77cf2122506769b73ecdcaa",
+        "metadata": {
+          "format": "jpeg",
+          "sizeBytes": 57086,
+          "exifAvailable": false,
+          "gpsAvailable": false,
+          "origin": "instagram",
+          "instagramShortcode": "DhQCTPSDlBe",
+          "caption": "¡Feliz Navidad y feliz 2027! 🎄\nFamilia Molins-Cortés"
+        }
       }
     ]
   },

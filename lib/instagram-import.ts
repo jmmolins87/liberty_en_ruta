@@ -144,7 +144,11 @@ async function importItems(
     try {
       const photos = [];
       for (const url of images) {
-        photos.push({ file: await download(url), alt: title + " · Foto " + (photos.length + 1) });
+        photos.push({
+          file: await download(url), alt: title + " · Foto " + (photos.length + 1),
+          origin: "instagram", instagramId: item.key.split(".")[0],
+          instagramShortcode: source.match(/\/p\/([\w-]+)\//)?.[1], caption: summary,
+        });
       }
       await createStory({
         slug: slug(item.key), title, summary, publishedAt, source,

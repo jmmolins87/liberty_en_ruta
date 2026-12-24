@@ -7,12 +7,12 @@ import { z } from "zod";
 import publications from "@/content/instagram-stories.json";
 import { localData } from "@/lib/storage";
 import type { StoryEdit } from "@/lib/admin-story";
-import { preparePhoto } from "@/lib/image";
+import { preparePhoto, type PhotoMetadata } from "@/lib/image";
 
 type Publication = (typeof publications)[number];
 export type GeoPoint = { latitude: number; longitude: number };
-type Photo = Publication["photos"][number] & { point?: GeoPoint };
-type Upload = { file: File; alt: string; point?: GeoPoint };
+type Photo = Omit<Publication["photos"][number], "metadata"> & { point?: GeoPoint; metadata?: PhotoMetadata };
+type Upload = { file: File; alt: string; point?: GeoPoint; origin?: string; instagramId?: string; instagramShortcode?: string; caption?: string };
 export type Story = Omit<Publication, "location" | "region" | "coordinates" | "photos"> & {
   location: string | null;
   region: string | null;
@@ -45,6 +45,14 @@ const record = z.object({
     point: point.optional(),
     url: z.string().regex(/^(?:https:\/\/[a-z\d-]+\.public\.blob\.vercel-storage\.com|\/api)\/photos\/[a-f\d-]{36}\.webp$/),
     alt: text, width: z.int().positive(), height: z.int().positive(), sha256: z.string().regex(/^[a-f\d]{64}$/),
+    metadata: z.object({
+      format: text.max(20), sizeBytes: z.int().nonnegative(),
+      capturedAt: z.string().max(40).optional(),
+      cameraMake: text.max(200).optional(), cameraModel: text.max(200).optional(),
+      exifAvailable: z.boolean(), gpsAvailable: z.boolean(),
+      origin: text.max(40).optional(), instagramId: text.max(64).optional(),
+      instagramShortcode: text.max(64).optional(), caption: text.max(5000).optional(),
+    }).optional(),
   })).min(1),
 });
 
@@ -328,8 +336,8 @@ async function withPhotos(photos: Upload[], commit: (added: Story["photos"]) => 
   const options = { access: "public", addRandomSuffix: false, allowOverwrite: false } as const;
   if (!remote && photos.length) await mkdir(path.join(localData(), "photos"), { recursive: true });
   try {
-    for (const { file, alt, point } of photos) {
-      const { data, ...metadata } = await preparePhoto(file).catch(() => {
+    for (const { file, alt, point, origin, instagramId, instagramShortcode, caption } of photos) {
+      const { data, point: gpsPoint, metadata: photoMetadata, ...metadata } = await preparePhoto(file).catch(() => {
         throw new StoryError(
           "Comprueba que cada foto sea JPEG, PNG, WebP o HEIC/HEIF válida, de hasta 40 megapíxeles. " +
           "Si es HEIC y sigue fallando, expórtala como JPEG.", 400);
@@ -338,7 +346,7 @@ async function withPhotos(photos: Upload[], commit: (added: Story["photos"]) => 
       let url = "/api/" + key;
       if (remote) url = (await put(key, data, { ...options, contentType: "image/webp" })).url;
       else await writeFile(path.join(localData(), key), data, { flag: "wx" });
-      added.push({ url, alt, ...metadata, point });
+      added.push({ url, alt, ...metadata, point: point ?? gpsPoint, metadata: { ...photoMetadata, origin, instagramId, instagramShortcode, caption } });
     }
     await commit(added);
   } catch (error) {
