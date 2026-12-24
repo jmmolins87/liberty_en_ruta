@@ -56,3 +56,22 @@ it("muestra la única foto y conserva el enlace al álbum sin controles de naveg
   expect(view.queryByRole("slider")).toBeNull();
   expect(view.queryAllByRole("button")).toHaveLength(0);
 });
+
+it("los botones anterior y siguiente corren las fotos manteniendo los puntos", () => {
+  const story = {
+    slug: "pinar", title: "En el pinar", region: "Teruel", description: "Paseo.",
+    image: "/pinar.jpg", alt: "Sendero", photoCount: 3,
+  };
+  const photos = [
+    { url: "/pinar.jpg", alt: "Sendero" },
+    { url: "/bosque.jpg", alt: "Bosque" },
+    { url: "/rio.jpg", alt: "Río" },
+  ];
+  const view = render(<Carousel story={story} photos={photos}>{null}</Carousel>);
+  fireEvent.click(view.getByRole("button", { name: "Foto siguiente" }));
+  expect(view.getByText("Foto 02 / 03")).toBeTruthy();
+  fireEvent.click(view.getByRole("button", { name: "Foto anterior" }));
+  expect(view.getByText("Foto 01 / 03")).toBeTruthy();
+  fireEvent.click(view.getByRole("button", { name: "Foto anterior" }));
+  expect(view.getByText("Foto 03 / 03")).toBeTruthy();
+});
