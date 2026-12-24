@@ -22,16 +22,16 @@ export function LogoutButton({ withLabel = false }: { withLabel?: boolean }) {
   }
 
   return (
-    <form method="post" action="/api/admin/logout" onSubmit={logout} className="relative justify-self-center">
+    <form method="post" action="/api/admin/logout" onSubmit={logout} className="relative justify-self-center in-[dialog]:w-full in-[dialog]:justify-self-stretch">
       <button tabIndex={0} disabled={busy} aria-label="Cerrar sesión" title="Cerrar sesión" aria-busy={busy}
-        className={`inline-flex items-center justify-center gap-2 text-label-lg disabled:opacity-60 ${withLabel
+        className={`inline-flex items-center justify-center gap-2 text-label-lg disabled:opacity-60 in-[dialog]:min-h-12 in-[dialog]:w-full in-[dialog]:rounded-full in-[dialog]:bg-primary in-[dialog]:px-6 in-[dialog]:text-on-primary ${withLabel
           ? "min-h-11 whitespace-nowrap rounded-lg px-4 text-primary hover:bg-surface-container-low"
           : "size-11 rounded-full bg-primary text-on-primary hover:bg-primary-container"}`}>
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5" />
         </svg>
-        {withLabel && "Cerrar sesión"}
+        <span className={withLabel ? undefined : "hidden in-[dialog]:inline"}>Cerrar sesión</span>
       </button>
       {error && <p role="alert" className="absolute right-0 top-full w-52 rounded-lg bg-surface-container-lowest p-3 text-error shadow-md in-[dialog]:bottom-full in-[dialog]:top-auto">
         No se pudo cerrar la sesión. Inténtalo otra vez.

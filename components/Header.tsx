@@ -87,7 +87,7 @@ export default function Header({ active = "/", actions }: { active?: "/" | "/his
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-gutter-sm md:ml-0 md:empty:hidden">
-          {account && <div className={actions ? "block" : "hidden md:block"}>{account}</div>}
+          {account && <div className="hidden md:block">{account}</div>}
           <MobileMenu active={active} links={links}>{account}</MobileMenu>
         </div>
       </div>
