@@ -3,8 +3,6 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import ComoLlegar from "@/app/como-llegar/page";
 
-vi.mock("@/components/Header", () => ({ default: () => null }));
-vi.mock("@/components/Footer", () => ({ default: () => null }));
 
 afterEach(() => {
   cleanup();
@@ -30,7 +28,8 @@ it("con un destino válido muestra la página intermedia y pide la ubicación al
   expect(view.getByRole("heading", { level: 1 }).textContent)
     .toContain("Cómo llegar a Orihuela del Tremedal");
   expect(getCurrentPosition).toHaveBeenCalledTimes(1);
-  expect(view.getByRole("link", { name: /Abrir ruta solo con el destino/ })).toBeTruthy();
+  expect(view.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+  expect(view.queryByRole("link", { name: /solo con el destino/ })).toBeNull();
 });
 
 it("con un destino inválido no pide ubicación y enlaza a las historias", async () => {
