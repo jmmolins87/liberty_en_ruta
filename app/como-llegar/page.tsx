@@ -1,10 +1,11 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import DirectionsRedirect from "@/components/DirectionsRedirect";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { parseDestination } from "@/lib/directions";
+
+export const instant = false;
 
 export const metadata: Metadata = {
   title: "Cómo llegar · Liberty en ruta",
@@ -18,26 +19,12 @@ export const metadata: Metadata = {
 // story map, asks for location here (never on the story page) and continues
 // to Google Maps, or offers the destination-only route if that fails.
 // No cookie notice here, so it cannot cover the permission flow.
-export default function ComoLlegar({ searchParams }: PageProps<"/como-llegar">) {
+export default async function ComoLlegar({ searchParams }: PageProps<"/como-llegar">) {
+  const destination = parseDestination(await searchParams);
   return (
     <div className="flex min-h-dvh flex-col">
       <Header />
       <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-gutter-md py-section">
-        <Suspense fallback={<>
-          <h1 className="font-headline text-display-lg-mobile md:text-display-lg">Cómo llegar</h1>
-          <p role="status" className="mt-6 text-body-lg text-on-surface-variant">Preparando la ruta…</p>
-        </>}>
-          <Destination searchParams={searchParams} />
-        </Suspense>
-      </main>
-      <Footer />
-    </div>
-  );
-}
-
-async function Destination({ searchParams }: Pick<PageProps<"/como-llegar">, "searchParams">) {
-  const destination = parseDestination(await searchParams);
-  return (<>
         {destination ? (
           <>
             <h1 className="font-headline text-display-lg-mobile md:text-display-lg [overflow-wrap:anywhere]">
@@ -63,5 +50,8 @@ async function Destination({ searchParams }: Pick<PageProps<"/como-llegar">, "se
             </p>
           </>
         )}
-  </>);
+      </main>
+      <Footer />
+    </div>
+  );
 }
