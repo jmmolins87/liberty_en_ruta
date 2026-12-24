@@ -6,6 +6,8 @@ import { sendAdminMail, type MailConfig as Config } from "@/lib/admin-mail";
 export { adminMailConfig as recoveryConfig } from "@/lib/admin-mail";
 
 function signature(key: Buffer, config: Config, expires: number) {
+  // Bound to the primary account address only, so adding the personal
+  // mailbox as an extra recipient does not invalidate issued links.
   return createHmac("sha256", key)
     .update(JSON.stringify(["password-reset", config.origin, config.email, expires]))
     .digest("base64url");
@@ -15,7 +17,9 @@ export async function sendRecovery(config: Config) {
   const account = await currentAccount();
   if (!account?.snapshot.record) throw new Error("Acceso desactivado");
 
-  // A single recipient and identical requests per five-minute window, even across instances.
+  // Identical requests per five-minute window, even across instances. The
+  // single message is addressed to every configured recipient (the account
+  // mailbox plus the personal activation mailbox when configured).
   const window = 5 * 60_000;
   const expires = Math.floor(Date.now() / window) * window + 3 * window;
   const token = expires + "." + signature(account.key, config, expires);
@@ -38,6 +42,8 @@ export async function resetPassword(config: Config, token: string, password: str
   if (!account?.snapshot.record) return false;
   const expected = signature(account.key, config, Number(expires));
   if (!timingSafeEqual(Buffer.from(provided), Buffer.from(expected))) return false;
-  await replacePassword(account.snapshot, password);
+  // Passwords are stored trimmed everywhere (activation, recovery, login),
+  // so stray spaces from a paste or a password manager cannot lock her out.
+  await replacePassword(account.snapshot, password.trim());
   return true;
 }

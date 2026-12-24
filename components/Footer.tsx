@@ -6,22 +6,22 @@ import Image from "next/image";
 export default function Footer() {
   return (
     <footer className="bg-surface-container-lowest border-t border-outline-variant">
-      <div className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-gutter-xl pb-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+      <div data-reveal className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-gutter-xl pb-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-md">
           <Image
             src={logo}
             alt=""
             width={36}
             height={36}
-            className="w-9 h-9 rounded-full object-cover border border-outline-variant"
+            className="w-9 h-9 rounded-full object-contain bg-surface-container border border-outline-variant"
           />
           <p className="font-body text-body-md text-on-surface-variant" {...typography("body-md")}>
             Liberty en ruta · Historias en autocaravana
           </p>
         </div>
         <div className="flex items-center gap-gutter-md">
-          <a tabIndex={0} href="https://www.instagram.com/liberty_en_ruta/" rel="noreferrer" className="font-mono text-mono-sm text-primary hover:underline" {...typography("mono-sm")}>
-            @Liberty_en_ruta
+          <a tabIndex={0} href="https://www.instagram.com/liberty_en_ruta/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-2 font-mono text-mono-sm text-primary hover:underline" {...typography("mono-sm")}>
+            @Liberty_en_ruta<span className="sr-only"> en Instagram (abre en otra pestaña)</span>
           </a>
         </div>
       </div>

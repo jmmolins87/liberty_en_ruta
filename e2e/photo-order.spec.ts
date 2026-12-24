@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import stories from "../content/instagram-stories.json";
 
+// The first story can be a single-photo greeting (Navidad); reordering
+// needs an album with at least two photos.
+const story = stories.find(candidate => candidate.photos.length > 1)!;
+
 test.use({ hasTouch: true, reducedMotion: "reduce" });
 
 test("la portada sigue el orden con teclado y arrastre y los controles permanecen alineados", async ({ page, browserName, baseURL }) => {
@@ -17,7 +21,7 @@ test("la portada sigue el orden con teclado y arrastre y los controles permanece
   await page.getByLabel("Contraseña").fill(ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Nueva historia" })).toBeVisible();
-  await page.goto("/admin/historias?editar=" + stories[0].slug);
+  await page.goto("/admin/historias?editar=" + story.slug);
   const album = page.getByRole("list", { name: "Orden de las fotos" });
   const rows = album.getByRole("listitem");
   const cover = album.getByRole("img", { name: "Portada" });
@@ -34,7 +38,7 @@ test("la portada sigue el orden con teclado y arrastre y los controles permanece
   }
   await rows.first().getByRole("textbox").fill("Descripción editada");
   await rows.first().getByRole("button", { name: "Bajar foto 1" }).press("Enter");
-  await expect(cover).toHaveAttribute("src", stories[0].photos[1].url);
+  await expect(cover).toHaveAttribute("src", story.photos[1].url);
   await expect(rows.nth(1).getByRole("textbox")).toHaveValue("Descripción editada");
   await rows.nth(1).evaluate(row => row.scrollIntoView({ block: "center" }));
   const [first, second] = await rows.evaluateAll(items => items.slice(0, 2).map(row => {
@@ -46,7 +50,7 @@ test("la portada sigue el orden con teclado y arrastre y los controles permanece
   await page.mouse.move(first.x, first.y, { steps: 4 });
   await page.keyboard.press("Escape");
   await page.mouse.up();
-  await expect(cover).toHaveAttribute("src", stories[0].photos[1].url);
+  await expect(cover).toHaveAttribute("src", story.photos[1].url);
   if (browserName === "chromium") {
     const session = await page.context().newCDPSession(page);
     // On slower runners the touch can land while the scroll from
@@ -83,6 +87,6 @@ test("la portada sigue el orden con teclado y arrastre y los controles permanece
   } else {
     await rows.nth(1).locator("img").dragTo(cover);
   }
-  await expect(cover).toHaveAttribute("src", stories[0].photos[0].url);
+  await expect(cover).toHaveAttribute("src", story.photos[0].url);
   await expect(rows.first().getByRole("textbox")).toHaveValue("Descripción editada");
 });

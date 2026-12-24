@@ -20,7 +20,12 @@ export async function submitStoryForm(_previous: Result | null, form: FormData):
   try {
     await submitDraft({ tipo: "Contacto", nombre, email, ruta, mensaje });
     return { success: true };
-  } catch {
+  } catch (error) {
+    // El límite de envíos se explica sin revelar el detalle interno;
+    // cualquier otro fallo queda genérico y sin datos del visitante.
+    if (error instanceof Error && error.message === "Demasiados envíos") {
+      return { error: "Has enviado varios mensajes seguidos. Espera unos minutos y vuelve a intentarlo, o escribe a hola@libertyenruta.com." };
+    }
     return { error: "Error al enviar. Inténtalo de nuevo." };
   }
 }

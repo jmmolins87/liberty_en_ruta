@@ -15,6 +15,7 @@ const origin = "https://ruta.test";
 const username = memberEmail;
 const original = testPassword;
 const email = memberEmail;
+const personalEmail = "gift@example.test";
 const send = vi.fn<typeof fetch>();
 let directory: string;
 let POST: typeof import("@/app/api/admin/recovery/route").POST;
@@ -31,6 +32,7 @@ beforeEach(async () => {
   vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
   vi.stubEnv("ADMIN_SITE_URL", origin);
   vi.stubEnv("ADMIN_RECOVERY_EMAIL", email);
+  vi.stubEnv("ADMIN_ACTIVATION_EMAIL", personalEmail);
   vi.stubEnv("ADMIN_MAIL_FROM", "correo@example.test");
   vi.stubEnv("RESEND_API_KEY", randomUUID());
   await provision();
@@ -60,7 +62,10 @@ async function link() {
   const [url, init] = send.mock.lastCall!;
   expect(url).toBe("https://api.resend.com/emails");
   const mail = JSON.parse(String(init?.body));
-  expect(mail.to).toEqual([email]);
+  // The link goes to the account mailbox and to the personal mailbox used
+  // for activation, never to an address chosen by the client. Fetch is
+  // mocked: nothing is really sent in tests.
+  expect(mail.to).toEqual([email, personalEmail]);
   expect(mail.text).toContain(username);
   expect(mail.text).not.toContain(original);
   const address = new URL(mail.text.split("\n\n")[2]);
@@ -73,7 +78,7 @@ function reset(token: string, password: string = randomUUID(), confirm = passwor
   return post({ action: "reset", token, password, confirm });
 }
 
-it("envía al propietario, sustituye la clave, cierra las sesiones y consume el enlace", async () => {
+it("envía a ambos correos, sustituye la clave, cierra las sesiones y consume el enlace", async () => {
   const session = (await signIn(username, original))!;
   const token = await link();
   expect(await link()).toBe(token);
@@ -94,11 +99,22 @@ it("envía al propietario, sustituye la clave, cierra las sesiones y consume el 
   await expect(signIn(username, original)).rejects.toThrow();
 });
 
-it("solo permite entrar con el usuario correcto y la nueva contraseña", async () => {
+it("solo permite entrar con el usuario correcto y la nueva contraseña recortada", async () => {
   const password = randomUUID();
-  expect((await reset(await link(), password)).status).toBe(200);
+  expect((await reset(await link(), "  " + password + "  ", password)).status).toBe(200);
   expect(await signIn(randomUUID(), password)).toBeNull();
   expect(await isMember((await signIn(username, password))!)).toBe(true);
+  expect(await isMember((await signIn(username, " " + password + " "))!)).toBe(true);
+});
+
+it("un correo personal inválido o duplicado no desactiva la recuperación", () => {
+  expect(recoveryConfig()?.emails).toEqual([email, personalEmail]);
+  vi.stubEnv("ADMIN_ACTIVATION_EMAIL", "no-es-un-correo");
+  expect(recoveryConfig()?.emails).toEqual([email]);
+  vi.stubEnv("ADMIN_ACTIVATION_EMAIL", email.toUpperCase());
+  expect(recoveryConfig()?.emails).toEqual([email]);
+  vi.stubEnv("ADMIN_ACTIVATION_EMAIL", undefined);
+  expect(recoveryConfig()?.emails).toEqual([email]);
 });
 
 it("rechaza contraseñas inválidas, enlaces manipulados, de otro correo o caducados", async () => {

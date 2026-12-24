@@ -2,31 +2,80 @@ import PhotoLocation from "@/components/PhotoLocation";
 import PlaceFields from "@/components/PlaceFields";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { photoError } from "@/app/admin/prepare-photos";
+import { heicProblem, isHeicPhoto, maxPhotos, normalizePhoto, photoAccept, photoError } from "@/app/admin/prepare-photos";
 import { suggestStory, type Suggestions } from "@/app/admin/photo-metadata";
 
 const field = "block min-w-0 text-label-lg";
 const input = "mt-2 block w-full min-w-0 rounded-md border border-outline bg-surface px-3 py-3 text-base font-normal text-on-surface";
 type Preview = { url: string; id: string };
-type Props = { reading: boolean; onReading: (reading: boolean) => void };
 
-export default function StoryFields({ reading, onReading }: Props) {
+// Local draft of the new-story text. Only text fields and the idempotency key
+// are kept, in this browser, for a week; photos and coordinates are never
+// stored, so a restored draft still needs its photos selected again.
+export type StoryDraft = {
+  title: string; summary: string; location: string; region: string;
+  startDate: string; endDate: string; clientKey: string; savedAt: number;
+};
+export const storyDraftKey = "liberty-nueva-historia-borrador";
+const draftLifetime = 7 * 24 * 60 * 60 * 1000;
+const draftLimits: Record<Exclude<keyof StoryDraft, "clientKey" | "savedAt">, number> = {
+  title: 120, summary: 5000, location: 120, region: 120, startDate: 10, endDate: 10,
+};
+
+export function parseStoryDraft(raw: string | null, now = Date.now()): StoryDraft | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof value.savedAt !== "number" || now - value.savedAt > draftLifetime ||
+        typeof value.clientKey !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.clientKey)) {
+      return null;
+    }
+    const draft = { clientKey: value.clientKey, savedAt: value.savedAt } as StoryDraft;
+    for (const [name, limit] of Object.entries(draftLimits)) {
+      const entry = value[name];
+      if (typeof entry !== "string") return null;
+      draft[name as keyof typeof draftLimits] = entry.slice(0, limit) as never;
+    }
+    return Object.values(draftLimits).some((_, index) =>
+      draft[Object.keys(draftLimits)[index] as keyof StoryDraft]) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+type Props = {
+  reading: boolean;
+  onReading: (reading: boolean) => void;
+  draft?: StoryDraft | null;
+};
+
+export default function StoryFields({ reading, onReading, draft }: Props) {
   const [photos, setPhotos] = useState<Preview[]>([]);
   const [error, setError] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestions>();
   const [edits, setEdits] = useState<Record<string, string>>({});
   const active = useRef<AbortController | null>(null);
 
-  useEffect(() => () => photos.forEach(photo => URL.revokeObjectURL(photo.url)), [photos]);
+  const previewUrls = useRef<string[]>([]);
+  useEffect(() => {
+    const current = photos.map(photo => photo.url);
+    for (const url of previewUrls.current) {
+      if (!current.includes(url)) URL.revokeObjectURL(url);
+    }
+    previewUrls.current = current;
+  }, [photos]);
+  useEffect(() => () => previewUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
   useEffect(() => () => active.current?.abort(), []);
 
   async function select(event: ChangeEvent<HTMLInputElement>) {
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
-    const files = Array.from(event.currentTarget.files ?? []);
+    const inputElement = event.currentTarget;
+    const files = Array.from(inputElement.files ?? []);
     const problem = photoError(files);
-    event.currentTarget.setCustomValidity(problem);
+    inputElement.setCustomValidity(problem);
     setError(problem);
     setSuggestions(undefined);
     const occurrences = new Map<string, number>();
@@ -45,6 +94,24 @@ export default function StoryFields({ reading, onReading }: Props) {
     try {
       const result = await suggestStory(files, controller.signal);
       if (!controller.signal.aborted) setSuggestions(result);
+      // Check HEIC/HEIF conversion now, while the member can still export a
+      // JPEG, and use the converted copy for the preview where needed. The
+      // submitted file is converted again by preparePhotos.
+      for (const [index, file] of files.entries()) {
+        if (!isHeicPhoto(file) || controller.signal.aborted) continue;
+        try {
+          const converted = await normalizePhoto(file);
+          if (controller.signal.aborted) return;
+          setPhotos(current => current.map((photo, position) =>
+            position === index ? { ...photo, url: URL.createObjectURL(converted) } : photo));
+        } catch {
+          if (!controller.signal.aborted) {
+            inputElement.setCustomValidity(heicProblem);
+            setError(heicProblem);
+          }
+          return;
+        }
+      }
     } catch {
       if (!controller.signal.aborted) setError("No se pudieron leer los datos. Puedes rellenarlos a mano.");
     } finally {
@@ -62,19 +129,26 @@ export default function StoryFields({ reading, onReading }: Props) {
     };
   }
 
+  // A restored draft wins over photo suggestions for the fields it has, so
+  // re-selecting photos after a reload does not overwrite the saved text.
+  const draftFields = draft ? Object.fromEntries(
+    Object.entries(draft).filter(([name, value]) => name in draftLimits && value)) : {};
+  const defaults = { ...suggestions?.fields, ...draftFields };
+
   return (
     <>
       <div className="grid gap-3">
-        <label className={field}>Fotos
+        <label className={field}>Fotos{photos.length ? ` (${photos.length} de ${maxPhotos})` : ""}
           <input
             tabIndex={0}
             className={`${input} text-label-lg file:mr-3 file:text-primary file:font-semibold`}
-            type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required
+            type="file" name="photos" accept={photoAccept} multiple required
             aria-describedby="photo-tips" onChange={select}
           />
         </label>
         <p id="photo-tips" className="text-body-md text-on-surface-variant">
-          Elige una o varias fotos JPEG, PNG o WebP. La primera será la portada.
+          Elige entre 1 y {maxPhotos} fotos JPEG, PNG, WebP o HEIC/HEIF. La primera será la portada.
+          Las HEIC/HEIF se convierten a JPEG en tu dispositivo si el navegador puede leerlas; si no, te avisaremos para exportarlas como JPEG.
           Usaremos sus datos para preparar un borrador editable. Si superan los 4 MB en total, se comprimirán antes del envío.
         </p>
         {error && <p role="alert" className="text-error">{error}</p>}
@@ -85,16 +159,25 @@ export default function StoryFields({ reading, onReading }: Props) {
               {suggestions.usedGazetteer && <p>Localidad sugerida a partir del GPS con datos de{" "}
                 <a tabIndex={0} className="text-primary underline" href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>.
               </p>}
-              <p>El mapa será público. Revisa las coordenadas de la historia y las de cada foto. Borra los puntos que prefieras mantener en privado.</p>
+              <p>El mapa será público. Las coordenadas leídas de las fotos ya van redondeadas a unos 100 metros.
+                Revisa también las de cada foto y borra los puntos que prefieras mantener en privado.</p>
             </>
           )}
         </div>
       </div>
-      <StoryDetails defaults={suggestions?.fields} />
+      <StoryDetails defaults={defaults} />
+      <label className="flex items-start gap-2 py-2 text-label-lg">
+        <input tabIndex={0} type="checkbox" name="gpsExact" value="on" className="mt-1 size-5 shrink-0 accent-primary" />
+        <span>Publicar las coordenadas exactas, sin redondear.
+          <span className="block text-body-md font-normal text-on-surface-variant">
+            Sin marcar esta casilla, las coordenadas de la historia y de cada foto se redondean a unos 100 metros antes de guardarse.
+          </span>
+        </span>
+      </label>
       {photos.map((photo, index) => (
-        <div key={photo.url} className="grid min-w-0 gap-1">
+        <div key={`${photo.url}-${index}`} className="grid min-w-0 gap-1">
           <div className="flex items-center gap-3">
-            <Image unoptimized src={photo.url} width={80} height={80} alt={index === 0 ? "Portada" : ""} className={`size-16 sm:size-20 shrink-0 rounded-lg object-cover ${index === 0 ? "outline-3 outline-offset-2 outline-secondary" : ""}`} />
+            <Image unoptimized src={photo.url} width={80} height={80} alt={index === 0 ? "Portada" : ""} className={`size-16 sm:size-20 shrink-0 rounded-lg object-contain bg-surface-container ${index === 0 ? "outline-3 outline-offset-2 outline-secondary" : ""}`} />
             <label className={`${field} flex-1`}>Descripción de la foto {index + 1}
               <input name="alt" {...editable(photo.id, suggestions?.descriptions[index])} className={input} required maxLength={250} />
             </label>
@@ -109,7 +192,7 @@ export default function StoryFields({ reading, onReading }: Props) {
 
 type Details = Suggestions["fields"];
 
-export function StoryDetails({ defaults, editing = false }: { defaults?: Details; editing?: boolean }) {
+export function StoryDetails({ defaults, editing = false }: { defaults?: Partial<Details>; editing?: boolean }) {
   const [changes, setChanges] = useState<Partial<Details>>({});
   function bind(name: keyof Details) {
     return {

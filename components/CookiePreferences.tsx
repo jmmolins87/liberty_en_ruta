@@ -60,7 +60,7 @@ export function CookieSettings({ label = "Configurar cookies" }: { label?: strin
         onClose={event => event.currentTarget.querySelector("form")?.reset()}
         className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-surface-container-lowest p-6 text-left text-body-md text-on-surface shadow-xl backdrop:bg-black/45 backdrop:backdrop-blur-md">
         <h2 className="font-headline text-headline-lg-mobile">Preferencias de cookies</h2>
-        <p className="my-4">Las cookies necesarias protegen el acceso y recuerdan tu elección durante 180 días. No usamos cookies de publicidad ni de análisis.</p>
+        <p className="my-4">Las cookies necesarias protegen el acceso y recuerdan tu elección durante 180 días. No usamos cookies de publicidad ni de análisis. «Cómo llegar» es independiente: abre otra pestaña de esta web que solo allí pide tu ubicación y, con tu permiso, continúa a Google Maps.</p>
         <form key={String(allowed)} onSubmit={event => {
           event.preventDefault();
           save(new FormData(event.currentTarget).has("maps") ? "maps-v1" : "essential-v1");
@@ -71,7 +71,7 @@ export function CookieSettings({ label = "Configurar cookies" }: { label?: strin
             Mapas de OpenStreetMap
           </label>
           <p id={description}>Al abrir un mapa, tu navegador comunica tu dirección IP y la zona mostrada a OpenStreetMap. Puedes desmarcar esta opción en cualquier momento.</p>
-          <a tabIndex={0} href="/cookies" className="inline-block py-3 text-primary underline">Política de cookies</a>
+          <a tabIndex={0} href="/cookies" className="inline-flex min-h-11 items-center text-primary underline">Política de cookies</a>
           <div className="mt-3 flex flex-wrap gap-3">
             <button type="submit" tabIndex={0} className="min-h-11 rounded-full bg-primary px-4 text-label-lg text-on-primary">Guardar preferencias</button>
             <button type="button" tabIndex={0} className={button} onClick={() => dialog.current?.close()}>Cancelar</button>
@@ -90,11 +90,13 @@ export function CookieNotice() {
     document.getElementById("contenido")?.focus({ preventScroll: true });
   }
   return (
-    <aside aria-label="Uso de cookies" className="border-b border-outline-variant bg-surface-container-lowest">
+    // Fixed to the viewport so appearing/disappearing never shifts page content.
+    <aside aria-label="Uso de cookies" className="fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] overflow-y-auto border-t border-outline-variant bg-surface-container-lowest shadow-[0_-8px_30px_rgb(18_29_36/0.18)]">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-gutter-md py-4 text-body-md lg:flex-row lg:items-center lg:justify-between md:px-page-margin">
         <p className="max-w-2xl"><strong>Cookies y mapas.</strong> Usamos cookies necesarias para el acceso y tus preferencias.
-          Si lo autorizas, al abrir un mapa OpenStreetMap recibirá tu IP y la zona consultada.{" "}
-          <a tabIndex={0} href="/cookies" className="text-primary underline">Más información</a>
+          Si lo autorizas, al abrir un mapa OpenStreetMap recibirá tu IP y la zona consultada.
+          Tu ubicación solo se pide en la pestaña que abre «Cómo llegar», nunca en la historia.{" "}
+          <a tabIndex={0} href="/cookies" className="inline-flex min-h-11 items-center text-primary underline">Más información</a>
         </p>
         <div className="flex shrink-0 flex-wrap items-center gap-x-4">
           <div className="grid grid-cols-2 gap-2">

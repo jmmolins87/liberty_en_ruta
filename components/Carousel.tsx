@@ -9,7 +9,7 @@ import { mountCarousel, photoCounter } from "@/components/carousel-navigation";
 
 type CarouselProps = {
   story: LandingStory;
-  photos: { url: string; alt: string }[];
+  photos: { url: string; alt: string; width?: number; height?: number }[];
   children: ReactNode;
 };
 
@@ -22,7 +22,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
   }, [photos, total]);
 
   return (
-    <div ref={root} className="flex flex-col gap-gutter-xl">
+    <div ref={root} data-reveal="fade" className="flex flex-col gap-gutter-xl">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-sm">
           <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" {...typography("headline-lg")}>
@@ -55,7 +55,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
                 key={i}
                 role="group"
                 aria-roledescription="diapositiva"
-                aria-label={`${i + 1} de ${total}`}
+                aria-label={`Foto ${i + 1} de ${total}: ${photo.alt}`}
                 data-slide-index={i}
                 hidden={i !== 0}
                 className="absolute inset-0"
@@ -64,9 +64,10 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
                   src={photo.url}
                   alt={photo.alt}
                   unoptimized={photo.url.startsWith("https://lh3.googleusercontent.com/")}
-                  className="w-full h-full object-cover motion-safe:group-hover:scale-[1.02] transition-transform duration-carousel-slide ease-carousel-slide"
+                  className="w-full h-full object-cover"
                   loading="lazy"
-                  fill
+                  width={photo.width ?? 1600}
+                  height={photo.height ?? 1200}
                   sizes="(max-width: 768px) 100vw, 50vw"
                 />
               </div>

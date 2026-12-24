@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { verifyRecaptcha } from "@/lib/recaptcha";
+import { recaptchaFailureMessage, verifyRecaptcha, verifyRecaptchaDetailed } from "@/lib/recaptcha";
 
 const token = new FormData();
 token.set("recaptcha", "local-token");
@@ -27,6 +27,14 @@ it("verifica con Google solo el token, la acción y la clave del sitio", async (
   });
 });
 
+it("acepta la acción de activación", async () => {
+  network.mockResolvedValue(Response.json({
+    tokenProperties: { ...valid, action: "ACTIVATE" }, riskAnalysis: { score: 0.9 },
+  }));
+  expect(await verifyRecaptchaDetailed(token, "ACTIVATE")).toEqual({ ok: true });
+  expect(JSON.parse(String(network.mock.calls[0][1]?.body)).event.expectedAction).toBe("ACTIVATE");
+});
+
 it.each([
   [{ ...valid, action: "LOGIN" }, 1],
   [{ ...valid, hostname: "otro.test" }, 1],
@@ -37,6 +45,34 @@ it.each([
 ])("rechaza datos de verificación inválidos (%#)", async (tokenProperties, score) => {
   network.mockResolvedValue(Response.json({ tokenProperties, riskAnalysis: { score } }));
   expect(await verifyRecaptcha(token, "CONTACT")).toBe(false);
+});
+
+it("distingue token ausente, puntuación baja, rechazo y servicio caído", async () => {
+  expect(await verifyRecaptchaDetailed(new FormData(), "LOGIN"))
+    .toEqual({ ok: false, reason: "missing" });
+  expect(network).not.toHaveBeenCalled();
+
+  network.mockResolvedValueOnce(Response.json({
+    tokenProperties: { ...valid, action: "LOGIN" }, riskAnalysis: { score: 0.1 },
+  }));
+  expect(await verifyRecaptchaDetailed(token, "LOGIN"))
+    .toEqual({ ok: false, reason: "low-score" });
+
+  network.mockResolvedValueOnce(Response.json({
+    tokenProperties: { ...valid, action: "LOGIN", valid: false }, riskAnalysis: { score: 1 },
+  }));
+  expect(await verifyRecaptchaDetailed(token, "LOGIN"))
+    .toEqual({ ok: false, reason: "rejected" });
+
+  network.mockRejectedValueOnce(new Error());
+  expect(await verifyRecaptchaDetailed(token, "LOGIN"))
+    .toEqual({ ok: false, reason: "unavailable" });
+
+  // The messages differ and never reveal the score or configuration.
+  const messages = (["missing", "low-score", "rejected", "unavailable", "unconfigured"] as const)
+    .map(recaptchaFailureMessage);
+  expect(new Set(messages).size).toBe(3);
+  expect(messages.join(" ")).not.toMatch(/0\.1|score|clave|proyecto/i);
 });
 
 it("rechaza fallos del servicio, respuestas incompletas y tokens ausentes", async () => {
@@ -54,5 +90,7 @@ it("una producción pública sin claves no puede omitir la verificación", async
   for (const key of ["RECAPTCHA_SITE_KEY", "RECAPTCHA_PROJECT_ID", "RECAPTCHA_API_KEY"]) vi.stubEnv(key, "");
   expect(await verifyRecaptcha(token, "LOGIN")).toBe(false);
   expect(await verifyRecaptcha(token, "CONTACT")).toBe(false);
+  expect(await verifyRecaptchaDetailed(token, "ACTIVATE"))
+    .toEqual({ ok: false, reason: "unconfigured" });
   expect(network).not.toHaveBeenCalled();
 });

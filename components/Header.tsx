@@ -52,7 +52,7 @@ export default function Header({ active = "/", actions }: { active?: "/" | "/his
             alt=""
             width={40}
             height={40}
-            className="w-10 h-10 md:w-11 md:h-11 rounded-full object-cover shrink-0"
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full object-contain bg-surface-container shrink-0"
           />
           <div className="flex flex-col min-w-0">
             <span
@@ -87,7 +87,7 @@ export default function Header({ active = "/", actions }: { active?: "/" | "/his
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-gutter-sm md:ml-0 md:empty:hidden">
-          {account && <div className={actions ? "block" : "hidden md:block"}>{account}</div>}
+          {account && <div className="hidden md:block">{account}</div>}
           <MobileMenu active={active} links={links}>{account}</MobileMenu>
         </div>
       </div>

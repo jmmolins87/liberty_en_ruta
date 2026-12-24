@@ -8,7 +8,7 @@ import RecoveryForm from "@/components/RecoveryForm";
 import { useUploadApproval } from "@/components/UploadApproval";
 import InstagramReview from "@/components/InstagramReview";
 import MemberTutorial from "@/components/MemberTutorial";
-import StoryFields from "@/components/StoryFields";
+import StoryFields, { parseStoryDraft, storyDraftKey, type StoryDraft } from "@/components/StoryFields";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { InstagramPreview } from "@/lib/instagram-import";
 import type { InstagramResult } from "@/lib/instagram-publish";
@@ -20,7 +20,7 @@ const field = "block min-w-0 text-label-lg";
 const input = "mt-2 block w-full min-w-0 rounded-md border border-outline bg-surface px-3 py-3 text-base font-normal text-on-surface";
 const action = "rounded-full bg-primary text-on-primary px-6 py-3 text-label-lg hover:bg-primary-container disabled:opacity-80 cursor-pointer disabled:cursor-wait motion-safe:transition motion-safe:active:scale-95";
 
-type Publication = { slug: string; instagram: InstagramResult };
+type Publication = { slug: string; instagram: InstagramResult; duplicate?: boolean };
 const confirmation: Record<InstagramResult, string> = {
   stories: "Historia publicada en la web y en las Stories de @liberty_en_ruta.",
   published: "Historia publicada en la web y en el feed de @liberty_en_ruta.",
@@ -30,14 +30,24 @@ const confirmation: Record<InstagramResult, string> = {
   unconfirmed: "Historia publicada en la web. Comprueba Instagram antes de volver a publicar para evitar duplicados.",
 };
 
-function useAdminForm(endpoint: "login" | "stories", onPublished?: (result: Publication) => void, siteKey?: string) {
+function useAdminForm(
+  endpoint: "login" | "stories",
+  onPublished?: (result: Publication) => void,
+  siteKey?: string,
+  clientKey?: () => string,
+) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const { approve, dialog } = useUploadApproval();
   const [expired, setExpired] = useState(false);
+  // Synchronous guard: Enter on a button can fire keydown (requestSubmit)
+  // and click activation in the same tick, before React re-renders with
+  // busy=true, so state alone would let a duplicate submission through.
+  const busyRef = useRef(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     const form = event.currentTarget;
     const body = new FormData(form);
     const headers = new Headers();
@@ -49,6 +59,9 @@ function useAdminForm(endpoint: "login" | "stories", onPublished?: (result: Publ
         return setMessage("No se pudo cargar reCAPTCHA. Comprueba tu conexión e inténtalo de nuevo.");
       }
       if (endpoint === "stories") {
+        // Stable per draft: a retry after a lost response reuses the key, so
+        // the server returns the story already created instead of duplicating it.
+        if (clientKey) body.set("clientKey", clientKey());
         const problem = await preparePhotos(body);
         if (problem) return setMessage(problem);
         const result = await approve("create", body);
@@ -68,9 +81,10 @@ function useAdminForm(endpoint: "login" | "stories", onPublished?: (result: Publ
       }
     } catch {
       setMessage(endpoint === "stories"
-        ? "Se perdió la conexión. Comprueba la web e Instagram antes de repetir el envío."
+        ? "Se perdió la conexión. Tu borrador queda guardado en este navegador; al reintentar con las mismas fotos no se duplicará la historia. Comprueba también Instagram."
         : "No se pudo contactar con el servidor. Comprueba tu conexión.");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -94,7 +108,7 @@ export function AdminLogin({ enabled, recovery, canActivate, siteKey }: { siteKe
         <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4" />
       </svg>
       <h1 className={heading}>Área de miembros</h1>
-      {canActivate && <ActivationForm onReturn={() => username.current?.focus()} />}
+      {canActivate && <ActivationForm siteKey={siteKey} onReturn={() => username.current?.focus()} />}
       {enabled ? (
         <form method="post" encType="multipart/form-data" action="/api/admin/login" onSubmit={submit} className="mt-6 grid gap-5"
           onKeyDown={event => {
@@ -103,7 +117,7 @@ export function AdminLogin({ enabled, recovery, canActivate, siteKey }: { siteKe
             event.preventDefault();
             if (ready && !busy && !event.repeat) event.currentTarget.requestSubmit();
           }}>
-          <label className={field}>Usuario<input ref={username} tabIndex={0} disabled={!ready} className={input} name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" /></label>
+          <label className={field}>Usuario<input ref={username} tabIndex={0} disabled={!ready} className={input} name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" placeholder="admin@libertyenruta.com" /></label>
           <label className={field}>Contraseña<PasswordInput tabIndex={0} disabled={!ready} className={input} name="password" required autoComplete="current-password" enterKeyHint="go" /></label>
           {message && <p role="alert" className="text-error">{message}</p>}
           <button tabIndex={0} type="submit" className={action} disabled={!ready || busy}>{busy ? "Entrando…" : "Entrar"}</button>
@@ -130,13 +144,68 @@ export function AdminLogin({ enabled, recovery, canActivate, siteKey }: { siteKe
 }
 
 const subscribeOnce = () => () => {};
+const draftFields = ["title", "summary", "location", "region", "startDate", "endDate"] as const;
 
 export function AdminEditor({ instagram, example }: { example?: InstagramPreview; instagram: "disabled" | "feed" | "stories" }) {
   // File selections made before hydration would miss the metadata reader.
   const ready = useSyncExternalStore(subscribeOnce, () => true, () => false);
   const [publication, setPublication] = useState<Publication | null>(null);
   const [reading, setReading] = useState(false);
-  const editor = useAdminForm("stories", setPublication);
+  const [draft, setDraft] = useState<StoryDraft | null>(null);
+  const [restored, setRestored] = useState(false);
+  const [resetCount, setResetCount] = useState(0);
+  const clientKey = useRef("");
+  const editor = useAdminForm("stories", result => {
+    // Published (or already published under this key): the draft has served
+    // its purpose, so clear it and start the next story with a fresh key.
+    try { localStorage.removeItem(storyDraftKey); } catch { /* storage unavailable */ }
+    clientKey.current = crypto.randomUUID();
+    setDraft(null);
+    setRestored(false);
+    setPublication(result);
+  }, undefined, () => clientKey.current || (clientKey.current = crypto.randomUUID()));
+
+  useEffect(() => {
+    let saved: StoryDraft | null = null;
+    try {
+      saved = parseStoryDraft(localStorage.getItem(storyDraftKey));
+      if (!saved) localStorage.removeItem(storyDraftKey);
+    } catch { /* storage unavailable */ }
+    if (saved) {
+      clientKey.current = saved.clientKey;
+      queueMicrotask(() => {
+        setDraft(saved);
+        setRestored(true);
+      });
+    } else if (!clientKey.current) {
+      clientKey.current = crypto.randomUUID();
+    }
+  }, []);
+
+  function saveDraft(form: HTMLFormElement) {
+    const values = Object.fromEntries(draftFields.map(name => {
+      const element = form.elements.namedItem(name);
+      return [name, element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
+        ? element.value : ""];
+    })) as Record<(typeof draftFields)[number], string>;
+    if (!Object.values(values).some(value => value.trim())) return;
+    if (!clientKey.current) clientKey.current = crypto.randomUUID();
+    try {
+      localStorage.setItem(storyDraftKey, JSON.stringify({
+        ...values, clientKey: clientKey.current, savedAt: Date.now(),
+      }));
+    } catch { /* storage unavailable: the form still works without a draft */ }
+  }
+
+  function discardDraft() {
+    try { localStorage.removeItem(storyDraftKey); } catch { /* storage unavailable */ }
+    clientKey.current = crypto.randomUUID();
+    setDraft(null);
+    setRestored(false);
+    setPublication(null);
+    setResetCount(count => count + 1);
+  }
+
   return (
     <>
       <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
@@ -145,14 +214,25 @@ export function AdminEditor({ instagram, example }: { example?: InstagramPreview
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/historias">Editar historias</Link>
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/mensajes">Mensajes</Link>
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/ubicaciones">Ubicaciones</Link>
+          <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/portada">Foto de portada</Link>
         </nav>
       </div>
       {!example && <MemberTutorial />}
       <InstagramReview example={example} />
-      <form className={panel} method="post" encType="multipart/form-data" action="/api/admin/stories" onSubmit={event => reading ? event.preventDefault() : editor.submit(event)}>
+      <form className={panel} method="post" encType="multipart/form-data" action="/api/admin/stories"
+        onInput={event => saveDraft(event.currentTarget)}
+        onSubmit={event => reading ? event.preventDefault() : editor.submit(event)}>
         <fieldset className="grid gap-5 min-w-0" disabled={!ready || editor.busy}>
-          <StoryFields key={publication?.slug} reading={reading} onReading={setReading} />
-          {instagram !== "disabled" && <input type="hidden" name="publishToInstagram" value={instagram} />}
+          {restored && (
+            <div role="status" className="rounded-lg bg-surface-container-low p-gutter-md text-body-md">
+              <p>Hemos recuperado el borrador de texto guardado en este navegador. Las fotos no se guardan: vuelve a seleccionarlas antes de publicar.</p>
+              <button tabIndex={0} type="button" className="mt-2 py-2 text-label-lg text-primary underline" onClick={discardDraft}>
+                Descartar borrador y empezar de nuevo
+              </button>
+            </div>
+          )}
+          <StoryFields key={`${publication?.slug ?? "nueva"}-${resetCount}`} reading={reading} onReading={setReading} draft={draft} />
+          <input type="hidden" name="publishToInstagram" value={instagram} />
           {editor.expired && (
             <p role="alert" className="text-error">
               Tu sesión ha caducado. <Link tabIndex={0} className="underline" href="/admin" prefetch={false} target="_blank" rel="noopener">
@@ -163,18 +243,23 @@ export function AdminEditor({ instagram, example }: { example?: InstagramPreview
           {editor.message && <p role="alert" className="text-error">{editor.message}</p>}
           <p className="text-body-md text-on-surface-variant">
             {instagram === "stories"
-              ? "También se enviará a las Stories de @liberty_en_ruta. Las fotos y el relato se repartirán en diapositivas. Las coordenadas que incluyas serán visibles como texto."
+              ? "También se enviará a las Stories de @liberty_en_ruta. Las fotos y el relato se repartirán en diapositivas. Las coordenadas no se imprimen en las Stories; en la web el mapa mostrará el punto redondeado, salvo que confirmes las exactas."
               : instagram === "feed"
-              ? "También se publicará en el feed de @liberty_en_ruta. Si eliges varias fotos, se mostrarán en un carrusel. El texto se limita a 2200 caracteres en Instagram."
+              ? "También se publicará en el feed de @liberty_en_ruta. Si eliges varias fotos, se mostrarán en un carrusel. El texto se limita a 2200 caracteres en Instagram y no incluye coordenadas."
               : "Solo se publicará en la web. La publicación automática en Instagram está desactivada."}
           </p>
-          <p className="text-body-md text-on-surface-variant">Antes de subir las fotos te enviaremos un código por correo.</p>
+          <p className="text-body-md text-on-surface-variant">
+            El texto se guarda como borrador en este navegador mientras escribes. Antes de subir las fotos te enviaremos un código al correo de tu cuenta.
+          </p>
           <button tabIndex={0} disabled={reading} className={`${action} sm:justify-self-start`}>
             {reading ? "Leyendo fotos…" : editor.busy ? "Publicando…" : "Publicar historia"}
           </button>
           <div role="status" className="empty:hidden text-secondary">
             {publication && !editor.busy && !editor.message && !editor.expired && (
-              <>{confirmation[publication.instagram]} <a tabIndex={0} className="text-primary underline" href={`/historias/${publication.slug}`}>Ver historia</a></>
+              <>{publication.duplicate
+                ? "Esta historia ya se había publicado con este borrador; no se ha duplicado ni se ha reenviado a Instagram. Si hiciste cambios después, edítala desde «Editar historias»."
+                : confirmation[publication.instagram]}{" "}
+                <a tabIndex={0} className="text-primary underline" href={`/historias/${publication.slug}`}>Ver historia</a></>
             )}
           </div>
         </fieldset>

@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 
 export default function Hero({ stats, snapshot }: { stats: ReactNode; snapshot: ReactNode }) {
   return (
-    <section className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-section pb-section">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+    <section className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-section pb-section lg:min-h-[calc(100svh-4.5rem)] lg:py-8 lg:flex lg:items-center">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center w-full">
 
         {/* Descriptive Copy */}
-        <div className="lg:col-span-7 flex flex-col gap-gutter-lg">
+        <div data-reveal="fade" className="lg:col-span-7 flex flex-col gap-gutter-lg">
           <div className="inline-flex items-center self-start gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container">
             <span className="material-symbols-outlined text-label-lg" aria-hidden="true" data-icon="explore">&#xe87a;</span>
             <span className="font-mono text-mono-sm" {...typography("mono-sm")}>
@@ -57,7 +57,7 @@ export default function Hero({ stats, snapshot }: { stats: ReactNode; snapshot: 
         </div>
 
         {/* Featured Snapshot */}
-        <div className="lg:col-span-5">
+        <div data-reveal="fade1" className="lg:col-span-5">
           {snapshot}
         </div>
 

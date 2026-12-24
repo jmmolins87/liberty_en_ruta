@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/admin/activate/route";
 import { adminMailConfig } from "@/lib/admin-mail";
-import { isMember, memberEmail, sessionRole, signIn } from "@/lib/admin-auth";
+import { isMember, memberEmail, sessionCookie, sessionRole, signIn } from "@/lib/admin-auth";
 
 const origin = "https://viaje.test";
 let directory: string;
@@ -30,12 +30,14 @@ beforeEach(async () => {
   vi.stubEnv("ADMIN_ACTIVATION_EMAIL", email);
   vi.stubEnv("ADMIN_MAIL_FROM", "correo@example.test");
   vi.stubEnv("RESEND_API_KEY", randomUUID());
+  // Fetch is mocked throughout: no real mail is ever sent in tests.
   vi.stubGlobal("fetch", fetchMail.mockReset().mockResolvedValue(Response.json({ id: randomUUID() })));
 });
 
 afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   await rm(directory, { recursive: true, force: true });
 });
 
@@ -53,7 +55,7 @@ async function start() {
   const response = await submit(request);
   expect(response.status).toBe(200);
   const browser = response.cookies.getAll()[0];
-  expect(browser).toMatchObject({ httpOnly: true, maxAge: 600, sameSite: "strict" });
+  expect(browser).toMatchObject({ httpOnly: true, maxAge: 600, sameSite: "lax" });
   const mail = JSON.parse(String(fetchMail.mock.lastCall![1]?.body));
   expect(mail.to).toEqual([email]);
   expect(mail.text).not.toContain(password);
@@ -80,7 +82,7 @@ it("solo envía al correo invitado y no revela la dirección ni admite un destin
   expect(fetchMail).not.toHaveBeenCalled();
 });
 
-it("consume una sola vez, revoca la demo y reserva el acceso y los correos posteriores a Liberty", async () => {
+it("consume una sola vez, revoca la demo, inicia sesión y reserva los correos posteriores a Liberty y al personal", async () => {
   const demo = (await signIn("demo", "demo"))!;
   expect(await sessionRole(demo)).toBe("demo");
   expect(await isMember(demo)).toBe(false);
@@ -91,6 +93,9 @@ it("consume una sola vez, revoca la demo y reserva el acceso y los correos poste
   expect((await submit({ ...proof, password: "corta", confirm: "corta" }, cookie)).status).toBe(400);
   const results = await Promise.all([submit(proof, cookie), submit(proof, cookie)]);
   expect(results.filter(result => result.ok)).toHaveLength(1);
+  const session = results.find(result => result.ok)!.cookies.get(sessionCookie.name);
+  expect(session).toMatchObject({ httpOnly: true, sameSite: "lax" });
+  expect(await isMember(session!.value)).toBe(true);
   expect((await submit(proof, cookie)).status).toBe(409);
   expect((await submit(request)).status).toBe(409);
   expect(fetchMail).toHaveBeenCalledTimes(1);
@@ -100,13 +105,28 @@ it("consume una sola vez, revoca la demo y reserva el acceso y los correos poste
   expect(await signIn(activate.username, password)).toBeNull();
   expect(await isMember((await signIn(memberEmail, password))!)).toBe(true);
   expect(adminMailConfig()?.email).toBe(memberEmail);
+  expect(adminMailConfig()?.emails).toEqual([memberEmail, email]);
   vi.stubEnv("ADMIN_RECOVERY_EMAIL", email);
   expect(adminMailConfig()).toBeNull();
 });
 
-it("limita reenvíos, conserva el código de otro navegador y caduca a los diez minutos", async () => {
+it("acepta el código con espacios y guarda la contraseña recortada", async () => {
+  const { proof, cookie } = await start();
+  const spaced = proof.code.slice(0, 3) + " " + proof.code.slice(3);
+  const response = await submit(
+    { ...proof, code: spaced, password: "  " + password + "  ", confirm: password }, cookie);
+  expect(response.status).toBe(200);
+  expect(await isMember(response.cookies.get(sessionCookie.name)!.value)).toBe(true);
+  expect(await signIn(memberEmail, password)).toBeTruthy();
+});
+
+it("el enfriamiento de reenvío es por navegador y conserva el código vigente", async () => {
   const first = await start();
-  expect((await submit(request)).status).toBe(429);
+  // Same browser within a minute: answered as success, no second mail, and
+  // the code already in her inbox stays valid.
+  const resent = await submit(request, first.cookie);
+  expect(resent.status).toBe(200);
+  expect(fetchMail).toHaveBeenCalledTimes(1);
   vi.setSystemTime(time + 61_000);
   const second = await start();
   vi.setSystemTime(time + 600_000);
@@ -114,11 +134,42 @@ it("limita reenvíos, conserva el código de otro navegador y caduca a los diez 
   expect((await submit(second.proof, second.cookie)).status).toBe(200);
 });
 
-it("una petición desde otro dispositivo no sustituye el código del regalo", async () => {
+it("una petición inmediata desde otro dispositivo no bloquea ni sustituye el código del regalo", async () => {
   const first = await start();
-  vi.setSystemTime(time + 61_000);
   await start();
+  expect(fetchMail).toHaveBeenCalledTimes(2);
   expect((await submit(first.proof, first.cookie)).status).toBe(200);
+});
+
+it("un reenvío con el correo mal tecleado no deja huérfano el código ya enviado", async () => {
+  const { proof, cookie } = await start();
+  vi.setSystemTime(time + 61_000);
+  const mistyped = await submit({ action: "request", email: "otra@example.test" }, cookie);
+  expect(mistyped.status).toBe(200);
+  expect(mistyped.cookies.getAll()).toHaveLength(0);
+  expect(fetchMail).toHaveBeenCalledTimes(1);
+  expect((await submit(proof, cookie)).status).toBe(200);
+});
+
+it("exige reCAPTCHA de activación cuando está configurado", async () => {
+  vi.stubEnv("RECAPTCHA_SITE_KEY", "public-test");
+  vi.stubEnv("RECAPTCHA_PROJECT_ID", "travel-test");
+  vi.stubEnv("RECAPTCHA_API_KEY", "private-test");
+  fetchMail.mockImplementation(async input => String(input).includes("recaptchaenterprise")
+    ? Response.json({
+        tokenProperties: { valid: true, hostname: "viaje.test", action: "ACTIVATE" },
+        riskAnalysis: { score: 0.9 },
+      })
+    : Response.json({ id: randomUUID() }));
+
+  const missing = await submit(request);
+  expect(missing.status).toBe(403);
+  expect((await missing.json()).error).toMatch(/verificación de seguridad/);
+
+  const accepted = await submit({ ...request, recaptcha: "token-de-prueba" });
+  expect(accepted.status).toBe(200);
+  const google = fetchMail.mock.calls.find(([url]) => String(url).includes("recaptchaenterprise"));
+  expect(JSON.parse(String(google![1]?.body)).event.expectedAction).toBe("ACTIVATE");
 });
 
 it("bloquea el código tras cinco fallos", async () => {

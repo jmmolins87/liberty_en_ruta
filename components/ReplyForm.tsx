@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 export default function ReplyForm({ kind, id, email }: { kind: "mail" | "web"; id: string; email: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
   const [notice, setNotice] = useState("");
+  const nonce = useRef("");
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -15,6 +16,8 @@ export default function ReplyForm({ kind, id, email }: { kind: "mail" | "web"; i
     const body = new FormData(form);
     body.set("kind", kind);
     body.set("id", id);
+    if (!nonce.current) nonce.current = crypto.randomUUID();
+    body.set("nonce", nonce.current);
     setBusy(true);
     setError("");
     setNotice("");
@@ -24,6 +27,7 @@ export default function ReplyForm({ kind, id, email }: { kind: "mail" | "web"; i
       if (!response.ok) return setError(result.error);
       setSent(String(body.get("text")));
       setNotice(result.saved ? "Respuesta enviada." : "Respuesta enviada. No se pudo guardar una copia.");
+      nonce.current = crypto.randomUUID();
       form.reset();
     } catch {
       setError("Envío sin confirmar. Comprueba el buzón antes de repetir.");

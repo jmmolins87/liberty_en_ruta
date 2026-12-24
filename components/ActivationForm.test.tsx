@@ -1,34 +1,39 @@
 // @vitest-environment jsdom
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import ActivationForm from "@/components/ActivationForm";
 
-vi.mock("next/image", () => ({ default: () => null }));
-vi.mock("@/resources/liberty.png", () => ({ default: "/liberty.png" }));
-vi.mock("@/lib/features", () => ({ memberEmail: "admin@libertyenruta.com" }));
-vi.mock("@/components/PasswordInput", () => ({
-  default: (props: Record<string, unknown>) => <input {...props} type="password" />,
-}));
+afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
-const showModal = vi.fn();
-const close = vi.fn();
-
-beforeEach(() => {
-  window.localStorage.clear();
-  showModal.mockClear();
-  close.mockClear();
+it("abre siempre el modal del regalo al acceder, aunque ya se hubiera visto", () => {
+  localStorage.setItem("liberty-gift-modal-seen", "1");
+  const showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
   HTMLDialogElement.prototype.showModal = showModal;
-  HTMLDialogElement.prototype.close = close;
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) { this.open = false; });
+  const view = render(<ActivationForm onReturn={() => {}} />);
+  expect(showModal).toHaveBeenCalled();
+  expect(view.getByRole("button", { name: "Activar mi regalo" })).toBeTruthy();
 });
-afterEach(cleanup);
 
-it("sin registro abre el modal del regalo solo la primera vez", () => {
-  const first = render(<ActivationForm onReturn={() => {}} />);
-  expect(showModal).toHaveBeenCalledTimes(1);
-  expect(window.localStorage.getItem("liberty-gift-modal-seen")).toBe("1");
-  first.unmount();
-
-  const second = render(<ActivationForm onReturn={() => {}} />);
-  expect(showModal).toHaveBeenCalledTimes(1);
-  expect(second.getByRole("button", { name: "Activar mi regalo" })).toBeTruthy();
+it("pide código y activa la cuenta en el mismo modal", async () => {
+  const { fireEvent } = await import("@testing-library/react");
+  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) { this.open = false; });
+  vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+    url.includes("instagram")
+      ? Response.json({ connectAvailable: false })
+      : Response.json({ ok: true })));
+  const view = render(<ActivationForm onReturn={() => {}} />);
+  fireEvent.change(view.getByLabelText(/Tu correo personal/), { target: { value: "persona@example.test" } });
+  fireEvent.click(view.getByRole("button", { name: "Enviar código" }));
+  expect(await view.findByText("Activa tu diario")).toBeTruthy();
+  fireEvent.change(view.getByLabelText(/Código de activación/), { target: { value: "123456" } });
+  fireEvent.change(view.getByLabelText(/Nueva contraseña/), { target: { value: "una contraseña larga" } });
+  fireEvent.change(view.getByLabelText(/Repite la contraseña/), { target: { value: "otra contraseña larga" } });
+  fireEvent.click(view.getByRole("button", { name: "Activar mi cuenta" }));
+  expect(await view.findByRole("alert")).toBeTruthy();
+  fireEvent.change(view.getByLabelText(/Repite la contraseña/), { target: { value: "una contraseña larga" } });
+  fireEvent.click(view.getByRole("button", { name: "Activar mi cuenta" }));
+  expect(await view.findByText("¡Tu diario está listo!")).toBeTruthy();
+  vi.unstubAllGlobals();
 });

@@ -36,8 +36,13 @@ async function receive(path: string) {
 export async function receivedList(after?: string) {
   const params = new URLSearchParams({ to: contactEmail, limit: "10" });
   if (after && z.uuid().safeParse(after).success) params.set("after", after);
-  const page = z.object({ data: z.array(metadata), has_more: z.boolean() }).parse(await receive("?" + params));
-  return { messages: page.data.filter(forContact), next: page.has_more ? page.data.at(-1)?.id : undefined };
+  const page = z.object({ data: z.array(z.unknown()), has_more: z.boolean() }).parse(await receive("?" + params));
+  // One malformed item must not hide the rest of the mailbox.
+  const items = page.data.flatMap(item => {
+    const parsed = metadata.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return { messages: items.filter(forContact), next: page.has_more ? items.at(-1)?.id : undefined };
 }
 
 export async function readReceived(id: string) {
@@ -50,15 +55,30 @@ export async function readReceived(id: string) {
   };
 }
 
+// The reply form should send a stable nonce per draft (rotated after a
+// confirmed send): retrying the same attempt reuses the provider idempotency
+// key, while deliberately sending the same text again uses a new nonce and
+// is not swallowed as a duplicate. Without a nonce the previous
+// content-derived key is kept.
 export const replySchema = z.object({
   kind: z.enum(["web", "mail"]), id: z.uuid(), text: z.string().trim().min(1).max(5000),
+  nonce: z.uuid().optional(),
 });
 type Reply = z.infer<typeof replySchema>;
 
 export async function sentReplies(kind: Reply["kind"], id: string) {
   const keys = await privateRecords("replies/" + kind + "-" + z.uuid().parse(id));
-  return Promise.all(keys.slice(0, 20).map(async key =>
-    z.object({ text: z.string(), createdAt: z.string() }).parse(JSON.parse((await privateFile(key)).toString("utf8")))));
+  const replies = await Promise.all(keys.slice(0, 20).map(async key => {
+    try {
+      return z.object({ text: z.string(), createdAt: z.string() })
+        .parse(JSON.parse((await privateFile(key)).toString("utf8")));
+    } catch {
+      // A corrupt saved copy must not hide the rest of the history.
+      console.warn("Respuesta guardada ilegible; se omite:", key);
+      return null;
+    }
+  }));
+  return replies.filter((reply): reply is { text: string; createdAt: string } => reply !== null);
 }
 
 async function readWeb(id: string) {
@@ -69,14 +89,15 @@ async function readWeb(id: string) {
   return { ...message, messageId: null };
 }
 
-export async function replyToMessage({ kind, id, text }: Reply) {
+export async function replyToMessage({ kind, id, text, nonce }: Reply) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || (process.env.VERCEL && process.env.VERCEL_ENV !== "production")) throw new Error("Envío desactivado");
   // Resolve the recipient from the original message. The client cannot choose an address.
   const source = kind === "web" ? await readWeb(id) : await readReceived(id);
   const subject = source.ruta.replace(/[\r\n]/g, " ").slice(0, 180);
   const reference = source.messageId && /^<[^<>\s]{1,250}>$/.test(source.messageId) ? source.messageId : null;
-  const key = createHash("sha256").update(JSON.stringify([kind, id, text])).digest("hex");
+  const key = createHash("sha256")
+    .update(JSON.stringify(nonce ? [kind, id, nonce] : [kind, id, text])).digest("hex");
   const response = await fetch(base, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json", "Idempotency-Key": "reply-" + key },

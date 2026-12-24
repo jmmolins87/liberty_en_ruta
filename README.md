@@ -4,7 +4,7 @@ Diario de viajes en autocaravana. Puedes deslizar la foto de la última historia
 
 ## Desarrollo
 
-Usa Node 24, pnpm 12 y OpenSSL para el servidor HTTPS de pruebas.
+Usa Node 24 y pnpm 12.18.0 (fijados en `packageManager` y `engines` de `package.json`, igual que en la CI) y OpenSSL para el servidor HTTPS de pruebas. Dependabot propone cada semana actualizaciones de npm/pnpm y de GitHub Actions (`.github/dependabot.yml`); cada propuesta llega como PR y necesita CI en verde y aprobación antes de fusionarse.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -13,7 +13,7 @@ pnpm dev
 
 ## Privacidad y cookies
 
-El pie enlaza a `/aviso-legal`, `/privacidad` y `/cookies`. Antes de publicar, configura `LEGAL_OWNER` con el nombre público del titular y, cuando corresponda, `LEGAL_ADDRESS`, `LEGAL_TAX_ID` y `LEGAL_REGISTRY`. Se incluyen en el HTML al compilar. Nunca uses las credenciales de administración como datos del titular. Revisa las bases jurídicas, los plazos, los contratos de los proveedores y las transferencias aplicables al despliegue. El buzón no realiza borrado automático.
+El pie enlaza a `/aviso-legal`, `/privacidad` y `/cookies`. Antes de publicar, configura `LEGAL_OWNER` con el nombre público del titular: es obligatorio y `pnpm check:production` falla sin él, porque el aviso legal lo muestra desde esa variable. Cuando corresponda, configura también `LEGAL_ADDRESS`, `LEGAL_TAX_ID` y `LEGAL_REGISTRY`, que solo se muestran si están definidos. Se incluyen en el HTML al compilar. Nunca uses las credenciales de administración como datos del titular. Revisa las bases jurídicas, los plazos, los contratos de los proveedores y las transferencias aplicables al despliegue. El buzón no realiza borrado automático.
 
 Los mapas incrustados de OpenStreetMap requieren autorización. La cookie propia `liberty-consent` conserva la elección 180 días. El pie permite cambiarla. Si añades finalidades o servicios, revisa los textos y cambia la versión de las opciones en `components/CookiePreferences.tsx` para volver a solicitar permiso.
 
@@ -51,10 +51,11 @@ Para probar la interfaz en desarrollo, activa `ADMIN_LOCAL_DEMO=true` en `.env.d
 | `RESEND_RECEIVING_API_KEY` | Clave de lectura del correo entrante en Resend para consultar el buzón en producción |
 | `BLOB_READ_WRITE_TOKEN` | Almacén público para nuevas fotos, historias y cambios de ubicación |
 | `INBOX_READ_WRITE_TOKEN` | Almacén Blob **privado** separado para los mensajes, los adjuntos y los registros de acceso y aprobación |
-| `INSTAGRAM_PUBLISH_ENABLED` | Activa la publicación automática con el valor `true`. Desactivada por defecto |
+| `INSTAGRAM_PUBLISH_ENABLED` | Publicación automática activa por defecto una vez conectada la cuenta. Solo `false` la desactiva |
 | `INSTAGRAM_IMPORT_ENABLED` | `false` desactiva la revisión al entrar al panel aunque haya una cuenta de Instagram conectada |
-| `INSTAGRAM_PUBLISH_MODE` | `stories` publica una secuencia de Stories. `feed` o dejar el valor vacío conserva la publicación en el perfil |
-| `INSTAGRAM_ACCESS_TOKEN` | Token de usuario de Instagram Login para la cuenta profesional de Liberty en ruta. Solo en el servidor de producción |
+| `INSTAGRAM_PUBLISH_MODE` | Sin definir o `stories` publica una secuencia de Stories (destino por defecto). `feed` publica en el perfil. Otro valor desactiva la publicación |
+| `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` | Par de la app de Meta para conectar `@liberty_en_ruta` (ver `docs/instagram.md`). Deben configurarse juntos, solo en el servidor de producción |
+| `INSTAGRAM_ACCESS_TOKEN` | Compatibilidad opcional: token manual si no se usa la conexión de la app. El camino normal es el token que la web guarda cifrado tras la autorización y renueva sola |
 
 Las sesiones duran ocho horas. Con la sesión iniciada, la inicial del usuario sustituye a «Acceder» y abre el panel. «Cerrar sesión» retira la cookie de ese navegador y vuelve a la portada. Cambiar la contraseña o el secreto de sesión invalida todas las sesiones anteriores. Cada instancia limita los intentos de inicio de sesión y los envíos del formulario. Para un despliegue distribuido, conviene aplicar también límites en el perímetro.
 
@@ -68,7 +69,7 @@ El servidor guarda la sal y el hash scrypt en `auth/` del almacén privado o en 
 
 ## Contacto y buzón
 
-`/contacto` contiene un formulario sin adjuntos. Los mensajes se guardan directamente en el buzón privado de la web. En `/admin/mensajes`, el miembro puede leer las consultas del formulario y, en otra pestaña, los correos dirigidos a `hola@libertyenruta.com`. Las respuestas se envían desde esa dirección al remitente original y se conserva una copia privada. El formulario no reenvía copias por correo.
+`/contacto` contiene un formulario sin adjuntos. Los mensajes se guardan directamente en el buzón privado de la web. En `/admin/mensajes`, el miembro puede leer las consultas del formulario y, en otra pestaña, los correos dirigidos a `hola@libertyenruta.com`. Las respuestas se envían desde esa dirección al remitente original y se conserva una copia privada. Al guardarse un mensaje, la web avisa por correo a `hola@libertyenruta.com` (remitente `ADMIN_MAIL_FROM`, con el correo del visitante solo en `reply_to`, para que el aviso no sirva para enviar spam a terceros). El aviso es de mejor esfuerzo y solo sale en producción: si Resend falla, el mensaje sigue guardado en el buzón privado y no se pide al visitante que lo reenvíe. Se apaga con `CONTACT_NOTIFY_ENABLED=false`. El formulario exige reCAPTCHA y limita cada instancia a 3 envíos por IP cada 10 minutos y 3 por correo del remitente cada hora; al superar el límite se pide esperar unos minutos.
 
 Verifica el dominio de envío y configura [la recepción de Resend](https://resend.com/docs/dashboard/receiving/introduction) para el correo de contacto. Antes de cambiar los registros MX, asegúrate de mantener la entrega y el acceso independiente al correo de administración. La recuperación y los códigos de subida requieren poder leer el correo de administración fuera del panel.
 
@@ -90,11 +91,11 @@ El panel solicita un código al crear una historia o añadir fotos al editarla. 
 - Con «Vincular los campos» activo, escribe dos o más caracteres en Título o Lugar para ver las coincidencias por páginas. Un nombre exacto único completa la ubicación. Si hay homónimos, elige una opción. Escribir las dos coordenadas conserva el punto preciso y propone la población cercana. Un título personalizado se respeta. Desmarca la casilla para usar las sugerencias por separado.
 - El catálogo de localidades procede de [GeoNames](https://www.geonames.org/) mediante [cities.json](https://github.com/lutangar/cities.json) con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Para España se prioriza la provincia y se eliminan prefijos como «Provincia de».
 - En `/admin/ubicaciones` puedes cambiar el lugar, la región y el punto del mapa. Deja ambas coordenadas vacías para retirarlo. Cada edición crea una revisión. Para que desaparezca el mapa, elimina también los puntos individuales en «Editar historia completa». Las revisiones anteriores de datos públicos siguen almacenadas. Para deshacer una edición, vuelve a guardar los valores previos.
-- Sin tokens, el servidor local escribe en `.data/`, excluido de Git. En Vercel, configura los dos almacenes por separado y las variables de acceso antes de publicar. No reutilices el almacén público para el buzón. La portada y la galería usan el mismo catálogo. El adaptador de lectura de Payload permanece aislado y no interviene en las rutas públicas.
+- Sin tokens, el servidor local escribe en `.data/`, excluido de Git. En Vercel, configura los dos almacenes por separado y las variables de acceso antes de publicar. No reutilices el almacén público para el buzón. La portada y la galería usan el mismo catálogo. La dependencia `payload` no se importa en el código actual; retirarla exige regenerar `pnpm-lock.yaml` con `pnpm install` y verificar la instalación congelada, así que no debe quitarse solo del `package.json`.
 
 ## Revisar novedades de Instagram
 
-Al entrar en `/admin` con sesión, el navegador consulta `GET /api/admin/instagram`. En producción de Vercel se necesita un token de Instagram Login con permiso `instagram_business_basic` para `@liberty_en_ruta`, los dos almacenes y la configuración del correo. La lectura funciona con la publicación automática desactivada. La cuenta y los permisos se verifican en el servidor.
+Al entrar en `/admin` con sesión (miembro o demo), el navegador consulta `GET /api/admin/instagram`. Con la cuenta `@liberty_en_ruta` conectada mediante la app de Meta (`INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET`, ver `docs/instagram.md`) —o, como compatibilidad, un token manual en `INSTAGRAM_ACCESS_TOKEN`— se comprueba primero por la vía oficial, incluidas las Stories. Sin token, o si esa comprobación falla, el servidor comprueba el perfil público y ofrece importar las publicaciones nuevas que no estén en la web; la demo solo lee. La vía pública es de mejor esfuerzo: Instagram limita ese endpoint (HTTP 429) y puede bloquearlo, la respuesta se cachea 60 segundos y, si no es posible, el panel avisa con un enlace al perfil sin romperse. La lectura funciona con la publicación automática desactivada. La cuenta y los permisos se verifican en el servidor.
 
 - La revisión incluye las [Stories activas durante 24 horas](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/stories) y las publicaciones posteriores a la última del catálogo inicial. Se recorren hasta cinco páginas de 50 elementos por tipo. Se excluyen las ya importadas y los identificadores registrados tras publicar desde la web.
 - La vista previa muestra la fecha, los textos disponibles y las imágenes. «Ahora no» descarta la selección sin guardar nada. «Comprobar de nuevo» actualiza las opciones. Las entradas con vídeos, fotos inaccesibles o álbumes incompletos se omiten.
@@ -103,13 +104,13 @@ Al entrar en `/admin` con sesión, el navegador consulta `GET /api/admin/instagr
 
 ## Publicar también en Instagram
 
-1. Autoriza la cuenta profesional `@liberty_en_ruta` mediante [Instagram Login de Meta](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) con los permisos `instagram_business_basic` e `instagram_business_content_publish`.
-2. Configura `INSTAGRAM_ACCESS_TOKEN` como secreto de servidor y comprueba que el almacén público dispone de `BLOB_READ_WRITE_TOKEN`. Renueva el token de Meta antes de que caduque.
-3. Elige el destino con `INSTAGRAM_PUBLISH_MODE`. Para activar la [publicación automática](https://developers.facebook.com/documentation/instagram-platform/content-publishing), establece `INSTAGRAM_PUBLISH_ENABLED=true` en producción de Vercel y vuelve a desplegar. Para desactivarla, cambia el valor a `false` y vuelve a desplegar. El panel indica el destino antes del envío. Los formularios abiertos con la integración desactivada solo publican en la web.
+1. Configura una sola vez la app de Meta (`INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` en producción de Vercel) y redespliega, siguiendo `docs/instagram.md`.
+2. La persona registrada autoriza la cuenta profesional `@liberty_en_ruta` desde el panel mediante [Instagram Login de Meta](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) con los permisos `instagram_business_basic` e `instagram_business_content_publish`. La web guarda el token cifrado en el almacén privado y lo renueva sola; `INSTAGRAM_ACCESS_TOKEN` queda solo como compatibilidad manual. Comprueba que el almacén público dispone de `BLOB_READ_WRITE_TOKEN`.
+3. Con la cuenta conectada, la [publicación automática](https://developers.facebook.com/documentation/instagram-platform/content-publishing) está activa por defecto y el destino por defecto es Stories. Para desactivarla, establece `INSTAGRAM_PUBLISH_ENABLED=false` en producción de Vercel y vuelve a desplegar; para publicar en el perfil en vez de Stories, `INSTAGRAM_PUBLISH_MODE=feed`. El panel indica el destino antes del envío. Los formularios abiertos con la integración desactivada solo publican en la web.
 
 Solo se procesan historias nuevas publicadas desde `/admin`. Tras guardar la historia en la web, el servidor comprueba el nombre de la cuenta y el destino indicado en el formulario. Meta recoge copias JPEG públicas temporales de Blob que el servidor intenta retirar al finalizar. Las ediciones y las historias anteriores quedan fuera de este flujo.
 
-- En modo `stories`, las fotos se envían en orden como diapositivas verticales de 1080 × 1920. Se incluyen el título, el lugar, la región, las fechas de viaje disponibles, las coordenadas públicas y el relato. El texto se integra en las imágenes y puede ocupar diapositivas adicionales. La [API de Meta](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) no ofrece un adhesivo de ubicación interactivo. Las Stories caducan a las 24 horas. Verifica que la cuenta admite publicar Stories antes de activar este modo.
+- En modo `stories` (el de por defecto si `INSTAGRAM_PUBLISH_MODE` no está definido), las fotos se envían en orden como diapositivas verticales de 1080 × 1920. Se incluyen el título, el lugar, la región, las fechas de viaje disponibles, las coordenadas públicas y el relato. El texto se integra en las imágenes y puede ocupar diapositivas adicionales. La [API de Meta](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) no ofrece un adhesivo de ubicación interactivo. Las Stories caducan a las 24 horas. Verifica que la cuenta admite publicar Stories antes de activar este modo.
 - En modo `feed`, se intenta enviar el álbum completo como una foto o un carrusel con el título, el lugar, la región y el relato hasta 2200 caracteres. Las coordenadas quedan fuera del pie de foto.
 
 Si Instagram falla, la historia se conserva en la web. Ante una confirmación incierta, comprueba los dos destinos antes de repetir el envío. El servidor no reintenta la publicación automáticamente. La integración está desactivada en desarrollo, pruebas y despliegues de vista previa de Vercel.
@@ -117,7 +118,7 @@ Si Instagram falla, la historia se conserva en la web. Ante una confirmación in
 ## Preparar el despliegue
 
 1. Ejecuta las pruebas completas con el mismo código que se vaya a publicar. Comprueba los cambios del esquema de fotos y que los álbumes antiguos se leen sin tener que migrarlos.
-2. En un entorno con las variables de producción ya inyectadas, ejecuta `pnpm check:production`. La comprobación no muestra los valores ni contacta con terceros. Los errores señalan configuración ausente o incompatible. Los avisos dependen del estado de activación, la identificación del titular y las opciones de Instagram.
+2. En un entorno con las variables de producción ya inyectadas, ejecuta `pnpm check:production`. La comprobación no muestra los valores ni contacta con terceros. Los errores señalan configuración ausente o incompatible. Comprueba, entre otros, el titular del aviso legal (`LEGAL_OWNER`, obligatorio), que la recuperación sea el buzón de la membresía, que el remitente sea del dominio verificado, la presencia y formato de las tres variables de reCAPTCHA y el par de la app de Instagram con su destino por defecto en Stories. Los avisos dependen del estado de activación, los datos legales complementarios y las opciones de Instagram. En la CI, sin secretos, corre `node scripts/check-production.mjs --ci` (también `pnpm check:production:ci`): no exige las variables de producción, pero falla si algún valor presente es incompatible o si se pierden las versiones fijadas o Dependabot.
 3. Revisa los datos públicos de `/aviso-legal` y `/privacidad` antes de compilar. Comprueba si hay actividad económica y qué datos del titular corresponden. Valida el dominio para reCAPTCHA y la recepción del buzón de la cuenta antes de abrir el acceso.
 4. Tras autorizar el despliegue, comprueba los enlaces, la sesión, el envío de prueba a un buzón controlado y los mapas con y sin permiso. No publiques una historia real en Instagram para probar el panel sin autorización.
 5. Para volver a una versión anterior, conserva ambos almacenes y sus registros. Una versión que solo admite diez fotos no puede leer los álbumes más grandes. Antes de volver atrás, comprueba la compatibilidad con los datos ya guardados.

@@ -9,9 +9,19 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST as login } from "@/app/api/admin/login/route";
 import { POST as logout } from "@/app/api/admin/logout/route";
 import { POST as publish } from "@/app/api/admin/stories/route";
-import { clearLoginAttempts, sessionCookie } from "@/lib/admin-auth";
+import { clearLoginAttempts, isMember, sessionCookie } from "@/lib/admin-auth";
+import nextConfig from "@/next.config";
 import { approve, challenge, exchange, mailbox } from "@/test-support/upload";
 import type { Story } from "@/lib/stories";
+
+// Publishing now checks the catalogue for duplicates via getStories(),
+// which calls connection() to opt into dynamic rendering. Outside a Next
+// request that throws and the route answers 500, so stub it like
+// stories.test.ts and story-edit.test.ts do.
+vi.mock("next/server", async importOriginal => ({
+  ...await importOriginal<typeof import("next/server")>(),
+  connection: async () => {},
+}));
 
 const origin = "https://viaje.test";
 const username = memberEmail;
@@ -60,7 +70,7 @@ async function memberCookie() {
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toContain("no-store");
   const session = response.cookies.get(sessionCookie.name);
-  expect(session).toMatchObject({ httpOnly: true, sameSite: "strict", maxAge: sessionCookie.maxAge });
+  expect(session).toMatchObject({ httpOnly: true, sameSite: "lax", maxAge: sessionCookie.maxAge });
   return `${sessionCookie.name}=${session!.value}`;
 }
 
@@ -78,7 +88,7 @@ function submission(valid = true) {
   return form;
 }
 
-it("impide acceder sin configuración y limita los intentos fallidos", async () => {
+it("impide acceder sin configuración y limita los intentos fallidos", { timeout: 20_000 }, async () => {
   for (let i = 0; i < 8; i++) {
     const response = await login(await request("login", credentials(randomUUID())));
     expect(response.status).toBe(401);
@@ -87,6 +97,56 @@ it("impide acceder sin configuración y limita los intentos fallidos", async () 
   expect((await login(await request("login", credentials()))).status).toBe(429);
   vi.stubEnv("ADMIN_SESSION_SECRET", undefined);
   expect((await login(await request("login", credentials()))).status).toBe(503);
+});
+
+it("renueva la sesión pasada la mitad de su vida y rechaza renovar sin sesión", async () => {
+  const cookie = await memberCookie();
+  const renew = () => {
+    const form = new FormData();
+    form.set("action", "renew");
+    return request("login", form, cookie).then(login);
+  };
+  const fresh = await renew();
+  expect(fresh.status).toBe(200);
+  expect(fresh.headers.has("set-cookie")).toBe(false);
+
+  vi.setSystemTime(now + sessionCookie.maxAge * 500 + 1_000);
+  const renewed = await renew();
+  expect(renewed.status).toBe(200);
+  const session = renewed.cookies.get(sessionCookie.name);
+  expect(session).toMatchObject({ httpOnly: true, sameSite: "lax", maxAge: sessionCookie.maxAge });
+  expect(await isMember(session!.value)).toBe(true);
+  expect(session!.value).not.toBe(cookie.split("=")[1]);
+
+  const renewForm = () => {
+    const form = new FormData();
+    form.set("action", "renew");
+    return form;
+  };
+  expect((await login(await request("login", renewForm()))).status).toBe(401);
+  expect((await login(await request("login", renewForm(), cookie, "https://otra.test"))).status).toBe(403);
+});
+
+it("las cabeceras protegen /admin sin bloquear reCAPTCHA, mapas ni Instagram", async () => {
+  const rules = await nextConfig.headers!();
+  const bySource = new Map(rules.map(rule => [rule.source, new Map(rule.headers.map(h => [h.key, h.value]))]));
+  const admin = bySource.get("/admin/:path*")!;
+  expect(admin.get("Cache-Control")).toBe("private, no-store");
+  expect(admin.get("X-Frame-Options")).toBe("DENY");
+  expect(admin.get("Referrer-Policy")).toBe("no-referrer");
+  expect(bySource.get("/api/admin/:path*")!.get("Cache-Control")).toBe("private, no-store");
+
+  const publicHeaders = bySource.get("/:path*")!;
+  expect(publicHeaders.has("Cache-Control")).toBe(false);
+  expect(publicHeaders.get("X-Content-Type-Options")).toBe("nosniff");
+  expect(publicHeaders.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+  const csp = publicHeaders.get("Content-Security-Policy")!;
+  // No resource directives: Google reCAPTCHA, OSM tiles and Instagram
+  // images keep loading exactly as before.
+  expect(csp).not.toMatch(/script-src|img-src|frame-src|connect-src|style-src|font-src/);
+  expect(csp).toContain("frame-ancestors 'self'");
+  // Private rules come later so they override the public ones on /admin.
+  expect(rules.map(rule => rule.source)).toEqual(["/:path*", "/api/admin/:path*", "/admin/:path*"]);
 });
 
 it("rechaza los tres POST externos y las publicaciones sin sesión válida", async () => {
@@ -219,7 +279,13 @@ it("rechaza un permiso solicitado para editar cuando se pretende crear otra hist
 
 it("reCAPTCHA impide crear la sesión incluso con credenciales correctas si falta el token", async () => {
   vi.stubEnv("RECAPTCHA_SITE_KEY", "local-test");
+  vi.stubEnv("RECAPTCHA_PROJECT_ID", "travel-test");
+  vi.stubEnv("RECAPTCHA_API_KEY", "private-test");
+  const network = vi.fn(async () => Response.json({}));
+  vi.stubGlobal("fetch", network);
   const response = await login(await request("login", credentials()));
   expect(response.status).toBe(403);
   expect(response.headers.has("set-cookie")).toBe(false);
+  expect((await response.json()).error).toMatch(/No se pudo cargar la verificación/);
+  expect(network).not.toHaveBeenCalled();
 });

@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import publications from "@/content/instagram-stories.json";
+import {
+  fetchPublicProfile, publicCandidates, publicSlug, uncroppedInstagramUrl,
+} from "@/lib/instagram-public";
 import { instagramApi } from "@/lib/instagram-publish";
 import { privateRecords } from "@/lib/storage";
 import { createStory, getStories } from "@/lib/stories";
@@ -15,7 +18,15 @@ const page = z.object({
   paging: z.object({ next: z.string().optional(), cursors: z.object({ after: z.string().optional() }).optional() }).optional(),
 });
 
-const baseline = Math.max(...publications.map(post => Date.parse(post.publishedAt)));
+// Keep in sync with the story photo limit in lib/stories.ts.
+const maxPhotos = 20;
+
+// The 2026-12-22 Navidad post is the hero image, not a story; keep the
+// baseline at its date so scraping never re-offers it as a story.
+const baseline = Math.max(
+  Date.parse("2026-12-22T04:18:45.000Z"),
+  ...publications.map(post => Date.parse(post.publishedAt)),
+);
 
 function postLink(value?: string | null) {
   const match = value?.match(/^https:\/\/(?:www\.)?instagram\.com\/(?:liberty_en_ruta\/)?p\/([\w-]+)\/?(?:\?.*)?$/i);
@@ -38,16 +49,22 @@ export type InstagramPreview = {
   publishedAt: string; source: string; images: string[];
 };
 
+async function catalogState() {
+  const [catalog, sent] = await Promise.all([getStories(), privateRecords("instagram-sent")]);
+  return {
+    existing: new Set(catalog.map(story => story.slug)),
+    links: new Set(catalog.map(story => postLink(story.source)).filter(Boolean)),
+    known: new Set(sent.map(key => key.slice("instagram-sent/".length, -5))),
+  };
+}
+
 // Refresh the account and candidates for both preview and confirmation. Never accept
 // download URLs, captions or account IDs from the browser.
 export async function instagramPreview(token: string) {
   const api = instagramApi(token, AbortSignal.timeout(25_000));
   const owner = await api.ownerId();
   if (!owner) throw new Error("Cuenta distinta");
-  const [catalog, sent] = await Promise.all([getStories(), privateRecords("instagram-sent")]);
-  const existing = new Set(catalog.map(story => story.slug));
-  const links = new Set(catalog.map(story => postLink(story.source)).filter(Boolean));
-  const known = new Set(sent.map(key => key.slice("instagram-sent/".length, -5)));
+  const { existing, links, known } = await catalogState();
   const items: InstagramPreview[] = [];
   let skipped = 0;
   let truncated = false;
@@ -67,7 +84,8 @@ export async function instagramPreview(token: string) {
         known.add(entry.id);
         const assets = entry.media_type === "CAROUSEL_ALBUM" ? entry.children?.data ?? [] : [entry];
         const images = assets.map(imageUrl).filter((url): url is string => Boolean(url));
-        if (!images.length || images.length !== assets.length || entry.children?.paging?.next) {
+        if (!images.length || images.length !== assets.length || assets.length > maxPhotos ||
+            entry.children?.paging?.next) {
           skipped++;
           continue;
         }
@@ -97,25 +115,32 @@ async function download(url: string) {
   const type = response.headers.get("content-type")?.split(";")[0];
   const reader = response.body?.getReader();
   if (!response.ok || !reader || !type || !["image/jpeg", "image/png", "image/webp"].includes(type)) {
+    await reader?.cancel().catch(() => undefined);
     throw new Error("Imagen no disponible");
   }
   const chunks: BlobPart[] = [];
   let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value.byteLength;
-    if (bytes > 4_000_000) {
-      await reader.cancel();
-      throw new Error("Imagen demasiado grande");
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > 4_000_000) throw new Error("Imagen demasiado grande");
+      chunks.push(new Uint8Array(value));
     }
-    chunks.push(new Uint8Array(value));
+  } catch (error) {
+    // Release the connection instead of leaving the download hanging.
+    await reader.cancel().catch(() => undefined);
+    throw error;
   }
   return new File(chunks, "foto", { type });
 }
 
-export async function importSelection(token: string, keys: string[]) {
-  const { items } = await instagramPreview(token);
+async function importItems(
+  items: InstagramPreview[],
+  keys: string[],
+  slug: (key: string) => string,
+) {
   const selected = items.filter(item => keys.includes(item.key));
   if (!keys.length || selected.length !== keys.length) return null;
   const saved: string[] = [];
@@ -123,11 +148,17 @@ export async function importSelection(token: string, keys: string[]) {
     const { title, summary, publishedAt, source, images } = item;
     try {
       const photos = [];
-      for (const url of images) {
-        photos.push({ file: await download(url), alt: title + " · Foto " + (photos.length + 1) });
+      const shortcode = source.match(/\/p\/([\w-]+)\//)?.[1];
+      for (const image of images) {
+        const url = shortcode ? await uncroppedInstagramUrl(image, shortcode) : image;
+        photos.push({
+          file: await download(url), alt: title + " · Foto " + (photos.length + 1),
+          origin: "instagram", instagramId: item.key.split(".")[0],
+          instagramShortcode: source.match(/\/p\/([\w-]+)\//)?.[1], caption: summary,
+        });
       }
       await createStory({
-        slug: slugFor(item.key.split(".")[0]), title, summary, publishedAt, source,
+        slug: slug(item.key), title, summary, publishedAt, source,
         location: null, region: null, coordinates: null,
       }, photos);
       saved.push(item.key);
@@ -136,4 +167,34 @@ export async function importSelection(token: string, keys: string[]) {
     }
   }
   return saved;
+}
+
+export async function importSelection(token: string, keys: string[]) {
+  const { items } = await instagramPreview(token);
+  return importItems(items, keys, key => slugFor(key.split(".")[0]));
+}
+
+/**
+ * Public fallback preview: no Meta app or token needed. The raw profile is
+ * cached for 60 seconds in lib/instagram-public, but candidates are rebuilt
+ * against the current catalogue on every call, so a post imported a moment
+ * ago is not offered again. Throws when Instagram blocks or rate-limits the
+ * public check; the route turns that into a clear notice, not an error page.
+ */
+export async function publicInstagramPreview() {
+  const [payload, state] = await Promise.all([fetchPublicProfile(), catalogState()]);
+  return publicCandidates(payload, state, baseline);
+}
+
+/**
+ * Imports a confirmed public selection. The candidates are rebuilt on the
+ * server (from the short-lived cache or a fresh public check), so download
+ * URLs, captions and slugs never come from the browser: the browser only
+ * sends the shortcode.version keys it was shown, and a changed post no
+ * longer matches its key. Downloads reuse the same CDN download validation
+ * as the OAuth import.
+ */
+export async function importPublicSelection(keys: string[]) {
+  const { items } = await publicInstagramPreview();
+  return importItems(items, keys, key => publicSlug(key.split(".")[0]));
 }

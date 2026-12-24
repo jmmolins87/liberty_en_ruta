@@ -7,24 +7,25 @@ import Photo from "@/components/Photo";
 export default function FeaturedSnapshot({ story }: { story: LandingStory }) {
   return (
     <a tabIndex={0} href={`/historias/${story.slug}`} className="group [overflow-wrap:anywhere] bg-surface-container-lowest hover:border-primary rounded-xl border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
-      <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-surface-container-low">
+      <div className="relative flex justify-center rounded-lg overflow-hidden">
         <Photo
           src={story.image}
           alt={story.alt}
-          className="w-full h-full object-cover motion-safe:transition-transform duration-carousel-slide motion-safe:group-hover:scale-[1.03]"
-          fill
+          className="mx-auto w-auto max-w-full h-auto max-h-72 object-contain"
+          width={story.imageWidth ?? 1600}
+          height={story.imageHeight ?? 1200}
           sizes="(max-width: 768px) 100vw, 50vw"
           preload
           fetchPriority="high"
           unoptimized={story.image.startsWith("https://lh3.googleusercontent.com/")}
         />
-        <div className="absolute bottom-gutter-md left-gutter-md max-w-[calc(100%-2rem)] flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
+        <div className="mt-gutter-sm flex w-fit max-w-full items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
           <Image
             src={logo}
             alt=""
             width={24}
             height={24}
-            className="shrink-0 w-6 h-6 rounded-full object-cover"
+            className="shrink-0 w-6 h-6 rounded-full object-contain bg-surface-container"
           />
           <span className="font-mono text-mono-sm text-on-surface" {...typography("mono-sm")}>
             Última salida · {story.region}

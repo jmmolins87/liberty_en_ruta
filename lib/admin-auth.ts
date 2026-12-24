@@ -10,7 +10,10 @@ export const sessionCookie = {
   name: secure ? "__Host-liberty-member" : "liberty-member",
   httpOnly: true,
   secure,
-  sameSite: "strict",
+  // Lax still withholds the cookie from cross-site POSTs (and every admin
+  // POST also checks the origin), but sends it on top-level returns such as
+  // coming back from Instagram or opening /admin from a mail link.
+  sameSite: "lax",
   path: "/",
   maxAge: lifetime,
 } as const;
@@ -44,14 +47,25 @@ export async function currentAccount() {
   return { username: "demo", snapshot, key: digest(secret, "demo:preview") };
 }
 
+type Account = NonNullable<Awaited<ReturnType<typeof currentAccount>>>;
+
+function issueSession(config: Account) {
+  const payload = `${Date.now() + lifetime * 1000}.${randomBytes(24).toString("base64url")}`;
+  return `${payload}.${digest(config.key, payload).toString("base64url")}`;
+}
+
 export async function signIn(username: string, password: string) {
   const config = await currentAccount();
   if (!config || username.trim().toLowerCase() !== config.username) return null;
+  // Passwords are set trimmed (activation and recovery), so login trims too.
+  // The raw value is still tried once as a fallback for any credential that
+  // was stored with surrounding spaces before trimming was coherent.
+  const trimmed = password.trim();
   if (config.snapshot.record) {
-    if (!await matchesPassword(password, config.snapshot.record)) return null;
-  } else if (password !== "demo") return null;
-  const payload = `${Date.now() + lifetime * 1000}.${randomBytes(24).toString("base64url")}`;
-  return `${payload}.${digest(config.key, payload).toString("base64url")}`;
+    if (!await matchesPassword(trimmed, config.snapshot.record) &&
+        (trimmed === password || !await matchesPassword(password, config.snapshot.record))) return null;
+  } else if (trimmed !== "demo") return null;
+  return issueSession(config);
 }
 
 export async function sessionRole(token: string | undefined) {
@@ -69,6 +83,22 @@ export async function isMember(token: string | undefined) {
   return await sessionRole(token) === "member";
 }
 
+/**
+ * Sliding renewal: returns a fresh token only when the current one is valid
+ * and past half its lifetime, so an active member is not logged out mid-task
+ * while idle sessions still expire on schedule. The old token stays valid
+ * until its own expiry, so parallel tabs never invalidate each other.
+ */
+export async function renewSession(token: string | undefined) {
+  if (!token || !/^\d{13}\.[\w-]{32}\.[\w-]{43}$/.test(token)) return null;
+  const expires = Number(token.split(".")[0]);
+  const remaining = expires - Date.now();
+  if (remaining <= 0 || remaining > lifetime * 500) return null;
+  if (!await sessionRole(token)) return null;
+  const config = await currentAccount().catch(() => null);
+  return config ? issueSession(config) : null;
+}
+
 // Per-instance throttling. Trust the edge-supplied address only on Vercel.
 const attempts = new Map<string, { count: number; until: number }>();
 
@@ -80,7 +110,7 @@ export function clearLoginAttempts(headers: Headers) {
   attempts.delete("login:" + loginKey(headers));
 }
 
-export function loginAllowed(headers: Headers, scope: "reply" | "activate" | "login" | "request" | "reset" | "send" | "verify" = "login") {
+export function loginAllowed(headers: Headers, scope: "reply" | "activate" | "login" | "request" | "reset" | "send" | "verify" | "renew" = "login") {
   const key = scope + ":" + loginKey(headers);
   const now = Date.now();
   const current = attempts.get(key);

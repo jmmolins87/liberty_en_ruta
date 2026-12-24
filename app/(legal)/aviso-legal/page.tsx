@@ -4,7 +4,15 @@ import { legalDetails } from "@/lib/legal";
 export const metadata = {
   title: "Aviso legal · Liberty en ruta",
   description: "Información sobre el sitio, contacto, uso de las rutas, fotografías y mapas de Liberty en ruta.",
-  alternates: { canonical: "https://www.libertyenruta.com/aviso-legal" },
+  alternates: { canonical: "/aviso-legal" },
+  openGraph: {
+    type: "website" as const,
+    locale: "es_ES",
+    siteName: "Liberty en ruta",
+    title: "Aviso legal · Liberty en ruta",
+    description: "Información sobre el sitio, contacto, uso de las rutas, fotografías y mapas de Liberty en ruta.",
+    url: "/aviso-legal",
+  },
 };
 
 export default function LegalNotice() {
@@ -35,6 +43,7 @@ export default function LegalNotice() {
         Las sugerencias de localidades se basan en <a tabIndex={0} href="https://www.geonames.org/" rel="noreferrer">GeoNames</a>,
         con licencia <a tabIndex={0} href="https://creativecommons.org/licenses/by/4.0/deed.es" rel="noreferrer">CC BY 4.0</a>.</p>
       <p>Al visitar Instagram u otros sitios enlazados se aplican las condiciones de cada servicio. Puedes leer las historias sin activar los mapas.</p>
+      <p>«Cómo llegar» abre en otra pestaña una página de esta web que solo entonces solicita tu ubicación para preparar la ruta; la historia que estás leyendo no la pide. Si das permiso, esa pestaña continúa a Google Maps, que recibe tu punto de partida y el destino. Si lo deniegas, esa pestaña te explicará cómo activarlo y reintentar. No guardamos tu ubicación.</p>
 
       <h2>Privacidad y cookies</h2>
       <p>La <a tabIndex={0} href="/privacidad">política de privacidad</a> explica cómo usamos tus datos y cómo ejercer tus derechos.

@@ -3,7 +3,7 @@ import type { LandingStory } from "@/lib/landing-stories";
 
 
 const publicationDate = new Intl.DateTimeFormat("es-ES", {
-  day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+  day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid",
 });
 
 export function formatDate(date: string) {
@@ -24,7 +24,7 @@ export function formatCoordinates(point: GeoPoint | null) {
 }
 
 export function storyCovers(publications: Story[]): LandingStory[] {
-  return publications.map((post) => ({
+  return publications.filter((post) => post.photos.length > 0).map((post) => ({
     slug: post.slug,
     title: post.title,
     description: post.summary.length > 240 ? post.summary.slice(0, 237).trimEnd() + "…" : post.summary,
@@ -35,6 +35,8 @@ export function storyCovers(publications: Story[]): LandingStory[] {
     coordinates: formatCoordinates(post.coordinates),
     image: post.photos[0].url,
     alt: post.photos[0].alt,
+    imageWidth: post.photos[0].width,
+    imageHeight: post.photos[0].height,
     photoCount: post.photos.length,
   }));
 }

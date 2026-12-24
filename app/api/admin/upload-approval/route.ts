@@ -1,13 +1,15 @@
 import type { NextRequest } from "next/server";
 import { isMember, loginAllowed, sameOrigin, sessionCookie } from "@/lib/admin-auth";
-import { adminMailConfig } from "@/lib/admin-mail";
 import { adminResponse, checkForm } from "@/lib/admin-response";
-import { requestCode, verifyCode } from "@/lib/upload-approval";
+import { requestCode, uploadMailConfig, verifyCode } from "@/lib/upload-approval";
 
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return adminResponse(403, "Origen no permitido.");
   if (!await isMember(request.cookies.get(sessionCookie.name)?.value)) return adminResponse(401, "Vuelve a iniciar sesión.");
-  const config = adminMailConfig();
+  // Resolved the same way as in requireUploadApproval: the member's
+  // activation address via the existing admin-mail helper, with the recovery
+  // configuration as fallback.
+  const config = uploadMailConfig();
   if (!config) return adminResponse(503, "La aprobación de subidas por correo no está configurada.");
   if (request.headers.get("origin") !== config.origin) return adminResponse(403, "Abre el panel desde la dirección principal de la web.");
   const problem = checkForm(request, 4096);
@@ -21,6 +23,6 @@ export async function POST(request: NextRequest) {
   try {
     return await (action === "send" ? requestCode(request, config, form) : verifyCode(request, config, form));
   } catch {
-    return adminResponse(503, "No se pudo completar la verificación. Espera un minuto y vuelve a intentarlo.");
+    return adminResponse(503, "No se pudo completar la verificación. Vuelve a intentarlo.");
   }
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { contactSchema, topics } from "@/lib/validations";
+import { contactSchema, messageSchema, topics } from "@/lib/validations";
 
 const data = {
   tipo: topics[0], nombre: " Lucía ", email: "lucia@example.org",
@@ -22,4 +22,21 @@ it.each([
 it.each(["image/jpeg", "image/png", "image/webp"])("acepta %s para su decodificación en el servidor", (type) => {
   const foto = new File(["foto"], "foto", { type });
   expect(contactSchema.parse({ ...data, foto }).foto).toEqual(foto);
+});
+
+it("normaliza el correo y admite saltos de línea solo en el mensaje", () => {
+  const parsed = messageSchema.parse({
+    nombre: "Lucía", email: "  LUCIA@Example.ORG ", ruta: "Los Caños",
+    mensaje: "Primera línea.\nSegunda línea del relato.", permiso: true,
+  });
+  expect(parsed.email).toBe("lucia@example.org");
+  expect(parsed.mensaje).toContain("\n");
+});
+
+it.each([
+  { nombre: "Lucía\r\nBcc: otro@example.org" },
+  { ruta: "Ruta\u0000oculta" },
+  { mensaje: "Texto con control \u0007 incluido." },
+])("rechaza caracteres de control en %#", (change) => {
+  expect(contactSchema.safeParse({ ...data, ...change }).success).toBe(false);
 });

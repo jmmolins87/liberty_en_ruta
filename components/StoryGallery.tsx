@@ -17,12 +17,27 @@ export default function StoryGallery({ stories }: { stories: Story[] }) {
   const tabs = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!story) return;
     const list = tabs.current;
     const active = list?.children[index] as HTMLElement | undefined;
     if (!active || !list) return;
     list.scrollTo({ left: active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2 });
     document.title = `${story.title} — Liberty en ruta`;
-  }, [index, story.title]);
+  }, [index, story]);
+
+  if (!story) {
+    return (
+      <div className="py-section text-center">
+        <h1 className="font-headline text-headline-lg">Aún no hay historias publicadas</h1>
+        <p className="mx-auto mt-3 max-w-prose text-body-lg text-on-surface-variant">
+          Estamos preparando la primera parada. Vuelve pronto para leerla.
+        </p>
+        <Link tabIndex={0} href="/" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-primary px-gutter-lg text-label-lg text-on-primary">
+          Volver al inicio
+        </Link>
+      </div>
+    );
+  }
 
   function select(next: number, focus = false) {
     const target = (next + stories.length) % stories.length;
@@ -33,6 +48,9 @@ export default function StoryGallery({ stories }: { stories: Story[] }) {
 
   return (
     <>
+      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        Historia {index + 1} de {stories.length}: {story.title}
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm lg:gap-gutter-xl mb-gutter-md md:mb-gutter-xl">
         <Link tabIndex={0} href="/" className="inline-flex items-center gap-gutter-sm px-gutter-lg min-h-11 rounded-full border border-outline-variant bg-surface-container-lowest text-label-lg text-primary hover:border-primary transition-colors duration-state-change">
           <span aria-hidden="true" className="material-symbols-outlined text-title-md">&#xe5c4;</span>
@@ -68,7 +86,7 @@ export default function StoryGallery({ stories }: { stories: Story[] }) {
                 aria-controls="story-panel"
                 tabIndex={i === index ? 0 : -1}
                 onClick={() => select(i)}
-                className="rounded-full shrink-0 min-h-10 max-w-full truncate px-gutter-md border border-outline-variant bg-surface-container-lowest text-label-sm text-on-surface-variant hover:border-primary cursor-pointer transition-colors duration-state-change aria-selected:bg-primary aria-selected:text-on-primary aria-selected:border-primary"
+                className="rounded-full shrink-0 min-h-11 max-w-full truncate px-gutter-md border border-outline-variant bg-surface-container-lowest text-label-sm text-on-surface-variant hover:border-primary cursor-pointer transition-colors duration-state-change aria-selected:bg-primary aria-selected:text-on-primary aria-selected:border-primary"
               >
                 {item.location || item.title}
               </button>
@@ -95,7 +113,7 @@ function StoryHeader({ story }: { story: Story }) {
 
   const dateClass = place ? "w-full sm:w-auto" : "";
   return (
-    <header className="grid gap-gutter-md md:gap-gutter-lg lg:grid-cols-12 items-end mb-gutter-lg md:mb-gutter-xl">
+    <header data-reveal className="grid gap-gutter-md md:gap-gutter-lg lg:grid-cols-12 items-end mb-gutter-lg md:mb-gutter-xl">
       <div className="flex flex-col gap-gutter-sm md:gap-gutter-md lg:col-span-8 [overflow-wrap:anywhere]">
         <p className="flex flex-wrap gap-gutter-sm items-center uppercase font-mono text-mono-sm text-primary">
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">&#xe87a;</span>
@@ -116,6 +134,26 @@ function StoryHeader({ story }: { story: Story }) {
             </div>
           ))}
           <div>
+            <dt>Fecha</dt>
+            <dd className="mt-gutter-xs font-mono text-label-lg tabular-nums text-primary">{storyDate(story)}</dd>
+          </div>
+          <div>
+            <dt>Origen</dt>
+            <dd className="mt-gutter-xs text-label-lg text-primary">{story.source ? "Instagram" : "Liberty en ruta"}</dd>
+          </div>
+          {!place && (
+            <div>
+              <dt>Localización</dt>
+              <dd className="mt-gutter-xs text-label-lg text-on-surface-variant">Sin localización en la publicación</dd>
+            </div>
+          )}
+          {!point && (
+            <div>
+              <dt>Coordenadas</dt>
+              <dd className="mt-gutter-xs text-label-lg text-on-surface-variant">Sin coordenadas en la publicación</dd>
+            </div>
+          )}
+          <div>
             <dt>Imágenes</dt>
             <dd className="mt-gutter-xs font-mono text-label-lg sm:text-title-md tabular-nums text-primary">
               {story.photos.length} {story.photos.length === 1 ? "foto" : "fotos"}
@@ -126,7 +164,7 @@ function StoryHeader({ story }: { story: Story }) {
           <div className="flex flex-wrap justify-between gap-gutter-sm mt-gutter-md pt-gutter-sm border-t border-outline-variant text-label-sm text-primary">
             {points.length > 0 && <StoryMap points={points} place={place || story.title} />}
             {story.source && (
-              <a tabIndex={0} className="py-gutter-xs hover:underline" href={story.source} target="_blank" rel="noopener noreferrer">
+              <a tabIndex={0} className="inline-flex min-h-11 items-center hover:underline" href={story.source} target="_blank" rel="noopener noreferrer">
                 Ver publicación en Instagram <span aria-hidden="true">↗</span><span className="sr-only"> (abre en otra pestaña)</span>
               </a>
             )}
@@ -141,7 +179,7 @@ function Album({ story }: { story: Story }) {
   const [selected, setSelected] = useState<number | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <section aria-label="Todas las imágenes de la historia">
+    <section data-reveal aria-label="Todas las imágenes de la historia">
       <div className="flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-gutter-xs mb-gutter-lg">
         <h2 className="font-headline text-headline-md">Álbum completo de la ruta</h2>
         <p className="hidden sm:block text-body-md text-on-surface-variant">Pulsa cualquier imagen para ampliarla</p>
@@ -165,7 +203,7 @@ function Album({ story }: { story: Story }) {
                 src={photo.url} alt={photo.alt} width={photo.width} height={photo.height}
                 sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 380px"
                 loading={index === 0 ? "eager" : "lazy"}
-                className="w-full aspect-[4/3] object-cover motion-safe:transition-transform duration-carousel-slide motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105"
+                className="mx-auto w-auto max-w-full h-auto max-h-72 object-contain"
               />
             </span>
             <span id={`caption-${index}`} className="w-full flex flex-col p-gutter-lg gap-gutter-sm">
@@ -175,6 +213,15 @@ function Album({ story }: { story: Story }) {
                 {(photo.point || story.coordinates) && <span className="text-on-surface-variant">{formatCoordinates(photo.point ?? story.coordinates)}</span>}
               </span>
               <span className="font-headline text-headline-md text-pretty [overflow-wrap:anywhere]">{photo.alt}</span>
+              <span className="font-mono text-mono-sm text-on-surface-variant">
+                {[`${photo.width} × ${photo.height} px`,
+                  photo.metadata?.format?.toUpperCase(),
+                  photo.metadata?.sizeBytes ? `${Math.round(photo.metadata.sizeBytes / 1024)} KB` : null,
+                  [photo.metadata?.cameraMake, photo.metadata?.cameraModel].filter(Boolean).join(" ") || null,
+                  photo.metadata?.capturedAt ? `Capturada el ${photo.metadata.capturedAt.slice(0, 10)}` : null,
+                  photo.metadata && !photo.metadata.exifAvailable ? "Sin EXIF en el origen" : null,
+                ].filter(Boolean).join(" · ")}
+              </span>
             </span>
           </button>
         ))}

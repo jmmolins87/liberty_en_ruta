@@ -70,3 +70,16 @@ it("no guarda una consulta sin la verificación de reCAPTCHA", async () => {
   expect(await submitStoryForm(null, proposal())).toHaveProperty("error", expect.stringContaining("reCAPTCHA"));
   expect(submitDraft).not.toHaveBeenCalled();
 });
+
+it("explica el límite de envíos sin revelar detalle interno", async () => {
+  vi.mocked(submitDraft).mockRejectedValueOnce(new Error("Demasiados envíos"));
+  const result = await submitStoryForm(null, proposal());
+  expect(result).toHaveProperty("error", expect.stringContaining("Espera unos minutos"));
+});
+
+it("normaliza el correo a minúsculas antes de guardarlo", async () => {
+  const form = proposal();
+  form.set("email", "  Mari@Example.ORG ");
+  expect(await submitStoryForm(null, form)).toEqual({ success: true });
+  expect(submitDraft).toHaveBeenCalledWith(contact);
+});

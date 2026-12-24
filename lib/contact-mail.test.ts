@@ -18,11 +18,13 @@ const item = {
 };
 const privateMail = { ...item, id: randomUUID(), to: [memberEmail] };
 const send = vi.fn();
+const sentHeaders: Record<string, string>[] = [];
 let cookie = "";
 const origin = "https://viaje.test";
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  sentHeaders.length = 0;
   vi.stubEnv("VERCEL", "1");
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("INBOX_READ_WRITE_TOKEN", randomUUID());
@@ -42,27 +44,31 @@ beforeEach(async () => {
     expect(url.origin).toBe("https://api.resend.com");
     if (url.pathname === "/emails/receiving") {
       expect(url.searchParams.get("to")).toBe(contactEmail);
-      return Response.json({ data: [item, privateMail], has_more: false });
+      return Response.json({ data: [item, privateMail, { id: "corrupto" }], has_more: false });
     }
     if (url.pathname.startsWith("/emails/receiving/")) {
       return Response.json(url.pathname.endsWith(item.id) ? item : privateMail);
     }
     expect(init?.method).toBe("POST");
+    sentHeaders.push(init?.headers as Record<string, string>);
     return send(JSON.parse(String(init?.body)));
   });
-  send.mockResolvedValue(Response.json({ id: randomUUID() }));
+  // A fresh Response per send: reusing one mockResolvedValue body makes the
+  // second reply fail reading an already-consumed body.
+  send.mockImplementation(async () => Response.json({ id: randomUUID() }));
   await provision();
   cookie = sessionCookie.name + "=" + await signIn(memberEmail, testPassword);
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function reply(id: string, kind = "mail", session = cookie, source = origin) {
+async function reply(id: string, kind = "mail", session = cookie, source = origin, nonce?: string) {
   const body = new FormData();
   body.set("id", id);
   body.set("kind", kind);
   body.set("email", "otro@example.test");
   body.set("text", "Empezad por el centro.");
+  if (nonce) body.set("nonce", nonce);
   const req = new NextRequest(origin + "/api/admin/reply", { method: "POST", headers: { cookie: session, origin: source }, body });
   req.headers.set("content-length", String((await req.clone().arrayBuffer()).byteLength));
   return POST(req);
@@ -82,6 +88,24 @@ it("responde dentro del hilo desde hola al remitente real y conserva copia priva
     from: "Liberty en ruta <hola@libertyenruta.com>", to: [sender], reply_to: contactEmail,
     headers: { "In-Reply-To": item.message_id, References: item.message_id },
   }));
+  expect(await sentReplies("mail", item.id)).toMatchObject([{ text: "Empezad por el centro." }]);
+});
+
+it("el nonce distingue un reintento de una respuesta repetida a propósito", async () => {
+  const first = randomUUID();
+  expect((await reply(item.id, "mail", cookie, origin, first)).ok).toBe(true);
+  // Same nonce: same provider idempotency key, so a retry is deduplicated.
+  expect((await reply(item.id, "mail", cookie, origin, first)).ok).toBe(true);
+  expect(sentHeaders[1]["Idempotency-Key"]).toBe(sentHeaders[0]["Idempotency-Key"]);
+  // New nonce with the same text: a deliberate second reply, not a duplicate.
+  expect((await reply(item.id, "mail", cookie, origin, randomUUID())).ok).toBe(true);
+  expect(sentHeaders[2]["Idempotency-Key"]).not.toBe(sentHeaders[0]["Idempotency-Key"]);
+  expect((await reply(item.id, "mail", cookie, origin, "no-es-uuid")).status).toBe(400);
+});
+
+it("una copia guardada corrupta no oculta el resto del historial de respuestas", async () => {
+  expect((await reply(item.id)).ok).toBe(true);
+  files.set("replies/mail-" + item.id + "/999-corrupta.json", "{corrupto");
   expect(await sentReplies("mail", item.id)).toMatchObject([{ text: "Empezad por el centro." }]);
 });
 

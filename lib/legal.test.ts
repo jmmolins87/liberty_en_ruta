@@ -13,6 +13,14 @@ it("no deduce el titular de la invitación ni del usuario de acceso", async () =
   expect(legalDetails.filter(([, value]) => value)).toEqual([]);
 });
 
+it("los valores vacíos cuentan como ausentes, sin inventar titular", async () => {
+  vi.stubEnv("LEGAL_OWNER", "   ");
+  vi.stubEnv("LEGAL_ADDRESS", "");
+  const { publisher, legalDetails } = await import("./legal");
+  expect(publisher).toBeUndefined();
+  expect(legalDetails.filter(([, value]) => value)).toEqual([]);
+});
+
 it("el aviso legal y la política de privacidad usan el mismo titular público", async () => {
   vi.stubEnv("LEGAL_OWNER", "  Titular de prueba  ");
   vi.stubEnv("LEGAL_ADDRESS", "Domicilio de prueba");

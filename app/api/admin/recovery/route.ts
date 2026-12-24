@@ -19,13 +19,16 @@ export async function POST(request: Request) {
       await sendRecovery(config);
       return adminResponse(200);
     }
-    const password = form.get("password");
+    const rawPassword = form.get("password");
+    const rawConfirm = form.get("confirm");
+    const password = typeof rawPassword === "string" ? rawPassword.trim() : rawPassword;
+    const confirm = typeof rawConfirm === "string" ? rawConfirm.trim() : rawConfirm;
     const token = form.get("token");
-    if (typeof password !== "string" || password.trim().length < 12 || password.length > 128) {
+    if (typeof password !== "string" || password.length < 12 || password.length > 128) {
       return adminResponse(400, "Usa entre 12 y 128 caracteres.");
     }
-    if (form.get("confirm") !== password) return adminResponse(400, "Las contraseñas no coinciden.");
-    if (typeof token !== "string" || !await resetPassword(config, token, password)) {
+    if (confirm !== password) return adminResponse(400, "Las contraseñas no coinciden.");
+    if (typeof token !== "string" || !await resetPassword(config, token.trim(), password)) {
       return adminResponse(400, "El enlace ha caducado o ya no es válido. Solicita otro desde el acceso.");
     }
     const response = adminResponse(200);

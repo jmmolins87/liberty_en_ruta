@@ -1,16 +1,30 @@
-import { CookieNotice } from "@/components/CookiePreferences";
 import BrandLoader from "@/components/BrandLoader";
+import { CookieNotice } from "@/components/CookiePreferences";
 import { getStories } from "@/lib/stories";
 import { storyCovers } from "@/content/instagram";
 import Link from "next/link";
 import { cache, Suspense } from "react";
 import { connection } from "next/server";
 import Header from "@/components/Header";
-import FeaturedSnapshot from "@/components/FeaturedSnapshot";
+import HeroImageCard from "@/components/HeroImageCard";
+import { getHeroImage } from "@/lib/hero";
 import Hero, { HeroStats } from "@/components/Hero";
 import ThumbnailStrip from "@/components/ThumbnailStrip";
 import Footer from "@/components/Footer";
 import Carousel from "@/components/Carousel";
+
+export const metadata = {
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website" as const,
+    locale: "es_ES",
+    siteName: "Liberty en ruta",
+    url: "/",
+    title: "Liberty en ruta — Diario de viajes en autocaravana",
+    description:
+      "Recorremos carreteras secundarias, acantilados atlánticos y valles de montaña a bordo de nuestra autocaravana. Cada parada, su luz.",
+  },
+};
 
 const loadStories = cache(async () => {
   await connection();
@@ -18,7 +32,7 @@ const loadStories = cache(async () => {
     const catalog = await getStories();
     return {
       stories: storyCovers(catalog),
-      latestPhotos: catalog[0]?.photos.map(({ url, alt }) => ({ url, alt })) ?? [],
+      latestPhotos: catalog[0]?.photos.map(({ url, alt, width, height }) => ({ url, alt, width, height })) ?? [],
       photos: catalog.reduce((sum, story) => sum + story.photos.length, 0),
     };
   } catch {
@@ -33,8 +47,9 @@ async function Stats() {
 }
 
 async function Snapshot() {
-  const story = (await loadStories())?.stories[0];
-  return story ? <FeaturedSnapshot story={story} /> : null;
+  // Independent hero image, editable from the panel; never derived
+  // automatically from the first story.
+  return <HeroImageCard hero={await getHeroImage()} />;
 }
 
 async function Landing() {
@@ -51,7 +66,7 @@ async function Landing() {
             <Link
               tabIndex={0}
               href="/historias"
-              className="self-center text-label-lg text-primary hover:underline underline-offset-4 flex flex-wrap items-center justify-center gap-2"
+              className="self-center min-h-11 px-3 text-label-lg text-primary hover:underline underline-offset-4 flex flex-wrap items-center justify-center gap-2"
             >
               Ver las {stories.length} historias · {data.photos} fotografías
               <span className="material-symbols-outlined" data-icon="arrow_forward" aria-hidden="true">&#xe5c8;</span>
@@ -75,17 +90,17 @@ export default function Home() {
       <main id="contenido" tabIndex={-1} className="flex-1">
         <Hero
           stats={
-            <Suspense fallback={<span className="h-10 w-56 rounded-full bg-surface-container-low" />}>
+            <Suspense fallback={<><BrandLoader /><span className="h-10 w-56 rounded-full bg-surface-container-low" /></>}>
               <Stats />
             </Suspense>
           }
           snapshot={
-            <Suspense fallback={<div className="grid aspect-square place-items-center rounded-xl bg-surface-container-low"><BrandLoader label="Cargando historias…" /></div>}>
+            <Suspense fallback={<><BrandLoader /><div aria-hidden="true" className="rounded-xl bg-surface-container-low min-h-72" /></>}>
               <Snapshot />
             </Suspense>
           }
         />
-        <Suspense fallback={<div aria-hidden="true" className="min-h-dvh bg-surface-container-low" />}>
+        <Suspense fallback={<><BrandLoader /><div aria-hidden="true" className="min-h-dvh bg-surface-container-low" /></>}>
           <Landing />
         </Suspense>
       </main>

@@ -19,6 +19,21 @@ Con la cuenta conectada:
 - Al entrar en el panel, la web revisa Stories y publicaciones nuevas de
   Instagram y pregunta si se quieren añadir a la web antes de importarlas.
 
+Sin la cuenta conectada (o si el token falla), al entrar en el panel la web
+comprueba igualmente el perfil público `@liberty_en_ruta` desde el servidor
+y pregunta si se quieren importar las publicaciones que no estén en la web;
+la demo hace la misma comprobación en lectura y no importa nada. Esta vía
+pública no necesita la app de Meta, pero es de mejor esfuerzo: usa el
+endpoint web no oficial de Instagram, que limita las consultas con
+frecuencia (HTTP 429) y puede responder con una pantalla de acceso, sobre
+todo desde IP de centros de datos. La respuesta se cachea 60 segundos
+(también el fallo) para no insistir, y si la comprobación no es posible el
+panel lo avisa con un enlace al perfil en vez de romperse. Solo se ve la
+primera página de publicaciones y no las Stories; conectar la cuenta sigue
+siendo la vía completa. La importación pública solo ocurre tras confirmar
+la selección y validar el código del correo, revalidando las claves en el
+servidor: el navegador nunca aporta URL de descarga.
+
 ## Configuración previa única
 
 Meta exige una app propia; una web no puede crearla ni obtener su secreto sin
@@ -56,6 +71,16 @@ propia web escriba variables de entorno en Vercel sin entregar una credencial
 de administración de Vercel a la aplicación, algo que no debe hacerse; el
 almacén privado cifrado cumple esa función de forma más segura.
 
-`INSTAGRAM_PUBLISH_ENABLED=false` desactiva la publicación saliente.
-`INSTAGRAM_PUBLISH_MODE=feed` cambia Stories por el feed.
-`INSTAGRAM_IMPORT_ENABLED=false` desactiva la revisión entrante.
+## Variables y valores por defecto
+
+| Variable | Comportamiento |
+| --- | --- |
+| `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` | Par obligatorio para conectar la cuenta desde el panel. Deben configurarse juntos; `pnpm check:production` falla si falta uno de los dos. |
+| `INSTAGRAM_PUBLISH_ENABLED` | Sin definir, la publicación saliente está **activa** una vez conectada la cuenta. Solo `false` la desactiva; otro valor es un error de configuración. |
+| `INSTAGRAM_PUBLISH_MODE` | Sin definir o `stories`, el destino es **Stories** (por defecto). `feed` cambia Stories por el perfil. Otro valor desactiva la publicación y la comprobación de producción lo señala. |
+| `INSTAGRAM_IMPORT_ENABLED` | Sin definir, la revisión entrante al entrar al panel está activa. Solo `false` la desactiva. |
+| `INSTAGRAM_ACCESS_TOKEN` | Compatibilidad opcional. Sin la app de Meta el token no se renueva solo y habrá que sustituirlo a mano antes de que caduque. |
+
+Tras cambiar cualquier variable en Vercel hay que redesplegar Production
+para que entre en vigor. `pnpm check:production`, en un entorno con las
+variables inyectadas, resume el destino resultante sin mostrar valores.

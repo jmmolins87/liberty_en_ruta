@@ -6,6 +6,9 @@ import { getInbox } from "@/lib/inbox";
 import { formatDate } from "@/content/instagram";
 import { requirePanelRole } from "../session";
 
+// Panel pages read the session/stories at request time: never prerender.
+export const instant = false;
+
 export const metadata = { title: "Mensajes — Liberty en ruta" };
 const link = "py-3 text-primary underline";
 const card = "grid min-w-0 gap-3 rounded-xl bg-surface-container-lowest border border-outline-variant p-5 [overflow-wrap:anywhere]";
@@ -35,27 +38,42 @@ async function Replies({ demo, kind, id, email }: { demo: boolean; kind: "mail" 
 }
 
 async function Mail({ demo, id, after }: { demo: boolean; id?: string; after?: string }) {
-  if (!demo && !canReceive()) return <p>La recepción de correo directo aún no está configurada.</p>;
+  // Direct mail to hola@ lands in the Piensa Solutions mailbox and is read
+  // there; this panel does not read that mailbox. The list below only works
+  // if Resend receiving is ever configured for the address.
+  const directMailNote = (
+    <p className="rounded-lg bg-surface-container-low p-4 text-body-md text-on-surface-variant">
+      Los correos enviados directamente a {contactEmail} llegan a tu buzón de Piensa Solutions y se leen allí,
+      no en este panel. Aquí solo se gestionan los mensajes del formulario web; las respuestas que envíes desde
+      el panel saldrán con {contactEmail} como remitente.
+    </p>
+  );
+  if (!demo && !canReceive()) {
+    return <>{directMailNote}<p>La recepción de correo directo en el panel no está configurada.</p></>;
+  }
   if (id) {
     const message = demo
       ? (id === sampleMail.id ? sampleMail : null)
       : await readReceived(id).catch(() => null);
-    if (!message) return <p role="alert">No se pudo abrir este correo.</p>;
-    return <article className={card}>
+    if (!message) return <>{directMailNote}<p role="alert">No se pudo abrir este correo.</p></>;
+    return <>{directMailNote}<article className={card}>
+      {demo && <p className="text-label-lg text-secondary">Ejemplo de la demo</p>}
       <h2 className="font-headline text-headline-md">{message.ruta}</h2>
       <p>{message.nombre} · {formatDate(message.createdAt)}</p>
       <p className="whitespace-pre-wrap">{message.mensaje}</p>
       <Replies demo={demo} kind="mail" id={id} email={message.email} />
-    </article>;
+    </article></>;
   }
   const page = demo
     ? { messages: [{ id: sampleMail.id, from: sampleMail.nombre, subject: sampleMail.ruta, created_at: sampleMail.createdAt }], next: undefined }
     : await receivedList(after).catch(() => null);
-  if (!page) return <p role="alert">No se pudo consultar el correo. Comprueba la conexión con Resend.</p>;
+  if (!page) return <>{directMailNote}<p role="alert">No se pudo consultar el correo. Comprueba la conexión con Resend.</p></>;
   return <>
+    {directMailNote}
     {!page.messages.length && <p>No hay correos en esta página.</p>}
     {page.messages.map(item => (
       <Link tabIndex={0} prefetch={false} key={item.id} className={card} href={"/admin/mensajes?correo=" + item.id}>
+        {demo && <p className="text-label-lg text-secondary">Ejemplo de la demo</p>}
         <h2 className="font-headline text-title-lg text-primary underline">{item.subject || "Sin asunto"}</h2>
         <p>{item.from} · {formatDate(item.created_at)}</p>
       </Link>
@@ -79,13 +97,23 @@ export default async function Inbox({ searchParams }: PageProps<"/admin/mensajes
       <h1 className="font-headline text-headline-lg">Mensajes</h1>
       <nav aria-label="Buzón" className="flex flex-wrap gap-x-5 text-label-lg">
         <Link tabIndex={0} prefetch={false} href="/admin/mensajes" aria-current={!mail ? "page" : undefined} className={link}>Formulario web</Link>
-        <Link tabIndex={0} prefetch={false} href="/admin/mensajes?correo=entrada" aria-current={mail ? "page" : undefined} className={link}>{contactEmail}</Link>
+        <Link tabIndex={0} prefetch={false} href="/admin/mensajes?correo=entrada" aria-current={mail ? "page" : undefined} className={link}>
+          Correo directo a {contactEmail} (buzón de Piensa, no del panel)
+        </Link>
       </nav>
+      {!mail && (
+        <p className="text-body-md text-on-surface-variant">
+          Estos mensajes llegan desde el formulario de contacto de la web.
+          El correo directo a {contactEmail} se lee en tu buzón de Piensa Solutions.
+          {demo && " En la demo, el mensaje de abajo es un ejemplo."}
+        </p>
+      )}
       {mail ? <Mail demo={demo} id={mail === "entrada" ? undefined : mail} after={typeof params.after === "string" ? params.after : undefined} />
         : !inbox ? <p role="alert">No se ha podido abrir la bandeja privada. Comprueba el almacenamiento.</p> : <>
           {!inbox.messages.length && <p>No hay mensajes en esta página.</p>}
           {inbox.messages.map(message => (
             <article className={card} key={message.id}>
+              {demo && <p className="text-label-lg text-secondary">Ejemplo de la demo</p>}
               <p className="font-mono text-mono-sm text-primary">{message.tipo} · {formatDate(message.createdAt)}</p>
               <h2 className="font-headline text-headline-md">{message.ruta}</h2>
               <p>{message.nombre} · {message.email} {message.instagram}</p>

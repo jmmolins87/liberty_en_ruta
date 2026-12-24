@@ -2,11 +2,15 @@
   "name": "liberty-en-ruta",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build && node e2e/check-traces.mjs",
     "start": "next start",
     "check:production": "node scripts/check-production.mjs",
+    "check:production:ci": "node scripts/check-production.mjs --ci",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
