@@ -167,8 +167,10 @@ export function AdminEditor({ instagram, example }: { example?: InstagramPreview
     } catch { /* storage unavailable */ }
     if (saved) {
       clientKey.current = saved.clientKey;
-      setDraft(saved);
-      setRestored(true);
+      queueMicrotask(() => {
+        setDraft(saved);
+        setRestored(true);
+      });
     } else if (!clientKey.current) {
       clientKey.current = crypto.randomUUID();
     }

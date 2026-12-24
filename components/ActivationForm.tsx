@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Image from "next/image";
 import logo from "@/resources/liberty.png";
 import { memberEmail } from "@/lib/features";
@@ -49,15 +49,20 @@ function readResume() {
   return null;
 }
 
+const subscribeOnce = () => () => {};
+
 export default function ActivationForm({ onReturn, siteKey }: { onReturn: () => void; siteKey?: string }) {
+  const resumedEmail = useSyncExternalStore(subscribeOnce, readResume, () => null);
   const dialog = useRef<HTMLDialogElement>(null);
   const code = useRef<HTMLInputElement>(null);
   const errorBox = useRef<HTMLParagraphElement>(null);
   const suppressSeen = useRef(false);
-  const [step, setStep] = useState<"request" | "activate" | "done">("request");
+  const [stepOverride, setStep] = useState<"request" | "activate" | "done" | null>(null);
+  const step = stepOverride ?? (resumedEmail ? "activate" : "request");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [email, setEmail] = useState("");
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = typedEmail ?? resumedEmail ?? "";
   const [instagramAvailable, setInstagramAvailable] = useState(false);
 
   useEffect(() => {
@@ -65,10 +70,7 @@ export default function ActivationForm({ onReturn, siteKey }: { onReturn: () => 
     // A code was already requested in this browser: resume exactly where
     // she left off, even after a reload or closing the tab, while the code
     // is still within its ten minutes.
-    const resumed = readResume();
-    if (resumed) {
-      setEmail(resumed);
-      setStep("activate");
+    if (resumedEmail) {
       openDialog(element);
     } else {
       // Sin registro, el modal del regalo se abre solo la primera vez en
@@ -84,6 +86,7 @@ export default function ActivationForm({ onReturn, siteKey }: { onReturn: () => 
       suppressSeen.current = true;
       closeDialog(element);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar: reanudar o abrir el regalo
   }, []);
 
   useEffect(() => {
@@ -110,10 +113,10 @@ export default function ActivationForm({ onReturn, siteKey }: { onReturn: () => 
     event.preventDefault();
     if (busy) return;
     const body = new FormData(event.currentTarget);
-    const typedEmail = email.trim();
+    const submittedEmail = email.trim();
     if (step === "request") {
-      body.set("email", typedEmail);
-      setEmail(typedEmail);
+      body.set("email", submittedEmail);
+      setEmail(submittedEmail);
     }
     if (step === "activate") {
       body.set("code", String(body.get("code") ?? "").replace(/\D/g, ""));
@@ -134,7 +137,7 @@ export default function ActivationForm({ onReturn, siteKey }: { onReturn: () => 
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.ok) return setError(result.error || "No se pudo completar la activación.");
       if (step === "request") {
-        saveResume(typedEmail);
+        saveResume(submittedEmail);
         setStep("activate");
       } else {
         clearResume();

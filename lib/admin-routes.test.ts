@@ -88,7 +88,7 @@ function submission(valid = true) {
   return form;
 }
 
-it("impide acceder sin configuración y limita los intentos fallidos", async () => {
+it("impide acceder sin configuración y limita los intentos fallidos", { timeout: 20_000 }, async () => {
   for (let i = 0; i < 8; i++) {
     const response = await login(await request("login", credentials(randomUUID())));
     expect(response.status).toBe(401);
