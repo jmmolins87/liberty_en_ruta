@@ -19,7 +19,7 @@ export default async function PortadaPage({ searchParams }: { searchParams: Prom
       {params.guardado && <p role="status" className="mb-gutter-md rounded-lg bg-secondary-container px-4 py-3 text-on-secondary-container">Foto de portada guardada.</p>}
       <figure className="mb-gutter-xl rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
         <Image src={hero.url} alt={hero.alt} width={hero.width} height={hero.height} unoptimized
-          className="w-full h-auto max-h-[70vh] object-contain bg-surface-container rounded-lg" />
+          className="w-full h-[60svh] max-w-full object-contain bg-surface-container rounded-lg" />
         <figcaption className="mt-gutter-sm text-label-lg">
           {hero.caption || hero.alt}
           <span className="block font-mono text-mono-sm text-on-surface-variant">

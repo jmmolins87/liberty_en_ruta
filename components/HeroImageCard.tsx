@@ -13,7 +13,7 @@ export default function HeroImageCard({ hero }: { hero: HeroImage }) {
         preload
         fetchPriority="high"
         unoptimized={hero.url.startsWith("/api/")}
-        className="w-full h-auto max-h-[70svh] lg:max-h-[calc(100svh-16rem)] object-contain bg-surface-container rounded-lg"
+        className="w-full h-[62svh] lg:h-[calc(100svh-16rem)] max-w-full object-contain bg-surface-container rounded-lg"
       />
       {(hero.caption || hero.metadata) && (
         <figcaption className="px-gutter-xs flex flex-wrap items-center justify-between gap-gutter-md">

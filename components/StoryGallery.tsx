@@ -203,7 +203,7 @@ function Album({ story }: { story: Story }) {
                 src={photo.url} alt={photo.alt} width={photo.width} height={photo.height}
                 sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 380px"
                 loading={index === 0 ? "eager" : "lazy"}
-                className="w-full h-auto max-h-[70vh] object-contain bg-surface-container"
+                className="w-full h-80 max-w-full object-contain bg-surface-container"
               />
             </span>
             <span id={`caption-${index}`} className="w-full flex flex-col p-gutter-lg gap-gutter-sm">

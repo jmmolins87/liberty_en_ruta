@@ -58,13 +58,13 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
                 aria-label={`Foto ${i + 1} de ${total}: ${photo.alt}`}
                 data-slide-index={i}
                 hidden={i !== 0}
-                className="relative"
+                className="relative h-[55svh] lg:h-[68svh]"
               >
                 <Photo
                   src={photo.url}
                   alt={photo.alt}
                   unoptimized={photo.url.startsWith("https://lh3.googleusercontent.com/")}
-                  className="w-full h-auto max-h-[75vh] object-contain bg-surface-container"
+                  className="w-full h-full max-w-full object-contain bg-surface-container"
                   loading="lazy"
                   width={1600}
                   height={1200}
