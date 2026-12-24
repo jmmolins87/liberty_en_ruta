@@ -35,3 +35,22 @@ it("rechaza un HEIC ilegible en vez de guardarlo sin convertir", async () => {
   await expect(preparePhoto(new File([jpeg], "IMG_1.heic", { type: "image/heic" })))
     .rejects.toThrow("Formato de imagen no válido");
 });
+
+it("extrae cámara, fecha de captura y GPS redondeado de los metadatos EXIF", async () => {
+  const withExif = await sharp({ create: { width: 64, height: 48, channels: 3, background: "red" } })
+    .withExif({
+      IFD0: { Make: "Apple", Model: "iPhone 16 Pro" },
+      IFD2: { DateTimeOriginal: "2026:12:22 18:30:00" },
+      IFD3: {
+        GPSLatitudeRef: "N", GPSLatitude: "40/1 33/1 900/100",
+        GPSLongitudeRef: "W", GPSLongitude: "3/1 42/1 1800/100",
+      },
+    }).jpeg().toBuffer();
+  const result = await preparePhoto(new File([withExif], "navidad.jpg", { type: "image/jpeg" }));
+  expect(result.metadata).toMatchObject({
+    format: "jpeg", exifAvailable: true, gpsAvailable: true,
+    cameraMake: "Apple", cameraModel: "iPhone 16 Pro", capturedAt: "2026-12-22T18:30:00",
+  });
+  expect(result.point?.latitude).toBeCloseTo(40.553, 3);
+  expect(result.point?.longitude).toBeCloseTo(-3.705, 3);
+});
