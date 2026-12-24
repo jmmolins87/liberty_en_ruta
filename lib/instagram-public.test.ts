@@ -80,14 +80,12 @@ it("no ofrece publicaciones ya importadas, anteriores al catálogo o enviadas de
   expect(old.items).toEqual([]);
 });
 
-it("no reofrece la foto de Navidad del 2026-12-22, ya la última historia del catálogo", () => {
-  const navidad = publications[0];
-  expect(navidad.slug).toBe("feliz-navidad-y-feliz-2027");
-  // The scraped post carries a later clock time than the catalogue entry, so
-  // only the source-link dedupe keeps it from being offered again.
+it("no reofrece la foto de Navidad del 2026-12-22: es la portada, no una historia", () => {
+  expect(publications.some(post => post.slug === "feliz-navidad-y-feliz-2027")).toBe(false);
+  expect(publications[0].slug).toBe("orihuela-del-tremedal");
   const { items } = publicCandidates(profile([post()]), {
-    ...empty, links: new Set([navidad.source]),
-  }, Date.parse(navidad.publishedAt));
+    ...empty, links: new Set(["https://www.instagram.com/p/DhQCTPSDlBe/"]),
+  }, Date.parse("2026-12-22T04:18:45.000Z"));
   expect(items).toEqual([]);
 });
 

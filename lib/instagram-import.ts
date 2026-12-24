@@ -21,7 +21,12 @@ const page = z.object({
 // Keep in sync with the story photo limit in lib/stories.ts.
 const maxPhotos = 20;
 
-const baseline = Math.max(...publications.map(post => Date.parse(post.publishedAt)));
+// The 2026-12-22 Navidad post is the hero image, not a story; keep the
+// baseline at its date so scraping never re-offers it as a story.
+const baseline = Math.max(
+  Date.parse("2026-12-22T04:18:45.000Z"),
+  ...publications.map(post => Date.parse(post.publishedAt)),
+);
 
 function postLink(value?: string | null) {
   const match = value?.match(/^https:\/\/(?:www\.)?instagram\.com\/(?:liberty_en_ruta\/)?p\/([\w-]+)\/?(?:\?.*)?$/i);

@@ -1,34 +1,5 @@
 [
   {
-    "slug": "feliz-navidad-y-feliz-2027",
-    "title": "¡Feliz Navidad y feliz 2027!",
-    "summary": "¡Feliz Navidad y feliz 2027! 🎄\nFamilia Molins-Cortés",
-    "source": "https://www.instagram.com/p/DhQCTPSDlBe/",
-    "publishedAt": "2026-12-22T04:18:45.000Z",
-    "location": null,
-    "region": null,
-    "coordinates": null,
-    "photos": [
-      {
-        "url": "/api/photos/navidad-2026-completa",
-        "alt": "Familia Molins-Cortés celebrando la Navidad",
-        "width": 1206,
-        "height": 1595,
-        "sha256": "be5767223b685af7763ccc58c0b7dde5884408b8b9dbd936ca86d3a60b6baaa6",
-        "metadata": {
-          "format": "jpeg",
-          "sizeBytes": 311042,
-          "exifAvailable": false,
-          "gpsAvailable": false,
-          "origin": "instagram",
-          "instagramShortcode": "DhQCTPSDlBe",
-          "caption": "¡Feliz Navidad y feliz 2027! 🎄\nFamilia Molins-Cortés",
-          "instagramId": "4057753382432952414"
-        }
-      }
-    ]
-  },
-  {
     "slug": "orihuela-del-tremedal",
     "title": "Entre los pinos de Orihuela del Tremedal",
     "summary": "El paseo empieza por una pista ancha. Bajo los pinos, las sombras cruzan el camino de lado a lado. Al salir del bosque aparece el pueblo, al fondo del valle.",

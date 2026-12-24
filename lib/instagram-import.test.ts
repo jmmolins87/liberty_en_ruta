@@ -22,12 +22,12 @@ const store = "https://example.public.blob.vercel-storage.com/";
 const files = new Map<string, string>();
 const photos: string[] = [];
 const photo = await sharp({ create: { width: 40, height: 45, channels: 3, background: "green" } }).png().toBuffer();
-// Fixtures must sit after the initial catalogue baseline (the newest
-// imported story, currently the 2026-12-22 Navidad greeting) or the preview
-// correctly filters them out as already catalogued. Derive the date from
-// the catalogue so adding a newer story does not stale these fixtures.
-const fixtureDate = new Date(
-  Math.max(...publications.map(post => Date.parse(post.publishedAt))) + 24 * 60 * 60_000);
+// Fixtures must sit after the import baseline (the 2026-12-22 Navidad hero
+// photo, which is not a story) or the preview correctly filters them out.
+const fixtureDate = new Date(Math.max(
+  Date.parse("2026-12-22T04:18:45.000Z"),
+  ...publications.map(post => Date.parse(post.publishedAt)),
+) + 24 * 60 * 60_000);
 const timestamp = fixtureDate.toISOString().replace(".000Z", "+0000");
 const image = (id: string) => ({ id, timestamp, media_type: "IMAGE", media_url: "https://scontent.cdninstagram.com/" + id });
 let cookie: string;
