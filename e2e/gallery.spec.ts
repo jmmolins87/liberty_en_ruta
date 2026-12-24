@@ -257,8 +257,8 @@ test("una historia muestra el loader desde el primer fotograma sin bloquear ni r
   const frames = () => page.evaluate(() => (window as Window & { storyFrames?: string[] }).storyFrames);
   try {
     await page.goto(gallery + "/" + first.slug, { waitUntil: "commit" });
-    // The corner loader shows while the story itself is already painted:
-    // it must never cover or block the content.
+    // The centred loader shows while the story itself is already painted:
+    // it must never block the content (pointer-events stay none).
     await expect.poll(frames).toContain("loader+story");
   } finally {
     resume();

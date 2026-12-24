@@ -1,3 +1,4 @@
+import BrandLoader from "@/components/BrandLoader";
 import { CookieNotice } from "@/components/CookiePreferences";
 import { getStories } from "@/lib/stories";
 import { storyCovers } from "@/content/instagram";
@@ -89,17 +90,17 @@ export default function Home() {
       <main id="contenido" tabIndex={-1} className="flex-1">
         <Hero
           stats={
-            <Suspense fallback={<span className="h-10 w-56 rounded-full bg-surface-container-low" />}>
+            <Suspense fallback={<><BrandLoader /><span className="h-10 w-56 rounded-full bg-surface-container-low" /></>}>
               <Stats />
             </Suspense>
           }
           snapshot={
-            <Suspense fallback={<div aria-hidden="true" className="rounded-xl bg-surface-container-low min-h-72" />}>
+            <Suspense fallback={<><BrandLoader /><div aria-hidden="true" className="rounded-xl bg-surface-container-low min-h-72" /></>}>
               <Snapshot />
             </Suspense>
           }
         />
-        <Suspense fallback={<div aria-hidden="true" className="min-h-dvh bg-surface-container-low" />}>
+        <Suspense fallback={<><BrandLoader /><div aria-hidden="true" className="min-h-dvh bg-surface-container-low" /></>}>
           <Landing />
         </Suspense>
       </main>

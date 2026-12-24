@@ -54,7 +54,11 @@ test("«Cómo llegar» abre /como-llegar en otra pestaña y de ahí la ruta con 
   expect(await page.evaluate(() => (window as unknown as { __geoCalls: number }).__geoCalls)).toBe(0);
   const [route] = await Promise.all([context.waitForEvent("page"), link.click()]);
   await expect(route.getByRole("heading", { level: 1 })).toContainText("Cómo llegar a");
-  await expect(route.getByRole("status", { name: /Buscando tu ubicación/ })).toContainText("Buscando tu ubicación…");
+  await expect(route.getByRole("status")).toContainText("Buscando tu ubicación…");
+  // While the route is being searched, only this page's own spinner shows:
+  // the global centred brand overlay stays hidden on /como-llegar.
+  await expect(route.locator(".brand-loader")).toBeHidden();
+  await expect(route.locator("[data-no-brand-overlay] img")).toBeVisible();
   await route.waitForURL(url => url.hostname === "www.google.com");
   const google = new URL(route.url());
   expect(google.pathname).toBe("/maps/dir/");
@@ -71,8 +75,9 @@ test("si se deniega la ubicación, /como-llegar explica y permite reintentar", a
   await page.goto("/como-llegar?lat=40.55&lng=-1.65&nombre=Orihuela%20del%20Tremedal");
   await expect(page.getByRole("heading", { level: 1 }))
     .toContainText("Cómo llegar a Orihuela del Tremedal");
-  await expect(page.getByRole("status", { name: /Buscando tu ubicación/ })).toContainText("Buscando tu ubicación…");
-  await expect(page.getByRole("alert")).toContainText("No hemos podido obtener tu ubicación");
+  await expect(page.getByRole("status")).toContainText("Buscando tu ubicación…");
+  await expect(page.getByRole("alert").filter({ hasText: "No hemos podido obtener tu ubicación" }))
+    .toContainText("No hemos podido obtener tu ubicación");
   await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
   await expect(page.getByRole("link", { name: /solo con el destino/ })).toHaveCount(0);
   // No cookie notice competing with the permission flow on this page.
@@ -85,7 +90,8 @@ test("si se deniega la ubicación, /como-llegar explica y permite reintentar", a
 test("un destino inválido no pide ubicación y enlaza a las historias", async ({ page, context }) => {
   await stubGeolocation(context, "ok");
   await page.goto("/como-llegar?lat=400&lng=-1.65&nombre=Orihuela");
-  await expect(page.getByRole("alert")).toContainText("El destino de este enlace no es válido");
+  await expect(page.getByRole("alert").filter({ hasText: "El destino de este enlace no es válido" }))
+    .toContainText("El destino de este enlace no es válido");
   await expect(page.getByRole("link", { name: "Ver las historias" })).toHaveAttribute("href", "/historias");
   expect(await page.evaluate(() => (window as unknown as { __geoCalls: number }).__geoCalls)).toBe(0);
 });

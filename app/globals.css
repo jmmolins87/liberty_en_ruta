@@ -266,9 +266,29 @@
   visibility: visible;
 }
 
+/* Visible from the first paint when JS is available: the pre-hydration
+   script and NavigationLoader set data-visible="false" once the minimum
+   duration passes. Without JS it stays hidden unless a loading marker
+   (Suspense fallback) is on the page (rule below). */
+@media (scripting: enabled) {
+  .brand-loader {
+    visibility: visible;
+  }
+
+  .brand-loader[data-visible="false"] {
+    visibility: hidden;
+  }
+}
+
 body:has([data-brand-loading]:not([hidden] *)) > .brand-loader {
   visibility: visible;
   animation: brand-loader-start 1ms;
+}
+
+/* Pages carrying their own loader (e.g. /como-llegar searching the route)
+   never show the global centred overlay on top of it. */
+body:has([data-no-brand-overlay]) > .brand-loader {
+  display: none;
 }
 
 /* The loader is a non-blocking indicator: it must never lock scroll,

@@ -8,6 +8,10 @@ import AxeBuilder from "@axe-core/playwright";
 test("las páginas legales son accesibles desde el pie y desde Contacto", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/contacto");
+  // Dismiss the cookie notice first: at 375px it covers the footer links.
+  const notice = page.getByRole("complementary", { name: "Uso de cookies" });
+  await notice.getByRole("button", { name: "Rechazar" }).click();
+  await expect(notice).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("link", { name: /política de privacidad/ })).toHaveAttribute("href", "/privacidad");
   const footer = page.getByRole("contentinfo");
   for (const [title, path] of [["Aviso legal", "/aviso-legal"], ["Política de privacidad", "/privacidad"], ["Política de cookies", "/cookies"]]) {

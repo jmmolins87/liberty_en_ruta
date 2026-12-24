@@ -45,7 +45,7 @@ async function expectPhoto(page: Page, number: number) {
   const source = new URL(await image.getAttribute("src") ?? "", landing);
   expect(source.pathname === "/_next/image" ? source.searchParams.get("url") : source.href).toBe(photo.url);
   await expect(carousel.getByRole("heading", { level: 3 })).toHaveText(latest.title);
-  await expect(carousel.getByRole("link", { name: `Abrir la historia «${latest.title}»` })).toHaveAttribute(
+  await expect(carousel.getByRole("link", { name: /Ver historia completa/ })).toHaveAttribute(
     "href", "/historias/" + latest.slug,
   );
   await expect(page.locator("#carousel-counter")).toHaveCount(1);
@@ -166,7 +166,7 @@ test("los puntos se activan con Enter o espacio y conservan el foco visible", as
   await page.getByRole("link", { name: "Inicio" }).press("ArrowRight");
   await expectPhoto(page, 1);
   if (total === 1) {
-    const open = page.getByRole("link", { name: `Abrir la historia «${latest.title}»` });
+    const open = page.getByRole("link", { name: /Ver historia completa/ });
     await open.focus();
     await page.keyboard.press("ArrowRight");
     await expect(open).toBeFocused();
@@ -187,8 +187,8 @@ test("los puntos se activan con Enter o espacio y conservan el foco visible", as
   await previous.press("Space");
   await expectPhoto(page, 1);
   await expect(previous).toBeFocused();
-  await page.getByRole("link", { name: `Abrir la historia «${latest.title}»` }).press("ArrowRight");
-  await expect(page.getByRole("link", { name: `Abrir la historia «${latest.title}»` })).toBeFocused();
+  await page.getByRole("link", { name: /Ver historia completa/ }).press("ArrowRight");
+  await expect(page.getByRole("link", { name: /Ver historia completa/ })).toBeFocused();
   await expectPhoto(page, 1);
 });
 
@@ -308,7 +308,7 @@ test("movimiento reducido elimina la transición y la escala de la imagen", asyn
 
 test("axe no detecta infracciones graves o críticas en la landing", async ({ page }) => {
   await openLanding(page);
-  await expect(page.getByRole("link", { name: `Abrir la historia «${latest.title}»` })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Ver historia completa/ })).toBeVisible();
   // Scanning while the brand loader is visible makes Firefox/WebKit axe
   // report false label/name mismatches (same guard as the gallery test).
   await expect(page.locator(".brand-loader")).toBeHidden();

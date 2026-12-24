@@ -45,7 +45,7 @@ test("cambiar de lugar solo muestra un spinner en la foto pendiente", async ({ p
   await expect(pending.locator(".photo-spinner")).toHaveCount(0);
 });
 
-test("con el loader visible el scroll sigue libre y el logo queda en una esquina sin capturar la página", async ({ page }) => {
+test("con el loader visible el scroll sigue libre y el logo va centrado con un overlay desenfocado sin capturar la página", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   const loader = page.locator(".brand-loader");
@@ -66,10 +66,14 @@ test("con el loader visible el scroll sigue libre y el logo queda en una esquina
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     const viewport = page.viewportSize()!;
     const box = (await loader.boundingBox())!;
-    // Bottom-right corner, not a full-screen centred overlay.
-    expect(box.x + box.width).toBeGreaterThan(viewport.width - 100);
-    expect(box.y + box.height).toBeGreaterThan(viewport.height - 100);
-    expect(box.width).toBeLessThan(viewport.width / 2);
+    // Full-screen blurred overlay with the logo centred in the viewport.
+    expect(box.width).toBe(viewport.width);
+    expect(box.height).toBe(viewport.height);
+    await expect.poll(() => loader.evaluate(node =>
+      getComputedStyle(node).backdropFilter)).toContain("blur");
+    const logo = (await loader.locator("img").boundingBox())!;
+    expect(Math.abs(logo.x + logo.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    expect(Math.abs(logo.y + logo.height / 2 - viewport.height / 2)).toBeLessThan(2);
   } finally {
     await page.evaluate(() => document.querySelector("[data-brand-loading]")?.remove());
   }

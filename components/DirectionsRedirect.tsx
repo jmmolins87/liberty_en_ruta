@@ -47,7 +47,7 @@ export default function DirectionsRedirect({
 
   if (state === "error") {
     return (
-      <div>
+      <div data-no-brand-overlay="">
         <p role="alert" className="text-body-lg text-on-surface-variant">
           No hemos podido obtener tu ubicación (permiso denegado, tiempo agotado o
           no disponible en este navegador). Activa el permiso de ubicación para
@@ -64,9 +64,11 @@ export default function DirectionsRedirect({
   }
 
   return (
-    <div className="grid place-items-center gap-6 py-10 text-center">
+    // No global brand overlay here: this page's own spinner is the loader
+    // while the browser looks up the location (globals.css hides it).
+    <div data-no-brand-overlay="" className="grid place-items-center gap-6 py-10 text-center">
       <BrandSpinner />
-      <p role="status" aria-live="polite" aria-label={state === "buscando" ? "Buscando tu ubicación" : "Abriendo la ruta en Google Maps"} className="text-body-lg text-on-surface-variant">
+      <p role="status" aria-live="polite" className="text-body-lg text-on-surface-variant">
         {state === "buscando"
           ? "Buscando tu ubicación… Tu navegador te pedirá permiso; no la guardamos."
           : "Ubicación encontrada. Abriendo la ruta en Google Maps…"}

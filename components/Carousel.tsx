@@ -46,7 +46,6 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
       >
         <a
           tabIndex={0}
-          aria-label={`Abrir la historia «${story.title}»`}
           href={`/historias/${story.slug}`}
           className="group grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center rounded-lg [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >

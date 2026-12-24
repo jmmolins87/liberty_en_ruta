@@ -5,7 +5,7 @@ import { useState } from "react";
 
 export function PhotoSpinner({ announce = false }: { announce?: boolean }) {
   return (
-    <span className="photo-spinner pointer-events-none absolute inset-0 grid place-items-center"
+    <span className="photo-spinner pointer-events-none absolute top-1/2 left-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center"
       role={announce ? "status" : undefined} aria-label={announce ? "Cargando foto" : undefined}
       aria-hidden={!announce}>
       <span className="size-6 rounded-full border-[3px] border-primary/20 border-t-primary motion-safe:animate-spin" />
