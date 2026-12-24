@@ -66,7 +66,7 @@ export default function DirectionsRedirect({
   return (
     <div className="grid place-items-center gap-6 py-10 text-center">
       <BrandSpinner />
-      <p role="status" aria-live="polite" className="text-body-lg text-on-surface-variant">
+      <p role="status" aria-live="polite" aria-label={state === "buscando" ? "Buscando tu ubicación" : "Abriendo la ruta en Google Maps"} className="text-body-lg text-on-surface-variant">
         {state === "buscando"
           ? "Buscando tu ubicación… Tu navegador te pedirá permiso; no la guardamos."
           : "Ubicación encontrada. Abriendo la ruta en Google Maps…"}

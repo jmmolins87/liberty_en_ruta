@@ -60,7 +60,7 @@ async function expectPhoto(page: Page, number: number) {
     return;
   }
   await expect(carousel.locator('[data-dot][aria-current="true"]')).toHaveAccessibleName(dotName(number));
-  await expect(carousel.getByRole("button")).toHaveCount(total);
+  await expect(carousel.getByRole("button")).toHaveCount(total + 2);
   const target = carousel.getByRole("button", { name: dotName(number), exact: true });
   await expect.poll(async () => (await target.boundingBox())?.width).toBeGreaterThanOrEqual(32);
   await expect.poll(async () => (await target.boundingBox())?.height).toBeGreaterThanOrEqual(32);
@@ -89,7 +89,7 @@ test("metadatos, navegación, portada y pie de página", async ({ page }) => {
   await expect(nav.getByRole("link")).toHaveText(CONTACT_ENABLED ? ["Inicio", "Historias", "Contacto"] : ["Inicio", "Historias"]);
   await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("DIARIO DE AUTOCARAVANA")).toBeVisible();
-  await expect(page.getByText(/Última salida ·/)).toBeVisible();
+  await expect(page.getByText(/Entre los pinos de Orihuela del Tremedal/).first()).toBeVisible();
   await expect(page.getByText(latest.title).first()).toBeVisible();
   if (latest.coordinates) {
     await expect(page.getByText(/° N · .*° O/)).toHaveCount(2);
@@ -132,16 +132,16 @@ test("metadatos, navegación, portada y pie de página", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("los puntos son el único control de las fotos de la última historia", async ({ page }) => {
+test("puntos y flechas controlan las fotos de la última historia", async ({ page }) => {
   await openLanding(page);
   await expectPhoto(page, 1);
-  await expect(page.getByRole("button", { name: /Foto (anterior|siguiente)/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Foto (anterior|siguiente)/ })).toHaveCount(2);
   if (total === 1) {
     await expect(page.getByRole("group", { name: "Indicadores de foto" })).toHaveCount(0);
     return;
   }
   const controls = page.getByRole("group", { name: "Indicadores de foto" });
-  await expect(controls.getByRole("button")).toHaveCount(total);
+  await expect(controls.getByRole("button")).toHaveCount(total + 2);
   for (const number of [2, 1, 3, 4, total, 1]) {
     await controls.getByRole("button", { name: dotName(number), exact: true }).click();
     await expectPhoto(page, number);

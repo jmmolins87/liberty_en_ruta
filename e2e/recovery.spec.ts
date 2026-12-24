@@ -156,7 +156,7 @@ test("la demo permite recorrer el panel sin acceder a mensajes privados ni escri
     });
     const close = demo.getByRole("button", { name: "Volver al formulario" });
     const nav = demo.getByRole("navigation", { name: "Área de miembros" });
-    await expect(nav.getByRole("link")).toHaveText(["Editar historias", "Mensajes", "Ubicaciones"]);
+    await expect(nav.getByRole("link")).toHaveText(["Editar historias", "Foto de portada", "Mensajes", "Ubicaciones"]);
     const review = demo.getByRole("region", { name: "Novedades de Instagram" });
     await review.getByRole("button", { name: /Importar selección/ }).click();
     await expect(review).toContainText("La selección no se ha importado");

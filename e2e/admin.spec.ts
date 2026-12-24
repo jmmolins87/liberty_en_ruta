@@ -58,7 +58,7 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
 
   const logout = page.getByRole("banner").getByRole("button", { name: "Cerrar sesión" });
   await expect(logout).toBeVisible();
-  await expect(logout).toHaveText("");
+  await expect(logout).toContainText("Cerrar sesión");
   await expect(logout.locator("svg")).toBeVisible();
   await page.getByLabel("Vincular los campos").uncheck();
   await page.getByLabel("Título").fill(title);
@@ -267,7 +267,7 @@ test("el avatar abre el panel al pulsar y ofrece cerrar sesión con ratón y tec
   const logout = header.getByRole("button", { name: "Cerrar sesión" });
   const avatar = header.getByRole("link", { name: "Área de miembros" });
   const contact = header.getByRole("link", { name: "Contacto" });
-  await expect(logout).toHaveText("");
+  await expect(logout).toContainText("Cerrar sesión");
   await contact.click();
   await expect(avatar).toHaveText("A");
   await expect(logout).toBeHidden();

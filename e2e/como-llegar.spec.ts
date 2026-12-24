@@ -66,17 +66,15 @@ test("«Cómo llegar» abre /como-llegar en otra pestaña y de ahí la ruta con 
   await route.close();
 });
 
-test("si se deniega la ubicación, /como-llegar ofrece la ruta solo con el destino", async ({ page, context }) => {
+test("si se deniega la ubicación, /como-llegar explica y permite reintentar", async ({ page, context }) => {
   await stubGeolocation(context, "error");
   await page.goto("/como-llegar?lat=40.55&lng=-1.65&nombre=Orihuela%20del%20Tremedal");
   await expect(page.getByRole("heading", { level: 1 }))
     .toContainText("Cómo llegar a Orihuela del Tremedal");
   await expect(page.getByRole("status", { name: /Buscando tu ubicación/ })).toContainText("Buscando tu ubicación…");
   await expect(page.getByRole("alert")).toContainText("No hemos podido obtener tu ubicación");
-  const link = page.getByRole("link", { name: /Abrir ruta solo con el destino/ });
-  const google = new URL((await link.getAttribute("href"))!);
-  expect(google.searchParams.get("destination")).toBe("40.55,-1.65");
-  expect(google.searchParams.has("origin")).toBe(false);
+  await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /solo con el destino/ })).toHaveCount(0);
   // No cookie notice competing with the permission flow on this page.
   await expect(page.getByRole("complementary", { name: "Uso de cookies" })).toHaveCount(0);
   await expect(page.locator(".brand-loader")).toBeHidden();

@@ -37,7 +37,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
         </span>
       </div>
       <section
-        aria-label={`Fotos de la última historia: ${story.title}`}
+        aria-label="Fotos de la última historia"
         aria-roledescription="carousel"
         data-component-id="carousel-default"
         data-component-type="carousel"
@@ -46,6 +46,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
       >
         <a
           tabIndex={0}
+          aria-label={`Abrir la historia «${story.title}»`}
           href={`/historias/${story.slug}`}
           className="group grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center rounded-lg [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
