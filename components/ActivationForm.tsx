@@ -70,23 +70,15 @@ export default function ActivationForm({ onReturn, siteKey }: { onReturn: () => 
     // A code was already requested in this browser: resume exactly where
     // she left off, even after a reload or closing the tab, while the code
     // is still within its ten minutes.
-    if (resumedEmail) {
-      openDialog(element);
-    } else {
-      // Sin registro, el modal del regalo se abre solo la primera vez en
-      // este navegador; después queda el botón «Activar mi regalo». It is
-      // only marked as seen once she actually closes or completes it, so
-      // a reload while it is open shows it again instead of losing it.
-      let seen = false;
-      try { seen = window.localStorage.getItem(seenKey) === "1"; } catch { /* Se muestra. */ }
-      if (!seen) openDialog(element);
-    }
+    // While the gift is not registered, pressing «Acceder» always opens the
+    // gift activation modal, even if it was already seen/closed before.
+    // Once registered this form is not rendered and access is normal.
+    openDialog(element);
     return () => {
       // Unmounting is not her closing the gift: do not mark it as seen.
       suppressSeen.current = true;
       closeDialog(element);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar: reanudar o abrir el regalo
   }, []);
 
   useEffect(() => {
