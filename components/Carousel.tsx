@@ -49,7 +49,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
           href={`/historias/${story.slug}`}
           className="group grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center rounded-lg [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          <div data-swipe-photos className="lg:col-span-7 relative h-[52svh] lg:h-[62svh] rounded-lg overflow-hidden touch-pan-y touch-pinch-zoom">
+          <div data-swipe-photos className="lg:col-span-7 relative aspect-[16/10] max-h-[62svh] rounded-lg overflow-hidden bg-surface-container touch-pan-y touch-pinch-zoom">
             {photos.map((photo, i) => (
               <div
                 key={i}
@@ -58,13 +58,13 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
                 aria-label={`Foto ${i + 1} de ${total}: ${photo.alt}`}
                 data-slide-index={i}
                 hidden={i !== 0}
-                className="relative flex h-full items-center justify-center"
+                className="absolute inset-0"
               >
                 <Photo
                   src={photo.url}
                   alt={photo.alt}
                   unoptimized={photo.url.startsWith("https://lh3.googleusercontent.com/")}
-                  className="mx-auto w-auto max-w-full h-auto max-h-full object-contain"
+                  className="w-full h-full object-contain"
                   loading="lazy"
                   width={photo.width ?? 1600}
                   height={photo.height ?? 1200}
@@ -72,7 +72,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
                 />
               </div>
             ))}
-            <div className="mb-gutter-sm inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
+            <div className="absolute top-gutter-md left-gutter-md inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
               <span className="material-symbols-outlined text-label-lg text-primary" aria-hidden="true" data-icon="photo_library">&#xe413;</span>
               <span className="font-mono text-mono-sm text-on-surface" {...typography("mono-sm")}>
                 {story.photoCount} {story.photoCount === 1 ? "foto" : "fotos"} · Abrir historia
