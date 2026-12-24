@@ -58,7 +58,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
                 aria-label={`Foto ${i + 1} de ${total}: ${photo.alt}`}
                 data-slide-index={i}
                 hidden={i !== 0}
-                className="relative h-[55svh] lg:h-[68svh]"
+                className="relative h-[48svh] lg:h-[58svh]"
               >
                 <Photo
                   src={photo.url}

@@ -11,7 +11,7 @@ export default function FeaturedSnapshot({ story }: { story: LandingStory }) {
         <Photo
           src={story.image}
           alt={story.alt}
-          className="w-full h-80 max-w-full object-contain bg-surface-container"
+          className="w-full h-72 max-w-full object-contain bg-surface-container"
           width={1600}
           height={1200}
           sizes="(max-width: 768px) 100vw, 50vw"

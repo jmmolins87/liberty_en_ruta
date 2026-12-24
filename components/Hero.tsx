@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 export default function Hero({ stats, snapshot }: { stats: ReactNode; snapshot: ReactNode }) {
   return (
-    <section className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-section pb-section lg:min-h-[100svh] lg:py-8 lg:flex lg:items-center">
+    <section className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-section pb-section lg:min-h-[calc(100svh-4.5rem)] lg:py-8 lg:flex lg:items-center">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center w-full">
 
         {/* Descriptive Copy */}
