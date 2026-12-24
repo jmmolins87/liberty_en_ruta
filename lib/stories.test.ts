@@ -48,7 +48,7 @@ it("mantiene los trece álbumes importados y las 70 fotos, incluida la compartid
     slug: "feliz-navidad-y-feliz-2027",
     publishedAt: "2026-12-22T04:18:45.000Z",
     location: null, region: null, coordinates: null,
-    photos: [{ url: "/api/photos/navidad-2026" }],
+    photos: [{ url: "/api/photos/navidad-2026-completa" }],
   });
   expect(stories.slice(1).every(item => item.coordinates && item.location)).toBe(true);
   expect(new Set(stories.map(s => s.source)).size).toBe(13);

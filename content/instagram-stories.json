@@ -10,19 +10,20 @@
     "coordinates": null,
     "photos": [
       {
-        "url": "/api/photos/navidad-2026",
+        "url": "/api/photos/navidad-2026-completa",
         "alt": "Familia Molins-Cortés celebrando la Navidad",
-        "width": 640,
-        "height": 640,
-        "sha256": "4977b81a86fad26c062a9f5c330428c9815d8dd5c77cf2122506769b73ecdcaa",
+        "width": 1206,
+        "height": 1595,
+        "sha256": "be5767223b685af7763ccc58c0b7dde5884408b8b9dbd936ca86d3a60b6baaa6",
         "metadata": {
           "format": "jpeg",
-          "sizeBytes": 57086,
+          "sizeBytes": 311042,
           "exifAvailable": false,
           "gpsAvailable": false,
           "origin": "instagram",
           "instagramShortcode": "DhQCTPSDlBe",
-          "caption": "¡Feliz Navidad y feliz 2027! 🎄\nFamilia Molins-Cortés"
+          "caption": "¡Feliz Navidad y feliz 2027! 🎄\nFamilia Molins-Cortés",
+          "instagramId": "4057753382432952414"
         }
       }
     ]

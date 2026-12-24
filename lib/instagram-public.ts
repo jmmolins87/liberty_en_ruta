@@ -266,3 +266,41 @@ export async function fetchPublicProfile(
   }
   return inFlight;
 }
+
+/**
+ * Instagram's og:image/feed URLs are square crops (stp=c<...>) that cut text
+ * and faces from portrait posts. The public embed page carries a signed
+ * srcset with the full-frame variant (no crop in stp) at the largest width;
+ * prefer that candidate for the same media file so imports keep the complete
+ * photo. Returns null when the embed offers no uncropped variant.
+ */
+export function uncroppedEmbedCandidate(html: string, mediaFile: string) {
+  const candidates = [...html.matchAll(/https:\/\/[^\s"',]+/g)]
+    .map(match => match[0].replaceAll("\\u0026", "&").replaceAll("&amp;", "&"))
+    .filter(url => url.includes("/" + mediaFile) && !/[?&]stp=c\d/.test(url));
+  const sized = candidates.map(url => {
+    const width = Number(url.match(/[?&]stp=[^&]*_p(\d+)x\d+/)?.[1] ?? 0);
+    return { url, width };
+  });
+  // The no-size variant (stp=dst-jpg_e35_tt6) is the full-resolution original.
+  const original = sized.find(item => /[?&]stp=dst-jpg_e35_tt6(?:&|$)/.test(item.url));
+  if (original) return original.url;
+  return sized.sort((a, b) => b.width - a.width)[0]?.url ?? null;
+}
+
+export async function uncroppedInstagramUrl(url: string, shortcode: string) {
+  if (!/[?&]stp=c\d/.test(url)) return url;
+  const mediaFile = URL.parse(url)?.pathname.split("/").pop();
+  if (!mediaFile) return url;
+  try {
+    const response = await fetch(
+      "https://www.instagram.com/p/" + shortcode + "/embed/",
+      { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(12_000) },
+    );
+    if (!response.ok) return url;
+    const html = (await response.text()).slice(0, 2_000_000);
+    return uncroppedEmbedCandidate(html, mediaFile) ?? url;
+  } catch {
+    return url;
+  }
+}

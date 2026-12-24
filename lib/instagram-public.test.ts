@@ -155,3 +155,16 @@ it("cachea 60 segundos el 429 y también la respuesta correcta", async () => {
   expect(init.headers).toMatchObject({ "x-ig-app-id": "936619743392459" });
   expect(JSON.stringify(init.headers)).not.toContain("cookie");
 });
+
+it("elige la variante completa sin recorte del embed de Instagram", async () => {
+  const { uncroppedEmbedCandidate } = await import("@/lib/instagram-public");
+  const html = [
+    "https://scontent.cdninstagram.com/v/t51/123_n.jpg?stp=c241.0.723.723a_dst-jpg_e35_s640x640&oh=a 640w",
+    "https://scontent.cdninstagram.com/v/t51/123_n.jpg?stp=dst-jpg_e35_p1080x1080&oh=b 1080w",
+    "https://scontent.cdninstagram.com/v/t51/123_n.jpg?stp=dst-jpg_e35_tt6&oh=c 1206w",
+    "https://scontent.cdninstagram.com/v/t51/999_n.jpg?stp=dst-jpg_e35_tt6&oh=d 1206w",
+  ].join(",");
+  expect(uncroppedEmbedCandidate(html, "123_n.jpg")).toContain("stp=dst-jpg_e35_tt6");
+  expect(uncroppedEmbedCandidate(html, "123_n.jpg")).toContain("oh=c");
+  expect(uncroppedEmbedCandidate("", "123_n.jpg")).toBeNull();
+});

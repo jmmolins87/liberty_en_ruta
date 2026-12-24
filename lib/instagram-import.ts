@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import publications from "@/content/instagram-stories.json";
 import {
-  fetchPublicProfile, publicCandidates, publicSlug,
+  fetchPublicProfile, publicCandidates, publicSlug, uncroppedInstagramUrl,
 } from "@/lib/instagram-public";
 import { instagramApi } from "@/lib/instagram-publish";
 import { privateRecords } from "@/lib/storage";
@@ -143,7 +143,9 @@ async function importItems(
     const { title, summary, publishedAt, source, images } = item;
     try {
       const photos = [];
-      for (const url of images) {
+      const shortcode = source.match(/\/p\/([\w-]+)\//)?.[1];
+      for (const image of images) {
+        const url = shortcode ? await uncroppedInstagramUrl(image, shortcode) : image;
         photos.push({
           file: await download(url), alt: title + " · Foto " + (photos.length + 1),
           origin: "instagram", instagramId: item.key.split(".")[0],
