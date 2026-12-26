@@ -2,39 +2,79 @@
 
 import { useEffect } from "react";
 
-// Marks [data-reveal] elements for a soft fade/rise as they enter the
-// viewport (including above the fold on load). The hidden start state is
-// gated on html.reveal-ready, which this component adds only when motion
-// is allowed, so no-JS and reduced-motion visits render fully visible.
+// Soft entrance/scroll reveal for [data-reveal] elements. Native
+// IntersectionObserver + CSS opacity/transform only: no animation library
+// and no per-frame JS, so scrolling stays on the compositor. The hidden
+// start state is gated on html.reveal-ready, added only when motion is
+// allowed, so no-JS and reduced-motion visits render fully visible.
 export default function Reveal() {
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (preference.matches) return;
     const root = document.documentElement;
     root.classList.add("reveal-ready");
+    const timers = new Set<number>();
+
+    const finish = (el: Element) => {
+      // Drop the reveal hooks once settled so the element's own hover/focus
+      // transitions and transforms behave exactly as before.
+      el.classList.remove("reveal-in");
+      el.removeAttribute("data-reveal");
+      (el as HTMLElement).style.removeProperty("--reveal-delay");
+    };
+    const reveal = (el: Element, instant = false) => {
+      observer.unobserve(el);
+      if (instant) { finish(el); return; }
+      el.classList.add("reveal-in");
+      const delay = Number.parseFloat(
+        getComputedStyle(el).getPropertyValue("--reveal-delay"),
+      ) || 0;
+      const timer = window.setTimeout(() => { timers.delete(timer); finish(el); }, 760 + delay);
+      timers.add(timer);
+    };
+
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add("reveal-in");
-        observer.unobserve(entry.target);
+        if (entry.isIntersecting) reveal(entry.target);
       }
-    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    }, { threshold: 0.08, rootMargin: "0px 0px -4% 0px" });
     const watch = (scope: ParentNode) => {
-      scope.querySelectorAll("[data-reveal]:not(.reveal-in)").forEach((el) => observer.observe(el));
+      scope.querySelectorAll("[data-reveal]:not(.reveal-in)")
+        .forEach((el) => observer.observe(el));
     };
     watch(document);
-    // Client-side navigations mount new [data-reveal] blocks after mount.
+
+    // Keyboard focus must never land on a still-hidden element.
+    const onFocus = (event: FocusEvent) => {
+      const el = (event.target as Element | null)?.closest?.("[data-reveal]");
+      if (el) reveal(el, true);
+    };
+    document.addEventListener("focusin", onFocus);
+
+    // Client-side navigations and streamed blocks mount new [data-reveal]
+    // elements after mount; batch the rescan into one frame.
+    let queued = false;
     const mutation = new MutationObserver((records) => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (node instanceof Element) {
-            if (node.matches("[data-reveal]")) observer.observe(node);
-            watch(node);
-          }
-        }
-      }
+      if (queued || !records.some((r) => r.addedNodes.length)) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; watch(document); });
     });
     mutation.observe(document.body, { childList: true, subtree: true });
-    return () => { observer.disconnect(); mutation.disconnect(); };
+
+    const onPreference = () => {
+      if (!preference.matches) return;
+      root.classList.remove("reveal-ready");
+      document.querySelectorAll("[data-reveal]").forEach(finish);
+    };
+    preference.addEventListener("change", onPreference);
+
+    return () => {
+      observer.disconnect();
+      mutation.disconnect();
+      document.removeEventListener("focusin", onFocus);
+      preference.removeEventListener("change", onPreference);
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
   }, []);
   return null;
 }

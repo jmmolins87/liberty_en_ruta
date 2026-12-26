@@ -25,7 +25,7 @@ export default function Footer() {
           </a>
         </div>
       </div>
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-center gap-x-5 border-t border-outline-variant px-gutter-md py-3 text-label-lg text-primary">
+      <div data-reveal="fade" className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-center gap-x-5 border-t border-outline-variant px-gutter-md py-3 text-label-lg text-primary">
         <a tabIndex={0} className="inline-flex min-h-11 items-center hover:underline" href="/aviso-legal">Aviso legal</a>
         <a tabIndex={0} className="inline-flex min-h-11 items-center hover:underline" href="/privacidad">Política de privacidad</a>
         <a tabIndex={0} className="inline-flex min-h-11 items-center hover:underline" href="/cookies">Política de cookies</a>

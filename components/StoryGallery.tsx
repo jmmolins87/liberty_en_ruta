@@ -3,7 +3,7 @@
 import Photo from "@/components/Photo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import StoryMap, { mapPoints } from "@/components/StoryMap";
 import Lightbox from "@/components/Lightbox";
 import { formatCoordinates, storyDate } from "@/content/instagram";
@@ -51,7 +51,7 @@ export default function StoryGallery({ stories }: { stories: Story[] }) {
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         Historia {index + 1} de {stories.length}: {story.title}
       </p>
-      <div className="flex flex-wrap items-center justify-between gap-gutter-sm lg:gap-gutter-xl mb-gutter-md md:mb-gutter-xl">
+      <div data-reveal="fade" className="flex flex-wrap items-center justify-between gap-gutter-sm lg:gap-gutter-xl mb-gutter-md md:mb-gutter-xl">
         <Link tabIndex={0} href="/" className="inline-flex items-center gap-gutter-sm px-gutter-lg min-h-11 rounded-full border border-outline-variant bg-surface-container-lowest text-label-lg text-primary hover:border-primary transition-colors duration-state-change">
           <span aria-hidden="true" className="material-symbols-outlined text-title-md">&#xe5c4;</span>
           Volver al inicio
@@ -113,8 +113,8 @@ function StoryHeader({ story }: { story: Story }) {
 
   const dateClass = place ? "w-full sm:w-auto" : "";
   return (
-    <header data-reveal className="grid gap-gutter-md md:gap-gutter-lg lg:grid-cols-12 items-end mb-gutter-lg md:mb-gutter-xl">
-      <div className="flex flex-col gap-gutter-sm md:gap-gutter-md lg:col-span-8 [overflow-wrap:anywhere]">
+    <header className="grid gap-gutter-md md:gap-gutter-lg lg:grid-cols-12 items-end mb-gutter-lg md:mb-gutter-xl">
+      <div data-reveal="left" className="flex flex-col gap-gutter-sm md:gap-gutter-md lg:col-span-8 [overflow-wrap:anywhere]">
         <p className="flex flex-wrap gap-gutter-sm items-center uppercase font-mono text-mono-sm text-primary">
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">&#xe87a;</span>
           {place && <span>{place}<span className="hidden sm:inline"> ·</span></span>}
@@ -125,7 +125,7 @@ function StoryHeader({ story }: { story: Story }) {
         <h1 className="font-headline text-display-lg-mobile md:text-display-lg text-balance">{story.title}</h1>
         {story.summary && <p className="text-body-lg text-on-surface-variant max-w-prose text-pretty whitespace-pre-line">{story.summary}</p>}
       </div>
-      <div className="lg:col-span-4 bg-surface-container-low rounded-lg p-gutter-md border border-outline-variant">
+      <div data-reveal="right" style={{ "--reveal-delay": "100ms" } as CSSProperties} className="lg:col-span-4 bg-surface-container-low rounded-lg p-gutter-md border border-outline-variant">
         <dl className="flex flex-wrap gap-gutter-sm justify-between text-label-sm text-on-surface-variant">
           {point?.map((value, i) => (
             <div key={i}>
@@ -179,8 +179,8 @@ function Album({ story }: { story: Story }) {
   const [selected, setSelected] = useState<number | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <section data-reveal aria-label="Todas las imágenes de la historia">
-      <div className="flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-gutter-xs mb-gutter-lg">
+    <section aria-label="Todas las imágenes de la historia">
+      <div data-reveal className="flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-gutter-xs mb-gutter-lg">
         <h2 className="font-headline text-headline-md">Álbum completo de la ruta</h2>
         <p className="hidden sm:block text-body-md text-on-surface-variant">Pulsa cualquier imagen para ampliarla</p>
       </div>
@@ -192,6 +192,8 @@ function Album({ story }: { story: Story }) {
             type="button"
             aria-haspopup="dialog"
             aria-labelledby={`caption-${index}`}
+            data-reveal
+            style={{ "--reveal-delay": `${(index % 3) * 80}ms` } as CSSProperties}
             onClick={(event) => {
               trigger.current = event.currentTarget;
               setSelected(index);

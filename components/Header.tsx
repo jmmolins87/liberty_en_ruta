@@ -45,7 +45,7 @@ export default function Header({ active = "/", actions }: { active?: "/" | "/his
         className="absolute left-4 top-3 z-10 -translate-y-[160%] rounded-lg bg-primary px-4 py-3 text-label-lg text-on-primary focus:translate-y-0">
         Saltar al contenido
       </a>
-      <div className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-md flex flex-wrap items-center justify-between gap-x-gutter-sm gap-y-2">
+      <div data-reveal="down" className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin py-gutter-md flex flex-wrap items-center justify-between gap-x-gutter-sm gap-y-2">
         <Link tabIndex={0} href="/" className="flex items-center gap-gutter-sm md:gap-gutter-md group min-w-0">
           <Image
             src={logo}

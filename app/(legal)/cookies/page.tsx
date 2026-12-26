@@ -18,14 +18,16 @@ export default function CookiesPage() {
   return (
     <>
       <h1>Política de cookies</h1>
-      <p>Una cookie es un dato que tu navegador guarda para que la web recuerde información entre visitas. En Liberty en ruta puedes leer todas las historias sin aceptar los mapas externos. No utilizamos cookies de publicidad ni de análisis.</p>
+      <p>Una cookie es un dato que tu navegador guarda para que la web recuerde información entre visitas. En Liberty en ruta puedes leer todas las historias sin aceptar los mapas externos. No utilizamos cookies de publicidad ni servicios de análisis de terceros.</p>
       <CookieSettings label="Cambiar mis preferencias" />
       <h2>Cookies necesarias de este sitio</h2>
       <dl className="space-y-4">
-        <div><dt className="font-mono text-label-lg">liberty-consent</dt><dd>Recuerda si has permitido o rechazado los mapas durante 180 días. Se crea al elegir una opción.</dd></div>
+        <div><dt className="font-mono text-label-lg">liberty-consent</dt><dd>Recuerda si has permitido o rechazado los mapas y las estadísticas propias durante 180 días. Se crea al elegir una opción.</dd></div>
         <div><dt className="font-mono text-label-lg">__Host-liberty-member</dt><dd>Identifica la sesión del área privada durante un máximo de ocho horas. Se retira al cerrar sesión.</dd></div>
         <div><dt className="font-mono text-label-lg">__Host-liberty-member-activation</dt><dd>Vincula la activación con el navegador que pidió el código. Dura diez minutos como máximo.</dd></div>
       </dl>
+      <h2>Estadísticas propias (solo si las aceptas)</h2>
+      <p>Si activas las estadísticas, contamos por día las visitas, las páginas vistas y los clics en historias, Instagram, contacto o «Cómo llegar», junto con categorías generales como móvil u ordenador y si llegaste desde Instagram o Google. No guardamos tu dirección IP, tu navegador ni ningún identificador, no creamos perfiles y no enviamos estos datos a terceros. Solo se ven de forma agregada en el área privada. Puedes desactivarlas en cualquier momento en «Configurar cookies».</p>
       <h2>Seguridad de los formularios</h2>
       <p>Al enviar una consulta o iniciar sesión, Google reCAPTCHA puede establecer la cookie de seguridad <code>_GRECAPTCHA</code> en recaptcha.net para detectar automatismos. Su duración la determina Google. Consulta el <a tabIndex={0} href="/privacidad#recaptcha">uso de reCAPTCHA</a>.</p>
       <h2>Mapas opcionales</h2>

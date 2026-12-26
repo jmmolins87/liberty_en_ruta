@@ -25,7 +25,7 @@ export default async function Stories() {
   return stories.length ? (
     <StoryGallery stories={stories} />
   ) : (
-    <div className="py-section text-center">
+    <div data-reveal className="py-section text-center">
       <h1 className="font-headline text-headline-lg">Aún no hay historias publicadas</h1>
       <p className="mx-auto mt-3 max-w-prose text-body-lg text-on-surface-variant">
         Estamos preparando la primera parada. Vuelve pronto para leerla.

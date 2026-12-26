@@ -73,7 +73,7 @@ test("rechazar, permitir y retirar mapas controla las solicitudes y persiste al 
   await expect(page.getByText("Mapa externo desactivado")).toBeVisible();
   expect(requests).toBe(1);
   expect((await context.cookies()).find(c => c.name === "liberty-consent")).toMatchObject({
-    secure: true, sameSite: "Lax", value: "essential-v1",
+    secure: true, sameSite: "Lax", value: "v2-essential",
   });
 });
 

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import StoryCardCarousel from "@/components/StoryCardCarousel";
 import { typography } from "@/components/typography";
 import Photo from "@/components/Photo";
@@ -12,6 +13,8 @@ export default function ThumbnailStrip({ stories }: { stories: LandingStory[] })
           key={story.slug}
           href={`/historias/${story.slug}`}
           data-story-link={i}
+          data-reveal
+          style={{ "--reveal-delay": `${Math.min(i, 5) * 70}ms` } as CSSProperties}
           className="group snap-start focus-visible:-outline-offset-4 min-w-0 [overflow-wrap:anywhere] h-full text-left rounded-lg p-gutter-sm flex items-center gap-gutter-md bg-surface-container-lowest hover:bg-surface-container transition-colors duration-state-change ease-state-change border hover:border-primary border-outline-variant"
         >
           <span className="relative w-16 h-12 rounded overflow-hidden shrink-0">

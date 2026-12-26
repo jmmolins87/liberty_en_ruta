@@ -1,5 +1,5 @@
 import { typography } from "@/components/typography";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export default function Hero({ stats, snapshot }: { stats: ReactNode; snapshot: ReactNode }) {
   return (
@@ -57,7 +57,7 @@ export default function Hero({ stats, snapshot }: { stats: ReactNode; snapshot: 
         </div>
 
         {/* Featured Snapshot */}
-        <div data-reveal="fade1" className="lg:col-span-5">
+        <div data-reveal="zoom" style={{ "--reveal-delay": "120ms" } as CSSProperties} className="lg:col-span-5">
           {snapshot}
         </div>
 

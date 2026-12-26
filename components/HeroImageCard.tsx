@@ -3,7 +3,7 @@ import type { HeroImage } from "@/lib/hero";
 
 export default function HeroImageCard({ hero }: { hero: HeroImage }) {
   return (
-    <figure className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col items-center gap-gutter-md">
+    <figure data-parallax className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md flex flex-col items-center gap-gutter-md">
       <Photo
         src={hero.url}
         alt={hero.alt}
