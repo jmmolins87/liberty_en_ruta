@@ -38,13 +38,15 @@ test("rechazar, permitir y retirar mapas controla las solicitudes y persiste al 
   await page.goto("/historias/" + mapStory.slug);
   const notice = page.getByRole("complementary", { name: "Uso de cookies" });
   const settings = page.getByRole("dialog", { name: "Preferencias de cookies" });
-  const maps = settings.getByRole("checkbox");
+  const maps = settings.getByRole("checkbox", { name: "Mapas de OpenStreetMap" });
+  const analytics = settings.getByRole("checkbox", { name: "Estadísticas propias agregadas" });
   const save = settings.getByRole("button", { name: "Guardar preferencias" });
   const map = page.getByRole("link", { name: "Ver en el mapa" });
   await expect(notice).toBeVisible();
   expect((await context.cookies()).find(c => c.name === "liberty-consent")).toBeUndefined();
   await notice.getByRole("button", { name: "Configurar" }).click();
   await expect(maps).not.toBeChecked();
+  await expect(analytics).not.toBeChecked();
   await maps.press("Space");
   await page.keyboard.press("Escape");
   await expect(settings).toBeHidden();
@@ -73,7 +75,7 @@ test("rechazar, permitir y retirar mapas controla las solicitudes y persiste al 
   await expect(page.getByText("Mapa externo desactivado")).toBeVisible();
   expect(requests).toBe(1);
   expect((await context.cookies()).find(c => c.name === "liberty-consent")).toMatchObject({
-    secure: true, sameSite: "Lax", value: "essential-v1",
+    secure: true, sameSite: "Lax", value: "v2-essential",
   });
 });
 

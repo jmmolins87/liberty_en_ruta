@@ -358,7 +358,7 @@ test("el mapa móvil agrupa puntos GPS y manuales y requiere permiso antes de ca
     await expect(dialog.getByText("Mapa externo desactivado")).toBeVisible();
     expect(tiles).toBe(0);
     await dialog.getByRole("button", { name: "Configurar mapas y cookies" }).click();
-    await page.getByRole("checkbox").check();
+    await page.getByRole("checkbox", { name: "Mapas de OpenStreetMap" }).check();
     await page.getByRole("button", { name: "Guardar preferencias" }).click();
     await expect(dialog.getByRole("alert")).toContainText("No se pudo cargar el mapa");
     fail = false;

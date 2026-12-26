@@ -64,6 +64,7 @@ async function Landing() {
           <Carousel key={stories[0].slug} story={stories[0]} photos={data.latestPhotos}>
             <ThumbnailStrip stories={stories} />
             <Link
+              data-reveal="fade"
               tabIndex={0}
               href="/historias"
               className="self-center min-h-11 px-3 text-label-lg text-primary hover:underline underline-offset-4 flex flex-wrap items-center justify-center gap-2"

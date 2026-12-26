@@ -156,7 +156,7 @@ test("la demo permite recorrer el panel sin acceder a mensajes privados ni escri
     });
     const close = demo.getByRole("button", { name: "Volver al formulario" });
     const nav = demo.getByRole("navigation", { name: "Área de miembros" });
-    await expect(nav.getByRole("link")).toHaveText(["Editar historias", "Mensajes", "Ubicaciones", "Foto de portada"]);
+    await expect(nav.getByRole("link")).toHaveText(["Editar historias", "Mensajes", "Ubicaciones", "Foto de portada", "Estadísticas"]);
     const review = demo.getByRole("region", { name: "Novedades de Instagram" });
     await review.getByRole("button", { name: /Importar selección/ }).click();
     await expect(review).toContainText("La selección no se ha importado");
@@ -188,6 +188,9 @@ test("la demo permite recorrer el panel sin acceder a mensajes privados ni escri
     await rows.first().getByRole("textbox").press("Enter");
     await confirm.getByRole("button", { name: "Guardar cambios" }).click();
     await close.click();
+    await demo.goto("/admin/estadisticas");
+    await expect(demo.getByRole("heading", { name: "Estadísticas" })).toBeVisible();
+    await expect(demo.getByText(/Ejemplo de la demo: datos ficticios/)).toBeVisible();
     await demo.goto("/admin/ubicaciones");
     await demo.locator("summary").first().click();
     await demo.getByRole("button", { name: "Guardar ubicación" }).first().click();

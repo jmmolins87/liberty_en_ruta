@@ -22,8 +22,8 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
   }, [photos, total]);
 
   return (
-    <div ref={root} data-reveal="fade" className="flex flex-col gap-gutter-xl">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+    <div ref={root} className="flex flex-col gap-gutter-xl">
+      <div data-reveal className="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-sm">
           <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" {...typography("headline-lg")}>
             Última historia
@@ -42,6 +42,7 @@ export default function Carousel({ story, photos, children }: CarouselProps) {
         data-component-id="carousel-default"
         data-component-type="carousel"
         data-component-variant="default"
+        data-reveal="zoom"
         className="bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-lg"
       >
         <a
