@@ -195,7 +195,7 @@
    reduced-motion and no-JS visits stay fully visible. Variants:
    ""/up, down, left, right, zoom, fade; stagger via --reveal-delay. */
 @media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; scroll-padding-top: 5.5rem; }
+  html { scroll-behavior: smooth; }
   html.reveal-ready [data-reveal] {
     opacity: 0;
     transform: translateY(22px);
