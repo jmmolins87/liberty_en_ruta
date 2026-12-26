@@ -12,7 +12,7 @@ jobs:
       matrix:
         job: [lint, typecheck, unit, browser, accessibility]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v6
