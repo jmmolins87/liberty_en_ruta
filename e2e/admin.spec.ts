@@ -66,8 +66,7 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
   await page.getByLabel("Vincular los campos").uncheck();
   await page.getByLabel("Título").fill(title);
   await page.getByLabel("Historia", { exact: true }).fill("El viaje de ida y vuelta.");
-  await page.getByLabel("Lugar").fill("Cádiz");
-  await page.getByLabel("Provincia o región").fill("Andalucía");
+  await page.getByLabel("Ciudad o región").fill("Cádiz");
   await page.getByLabel("Fecha de inicio").fill("2010-01-01");
   await page.getByLabel("Fecha de fin").fill("2010-01-01");
   await page.getByLabel("Latitud").fill("36,5");
@@ -337,7 +336,7 @@ test("el mapa móvil agrupa puntos GPS y manuales y requiere permiso antes de ca
     { name: "Sendero.jpg", mimeType: "image/jpeg", buffer: geo },
     { name: "Castillo.jpg", mimeType: "image/jpeg", buffer: plain },
   ]);
-  await expect(page.getByLabel("Lugar")).toHaveValue("Orihuela del Tremedal");
+  await expect(page.getByLabel("Lugar (opcional)")).toHaveValue("Orihuela del Tremedal");
   await page.getByLabel("Vincular los campos").uncheck();
   await page.getByLabel("Título").fill(title);
   await page.getByLabel("Fecha de inicio").fill("2010-01-02");

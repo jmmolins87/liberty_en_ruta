@@ -40,14 +40,14 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
     { name: "IMG_001.jpg", mimeType: "image/jpeg", buffer: first },
     { name: "IMG_002.webp", mimeType: "image/webp", buffer: second },
   ]);
-  await expect(page.getByLabel("Lugar")).toHaveValue("Orihuela del Tremedal");
+  await expect(page.getByLabel("Lugar (opcional)")).toHaveValue("Orihuela del Tremedal");
   expect((await locationRequest).postData()).not.toContain("filename=");
   await page.getByLabel("Vincular los campos").uncheck();
   const fields = [
     ["Título", "Una parada en Orihuela del Tremedal", "Nuestro paseo"],
     ["Historia", "Paseo por el pinar\n\nLa vuelta al pueblo", "Mi relato"],
-    ["Lugar", "Orihuela del Tremedal", "Otro pueblo"],
-    ["Provincia o región", "Teruel", "Aragón"],
+    ["Lugar (opcional)", "Orihuela del Tremedal", "Otro pueblo"],
+    ["Ciudad o región", "Teruel", "Aragón"],
     ["Latitud (opcional)", "40.55", "40.6"],
     ["Longitud (opcional)", "-1.65", "-1.7"],
     ["Fecha de inicio", "2026-09-17", "2026-09-16"],
@@ -118,7 +118,7 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
   // A restored draft wins over fresh GPS suggestions (StoryFields), so the
   // place typed in the previous session is kept; text typed *while* the
   // lookup was pending (title, descriptions) is kept via edits/changes.
-  await expect(page.getByLabel("Lugar")).toHaveValue("Otro pueblo");
+  await expect(page.getByLabel("Lugar (opcional)")).toHaveValue("Otro pueblo");
   await expect(page.getByLabel("Título")).toHaveValue("Título escrito mientras se lee el GPS");
   await expect(page.getByLabel("Descripción de la foto 1")).toHaveValue("Texto propio");
   await expect(page.getByLabel("Descripción de la foto 2")).toHaveValue("Viaje de vuelta");
@@ -126,13 +126,13 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
   await picker.setInputFiles({ name: "IMG_777.png", mimeType: "image/png", buffer: plain });
   // No GPS in the plain photo: coordinates stay empty, and the restored
   // draft place is kept, so no "complete the place" warning is shown.
-  await expect(page.getByLabel("Lugar")).toHaveValue("Otro pueblo");
-  await expect(page.getByText("Completa el lugar y la provincia o región que falten.")).toHaveCount(0);
+  await expect(page.getByLabel("Lugar (opcional)")).toHaveValue("Otro pueblo");
+  await expect(page.getByText("Completa la ciudad o región que falte.")).toHaveCount(0);
   await expect(page.getByLabel("Latitud (opcional)")).toHaveValue("");
   await expect(page.getByLabel("Descripción de la foto 1")).not.toHaveValue("Texto propio");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   const title = page.getByLabel("Título");
-  const place = page.getByLabel("Lugar");
+  const place = page.getByLabel("Lugar (opcional)");
   const latitude = page.getByLabel("Latitud (opcional)", { exact: true });
   const longitude = page.getByLabel("Longitud (opcional)", { exact: true });
   const choices = page.getByRole("listbox", { name: /Coincidencias/ });
@@ -163,7 +163,7 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
   await longitude.fill("-2.43");
   await expect(choices).toBeVisible();
   await expect(place).toHaveValue("Orihuela del Tremedal");
-  await expect(page.getByLabel("Provincia o región")).toHaveValue("Teruel");
+  await expect(page.getByLabel("Ciudad o región")).toHaveValue("Orihuela del Tremedal");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   expect(submissions).toEqual([]);
 });

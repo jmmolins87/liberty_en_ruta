@@ -40,7 +40,7 @@ export default function LegalNotice() {
 
       <h2>Mapas y enlaces externos</h2>
       <p>Los mapas utilizan datos de <a tabIndex={0} href="https://www.openstreetmap.org/copyright" rel="noreferrer">© colaboradores de OpenStreetMap</a>.
-        Las sugerencias de localidades se basan en <a tabIndex={0} href="https://www.geonames.org/" rel="noreferrer">GeoNames</a>,
+        Las sugerencias de sitios utilizan el buscador Photon con datos de OpenStreetMap. Las sugerencias de localidades se basan en <a tabIndex={0} href="https://www.geonames.org/" rel="noreferrer">GeoNames</a>,
         con licencia <a tabIndex={0} href="https://creativecommons.org/licenses/by/4.0/deed.es" rel="noreferrer">CC BY 4.0</a>.</p>
       <p>Al visitar Instagram u otros sitios enlazados se aplican las condiciones de cada servicio. Puedes leer las historias sin activar los mapas.</p>
       <p>«Cómo llegar» abre en otra pestaña una página de esta web que solo entonces solicita tu ubicación para preparar la ruta; la historia que estás leyendo no la pide. Si das permiso, esa pestaña continúa a Google Maps, que recibe tu punto de partida y el destino. Si lo deniegas, esa pestaña te explicará cómo activarlo y reintentar. No guardamos tu ubicación.</p>

@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { sessionRole, sameOrigin, sessionCookie } from "@/lib/admin-auth";
 import { adminResponse, checkForm } from "@/lib/admin-response";
-import { nearbyPlace, placesByName, placesByRegion, placesNear } from "@/lib/photo-location";
+import { nearbyPlace, placesByCity, placesByCountry, placesNear, placesWithSites } from "@/lib/photo-location";
 
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return adminResponse(403, "Origen no permitido.");
@@ -17,8 +17,15 @@ export async function POST(request: NextRequest) {
   const query = form?.get("query");
   if (query != null) {
     if (typeof query !== "string" || query.trim().length < 2 || query.length > 120) return adminResponse(400, "Nombre no válido.");
-    const lookup = form?.get("field") === "region" ? placesByRegion : placesByName;
-    return NextResponse.json(lookup(query, offset), { headers });
+    const context = {
+      country: typeof form?.get("country") === "string" ? String(form.get("country")).slice(0, 120) : undefined,
+      city: typeof form?.get("city") === "string" ? String(form.get("city")).slice(0, 120) : undefined,
+    };
+    const field = form?.get("field");
+    const result = field === "country" ? placesByCountry(query, offset)
+      : field === "city" ? placesByCity(query, offset, context.country)
+      : await placesWithSites(query, offset, field === "region", context);
+    return NextResponse.json(result, { headers });
   }
   const value = (name: string) => String(form?.get(name) ?? "").trim().replace(",", ".");
   const latitude = value("latitude");
