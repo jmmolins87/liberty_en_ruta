@@ -75,3 +75,64 @@ it("busca también por provincia o región y devuelve coordenadas", async () => 
   expect(byRegion.options[0].latitude).toBeTruthy();
   expect(placesByName("Teruel").options.some(o => o.region === "Teruel")).toBe(true);
 });
+
+it("encuentra sitios dentro de una ciudad, como La Alhambra en Granada", async () => {
+  vi.stubEnv("PLACE_SEARCH_API_URL", "https://photon.example.test/api");
+  const fetchMock = vi.fn(async (input: string) => {
+    const url = new URL(input);
+    expect(url.searchParams.get("q")).toContain("Alhambra");
+    expect(url.searchParams.get("lang")).toBe("default");
+    return Response.json({ features: [
+      { geometry: { coordinates: [-118.12701, 34.09529] },
+        properties: { name: "Alhambra", city: "Alhambra", state: "California", country: "United States", countrycode: "US", osm_key: "place", osm_value: "city", type: "city" } },
+      { geometry: { coordinates: [-3.5881412, 37.1760783] },
+        properties: { name: "La Alhambra", city: "Granada", county: "Comarca de la Vega de Granada", state: "Andalucía", country: "España", countrycode: "ES", osm_key: "historic", osm_value: "castle", type: "house" } },
+      { geometry: { coordinates: [-3.6, 37.17] },
+        properties: { name: "Calle Alhambra", city: "Granada", countrycode: "ES", osm_key: "highway", osm_value: "residential", type: "street" } },
+    ] });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  try {
+    const { placesWithSites } = await import("@/lib/photo-location");
+    const byPlace = await placesWithSites("Alhambra");
+    expect(byPlace.options[0]).toEqual({
+      location: "La Alhambra", region: "Granada", country: "ES",
+      latitude: "37.17608", longitude: "-3.58814",
+    });
+    expect(byPlace.exact).toBe(0);
+    // From the region field the site is still on the first page, after the
+    // same-named towns the user saw (Ciudad Real, California, Arizona).
+    const byRegion = await placesWithSites("Alhambra", 0, true);
+    expect(byRegion.options.some(option => option.location === "La Alhambra" && option.region === "Granada")).toBe(true);
+    const withCity = await placesWithSites("Alhambra Granada");
+    expect(withCity.options[0].location).toBe("La Alhambra");
+    const inContext = await placesWithSites("Alhambra", 0, false, { country: "España", city: "Granada" });
+    expect(inContext.options[0].location).toBe("La Alhambra");
+    expect(inContext.options.some(option => option.region === "Ciudad Real")).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+
+it("si el buscador de sitios falla, sigue devolviendo las localidades locales", async () => {
+  vi.stubEnv("PLACE_SEARCH_API_URL", "https://photon-falla.example.test/api");
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("sin red"); }));
+  try {
+    const { placesWithSites } = await import("@/lib/photo-location");
+    const result = await placesWithSites("Alhambra");
+    expect(result.options.map(option => option.region)).toContain("Ciudad Real");
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+
+it("busca países y ciudades dentro del país elegido", async () => {
+  const { placesByCity, placesByCountry } = await import("@/lib/photo-location");
+  expect(placesByCountry("Espa").options[0]).toMatchObject({ location: "España", country: "ES" });
+  expect(placesByCountry("portu").options[0]).toMatchObject({ location: "Portugal", country: "PT" });
+  const granada = placesByCity("Granada", 0, "España");
+  expect(granada.options[0]).toMatchObject({ location: "Granada", region: "Granada", country: "ES" });
+  expect(placesByCity("Granada", 0, "Portugal").options.every(option => option.country === "PT")).toBe(true);
+});

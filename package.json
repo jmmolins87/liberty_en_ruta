@@ -28,6 +28,7 @@
     "cities.json": "1.1.67",
     "exifreader": "4.58.0",
     "leaflet": "1.9.4",
+    "leaflet-geosearch": "^5.5.0",
     "next": "16.5.3",
     "payload": "^3.97.0",
     "react": "19.3.1",
