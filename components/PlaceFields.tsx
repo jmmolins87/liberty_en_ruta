@@ -6,7 +6,7 @@ type Place = { location: string; region: string; latitude: string; longitude: st
 type Fields = Place & { title: string };
 type Option = Place & { country: string };
 type Results = { options: Option[]; total: number; exact: number };
-type Source = "title" | "location" | "point";
+type Source = "title" | "location" | "region" | "point";
 type Query = { source: Source; params: Record<string, string>; offset: number };
 
 const field = "block min-w-0 text-label-lg";
@@ -35,7 +35,7 @@ export default function PlaceFields({ defaults, editing = false, children }: {
   function apply(place: Option, source: Source, automatic = false) {
     if (source === "title") setCustomTitle(!linked);
     setChanges(previous => {
-      if (!linked && source !== "point") return { ...previous, [source]: place.location };
+      if (!linked && source !== "point") return { ...previous, [source]: source === "region" ? place.region || place.country : place.location };
       const next = { ...previous };
       if (source !== "point" || !linked) {
         next.latitude = place.latitude;
@@ -56,15 +56,16 @@ export default function PlaceFields({ defaults, editing = false, children }: {
     const controller = new AbortController();
     active.current = controller;
     const { signal } = controller;
+    setMessage("Buscando localidades…");
     const timer = window.setTimeout(async () => {
-      setMessage("Buscando localidades…");
       const form = new FormData();
       for (const [key, value] of Object.entries(query.params)) form.set(key, value);
       form.set("offset", String(query.offset));
       try {
+        const timeout = window.setTimeout(() => active.current?.abort(), 6000);
         const response = await fetch("/api/admin/photo-location", {
-          method: "POST", body: form, signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
-        });
+          method: "POST", body: form, signal,
+        }).finally(() => window.clearTimeout(timeout));
         if (!response.ok) throw new Error();
         const data: Results = await response.json();
         if (signal.aborted) return;
@@ -86,8 +87,8 @@ export default function PlaceFields({ defaults, editing = false, children }: {
     if (name === "title") setCustomTitle(Boolean(value.trim()));
     setChanges(previous => ({ ...previous, [name]: value }));
     stop();
-    if (name === "title" || name === "location") {
-      if (value.trim().length >= 2) search({ source: name, params: { query: value.trim() }, offset: 0 });
+    if (name === "title" || name === "location" || name === "region") {
+      if (value.trim().length >= 2) search({ source: name, params: { query: value.trim(), ...(name === "region" ? { field: "region" } : {}) }, offset: 0 });
     } else if (name === "latitude" || name === "longitude") {
       const point = { ...values, [name]: value };
       const latitude = point.latitude.trim().replace(",", ".");
@@ -104,18 +105,16 @@ export default function PlaceFields({ defaults, editing = false, children }: {
     const end = results.offset + results.options.length;
     return (
       <div className="grid min-w-0 gap-2 rounded-md bg-surface-container-low p-3">
-        <label className={field}>Coincidencias ({results.offset + 1}–{end} de {results.total})
-          <select className={input} value="" onChange={event => {
-            const place = results.options[Number(event.currentTarget.value)];
-            if (place) apply(place, source);
-            stop();
-          }}>
-            <option value="" disabled>Selecciona una localidad</option>
-            {results.options.map((place, i) => <option key={i} value={i}>
+        <p className={field} id={"place-options-" + source}>Coincidencias ({results.offset + 1}–{end} de {results.total}). Elige una para rellenar lugar, región y coordenadas:</p>
+        <ul role="listbox" aria-label="Coincidencias" className="grid max-h-72 gap-1 overflow-y-auto">
+          {results.options.map((place, i) => <li key={i}>
+            <button tabIndex={0} type="button" role="option" aria-selected="false"
+              className="w-full cursor-pointer rounded-md border border-outline bg-surface px-3 py-3 text-left text-base text-on-surface hover:bg-surface-container"
+              onClick={() => { apply(place, source); stop(); }}>
               {[place.location, place.region, place.country].filter(Boolean).join(" · ")} ({place.latitude}, {place.longitude})
-            </option>)}
-          </select>
-        </label>
+            </button>
+          </li>)}
+        </ul>
         {results.total > 20 && <div className="flex justify-between gap-3 text-label-lg text-primary">
           <button tabIndex={0} type="button" className="py-2 disabled:opacity-50" disabled={!results.offset}
             onClick={() => search({ source, params: results.params, offset: results.offset - 20 })}>Anteriores</button>
@@ -136,7 +135,7 @@ export default function PlaceFields({ defaults, editing = false, children }: {
           }} /> Vincular los campos
         </label>
         <p className="text-body-md text-on-surface-variant">
-          {linked ? "Busca por nombre o escribe ambas coordenadas. Se conserva el punto exacto y se sugiere la localidad más cercana."
+          {linked ? "Busca por nombre, provincia o región y elige de la lista, o escribe ambas coordenadas. Se conserva el punto exacto y se sugiere la localidad más cercana."
             : "Cada campo se edita por separado. Las sugerencias siguen disponibles."}
         </p>
       </div>
@@ -148,10 +147,11 @@ export default function PlaceFields({ defaults, editing = false, children }: {
           ? "Las fotos traen coordenadas en sus metadatos: el lugar se completará automáticamente si lo dejas vacío."
           : "Completa el lugar y la provincia o región que falten."}</p>}
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className={field}>Lugar<input name="location" value={values.location} onChange={change} className={input} required={!editing && !(defaults?.latitude && defaults?.longitude)} maxLength={120} /></label>
-        <label className={field}>Provincia o región<input name="region" value={values.region} onChange={change} className={input} required={!editing && !(defaults?.latitude && defaults?.longitude)} maxLength={120} /></label>
+        <label className={field}>Lugar<input autoComplete="off" placeholder="Escribe un lugar" name="location" value={values.location} onChange={change} className={input} required={!editing && !(defaults?.latitude && defaults?.longitude)} maxLength={120} /></label>
+        <label className={field}>Provincia o región<input name="region" value={values.region} onChange={change} className={input} autoComplete="off" placeholder="Escribe una provincia o región" required={!editing && !(defaults?.latitude && defaults?.longitude)} maxLength={120} /></label>
       </div>
       {options("location")}
+      {options("region")}
       <div className="grid gap-5 sm:grid-cols-2">
         <label className={field}>Latitud{hasTitle && " (opcional)"}<input name="latitude" value={values.latitude} onChange={change} className={input} inputMode="decimal" /></label>
         <label className={field}>Longitud{hasTitle && " (opcional)"}<input name="longitude" value={values.longitude} onChange={change} className={input} inputMode="decimal" /></label>

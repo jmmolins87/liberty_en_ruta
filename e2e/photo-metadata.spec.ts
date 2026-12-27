@@ -135,7 +135,7 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
   const place = page.getByLabel("Lugar");
   const latitude = page.getByLabel("Latitud (opcional)", { exact: true });
   const longitude = page.getByLabel("Longitud (opcional)", { exact: true });
-  const choices = page.getByRole("combobox", { name: /Coincidencias/ });
+  const choices = page.getByRole("listbox", { name: /Coincidencias/ });
   await title.fill("San");
   await expect(choices).toBeVisible();
   await page.getByRole("button", { name: "Siguientes" }).click();
@@ -155,7 +155,7 @@ test("seleccionar fotos prepara un borrador editable sin enviar imágenes", asyn
   await page.getByLabel("Vincular los campos").uncheck();
   await title.fill("Medinac");
   await expect(choices.getByRole("option", { name: /Medinaceli/ })).toHaveCount(1);
-  await choices.selectOption({ index: 1 });
+  await choices.getByRole("option", { name: /Medinaceli/ }).click();
   await expect(title).toHaveValue("Medinaceli");
   await expect(latitude).toHaveValue("40,551");
   await expect(place).toHaveValue("Orihuela del Tremedal");

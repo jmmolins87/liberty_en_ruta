@@ -136,17 +136,17 @@ it("marca truncado si la primera página sigue por encima del catálogo inicial"
     Date.parse("2026-12-23T00:00:00Z")).truncated).toBe(false);
 });
 
-it("cachea 60 segundos el 429 y también la respuesta correcta", async () => {
+it("prueba el host móvil si www da 429, cachea el fallo 5 minutos y la respuesta correcta 60 segundos", async () => {
   const now = Date.now();
   const blocked = vi.fn(async () => new Response("rate limited", { status: 429 }));
   await expect(fetchPublicProfile(now, blocked as typeof fetch)).rejects.toThrow(/429/);
   await expect(fetchPublicProfile(now + 30_000, blocked as typeof fetch)).rejects.toThrow(/429/);
-  expect(blocked).toHaveBeenCalledTimes(1);
+  expect(blocked).toHaveBeenCalledTimes(2);
 
   const ok = vi.fn(async () => Response.json(profile([post()])));
-  const payload = await fetchPublicProfile(now + 61_000, ok as typeof fetch);
+  const payload = await fetchPublicProfile(now + 301_000, ok as typeof fetch);
   expect(payload.data.user.username).toBe("liberty_en_ruta");
-  await fetchPublicProfile(now + 90_000, ok as typeof fetch);
+  await fetchPublicProfile(now + 330_000, ok as typeof fetch);
   expect(ok).toHaveBeenCalledTimes(1);
   const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
   expect(url).toContain("web_profile_info/?username=liberty_en_ruta");
@@ -179,4 +179,15 @@ it("resuelve la URL completa desde el embed y degrada a la original si falla", a
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("red"); }));
   await expect(uncroppedInstagramUrl(cropped, "DhQCTPSDlBe")).resolves.toBe(cropped);
   vi.unstubAllGlobals();
+});
+
+it("si www da 429 pero el host móvil responde, trae las historias", async () => {
+  const { resetPublicInstagramCache } = await import("@/lib/instagram-public");
+  resetPublicInstagramCache();
+  const impl = vi.fn(async (url: string) => url.startsWith("https://www.")
+    ? new Response("rate limited", { status: 429 })
+    : Response.json(profile([post()])));
+  const payload = await fetchPublicProfile(Date.now(), impl as unknown as typeof fetch);
+  expect(payload.data.user.username).toBe("liberty_en_ruta");
+  expect(impl).toHaveBeenCalledTimes(2);
 });

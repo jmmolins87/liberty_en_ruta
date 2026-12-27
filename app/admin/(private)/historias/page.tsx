@@ -72,7 +72,10 @@ export default async function Stories({ searchParams }: PageProps<"/admin/histor
           <div className="flex flex-wrap items-center justify-end">
             <Link tabIndex={0} href={"/admin/historias?editar=" + story.slug} prefetch={false}
               aria-label={"Editar historia " + story.title}
-              className="inline-flex min-h-11 items-center px-2 text-label-lg text-primary underline">Editar</Link>
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-2 text-label-lg text-primary underline">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 sm:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+              <span className="hidden sm:inline">Editar</span>
+            </Link>
             <DeleteStory slug={story.slug} title={story.title} version={storyVersion(story)}
               source={story.source} demo={demo} />
           </div>
