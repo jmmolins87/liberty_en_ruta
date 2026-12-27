@@ -132,7 +132,7 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
     const locationForm = page.locator("details[open]");
     await locationForm.getByLabel("Latitud").fill("36.55");
     await locationForm.getByRole("button", { name: "Guardar ubicación" }).click();
-    await expect(page.getByRole("status")).toContainText("Ubicación guardada");
+    await expect(page.getByRole("status").filter({ hasText: "Ubicación guardada" }).first()).toBeVisible();
     await page.goto(published);
     await expect(panel.getByRole("link", { name: /Ver en el mapa/ })).toHaveAttribute("href", /mlat=36\.55&mlon=-6\.25/);
     await page.setViewportSize({ width: 375, height: 812 });
@@ -159,7 +159,7 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
     await input.fill(await readFile(mail, "utf8"));
     await unlink(mail);
     await input.press("Enter");
-    await expect(page.getByRole("status")).toContainText("Cambios guardados");
+    await expect(page.getByRole("status").filter({ hasText: "Cambios guardados" }).first()).toBeVisible();
     await page.getByRole("link", { name: "Ver historia", exact: true }).click();
     await expect(photos).toHaveCount(13);
     await expect(photos.first()).toHaveAttribute("alt", "Viaje de vuelta");

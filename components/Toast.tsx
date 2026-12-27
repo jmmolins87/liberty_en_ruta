@@ -47,7 +47,7 @@ export function ToastViewport() {
 
   if (!toasts.length) return null;
   return (
-    <div className="fixed inset-x-4 bottom-4 z-[100] grid gap-2 sm:left-auto sm:max-w-md">
+    <div className="pointer-events-none fixed inset-x-4 bottom-4 z-[100] grid gap-2 sm:left-auto sm:max-w-md">
       {toasts.map(toast => (
         <div key={toast.id} data-toast={toast.tone}
           role={toast.tone === "danger" ? "alert" : "status"}
@@ -57,7 +57,7 @@ export function ToastViewport() {
             {toast.message}
           </p>
           <button type="button" aria-label="Cerrar aviso"
-            className="ml-auto min-h-8 min-w-8 shrink-0 rounded-full text-label-lg"
+            className="pointer-events-auto ml-auto min-h-8 min-w-8 shrink-0 rounded-full text-label-lg"
             onClick={() => setToasts(items => items.filter(item => item.id !== toast.id))}>
             ×
           </button>
