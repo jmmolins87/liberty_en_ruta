@@ -149,7 +149,11 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           } else if (data.importDisabled) {
             notify("warning", "La revisión de novedades de Instagram está desactivada.");
           } else if (data.publicCheckFailed) {
-            notify("warning", "No se pudo comprobar si hay publicaciones nuevas en Instagram. Puedes seguir utilizando el panel con normalidad.");
+            // Automatic entry checks stay inline; only a manual recheck
+            // earns the warning toast, so navigating the panel does not
+            // toast the same Instagram rate limit on every page.
+            const message = "No se pudo comprobar si hay publicaciones nuevas en Instagram. Puedes seguir utilizando el panel con normalidad.";
+            if (refresh > 0) notify("warning", message); else setNotice(message);
           } else {
             notify("warning", data.connectAvailable
               ? "Conecta @liberty_en_ruta para sincronizar siempre la web y Instagram."
@@ -175,6 +179,8 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           notify("success", "Instagram conectado. La sincronización quedará activa.");
         } else if (example && data.items.length) {
           notify("warning", "Modo demo: estas novedades son reales, pero no se importará nada.");
+        } else if (refresh > 0 && !data.items.length && !pending.length) {
+          notify("success", "Instagram comprobado: sin historias nuevas para importar ni historias web pendientes de Instagram.");
         } else {
           setNotice(data.items.length || pending.length
             ? "" : "Sin historias nuevas para importar ni historias web pendientes de Instagram.");

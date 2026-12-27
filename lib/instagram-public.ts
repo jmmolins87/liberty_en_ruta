@@ -22,8 +22,12 @@ export const instagramProfileUrl = "https://www.instagram.com/liberty_en_ruta/";
 const username = "liberty_en_ruta";
 // Public web-client app id, the same one instagram.com sends itself.
 const webAppId = "936619743392459";
-const endpoint =
-  "https://www.instagram.com/api/v1/users/web_profile_info/?username=" + username;
+const endpoints = [
+  "https://www.instagram.com/api/v1/users/web_profile_info/?username=" + username,
+  // Same public endpoint on the mobile host: its rate limit is separate,
+  // so a 429 from www does not always mean i is blocked too.
+  "https://i.instagram.com/api/v1/users/web_profile_info/?username=" + username,
+];
 // Keep in sync with the story photo limit in lib/stories.ts.
 const maxPhotos = 20;
 // Short cache, positive and negative: entering the panel (and the demo)
@@ -32,6 +36,7 @@ const maxPhotos = 20;
 // of on every reload. Per-instance only; serverless instances do not share
 // it, which is fine for a best-effort check.
 const cacheMs = 60_000;
+const negativeCacheMs = 5 * 60_000;
 const maxResponseBytes = 2_000_000;
 
 const shortcode = z.string().regex(/^[\w-]{5,30}$/);
@@ -180,7 +185,7 @@ export function resetPublicInstagramCache() {
   inFlight = null;
 }
 
-async function requestProfile(fetchImpl: typeof fetch) {
+async function requestEndpoint(fetchImpl: typeof fetch, endpoint: string) {
   let response: Response;
   try {
     response = await fetchImpl(endpoint, {
@@ -233,6 +238,21 @@ async function requestProfile(fetchImpl: typeof fetch) {
   return parsed.data;
 }
 
+async function requestProfile(fetchImpl: typeof fetch) {
+  let lastError: PublicInstagramError | null = null;
+  for (const endpoint of endpoints) {
+    try {
+      return await requestEndpoint(fetchImpl, endpoint);
+    } catch (error) {
+      lastError = error instanceof PublicInstagramError ? error : new PublicInstagramError();
+      // Only a rate limit is worth retrying on the other host; a login
+      // wall or a changed shape will fail there too.
+      if (lastError.status !== 429) throw lastError;
+    }
+  }
+  throw lastError ?? new PublicInstagramError();
+}
+
 /**
  * Fetches the public profile with the 60-second positive/negative cache and
  * in-flight deduplication. Throws PublicInstagramError on any block, limit
@@ -242,7 +262,7 @@ export async function fetchPublicProfile(
   now = Date.now(),
   fetchImpl: typeof fetch = fetch,
 ): Promise<PublicProfile> {
-  if (cache && now - cache.at < cacheMs) {
+  if (cache && now - cache.at < ("error" in cache ? negativeCacheMs : cacheMs)) {
     if ("error" in cache) throw cache.error;
     return cache.payload;
   }
