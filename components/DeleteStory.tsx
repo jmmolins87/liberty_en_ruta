@@ -76,8 +76,9 @@ export default function DeleteStory({ slug, title, version, source, demo }: Prop
       <button ref={trigger} tabIndex={0} type="button" aria-haspopup="dialog"
         aria-label={"Borrar historia " + title}
         onClick={() => { setAlsoInstagram(false); setOpen(true); }}
-        className="min-h-11 px-2 text-label-lg text-error underline">
-        Borrar
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-2 text-label-lg text-error underline">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 sm:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m1 0-1 14H8L7 6m4 4v6m4-6v6"/></svg>
+        <span className="hidden sm:inline">Borrar</span>
       </button>
       {open && (
         <dialog ref={dialog} aria-labelledby={"delete-title-" + slug}

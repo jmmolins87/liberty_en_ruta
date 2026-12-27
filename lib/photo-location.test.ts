@@ -66,3 +66,12 @@ it("busca por nombre sin tildes y pagina todas las coincidencias", async () => {
   expect(placesByName("san", page.total).options).toEqual([]);
   expect(placesNear(40.551, -1.65).options[0]).toEqual(point.options[0]);
 });
+
+it("busca también por provincia o región y devuelve coordenadas", async () => {
+  const { placesByName, placesByRegion } = await import("@/lib/photo-location");
+  const byRegion = placesByRegion("Granada");
+  expect(byRegion.total).toBeGreaterThan(0);
+  expect(byRegion.options[0]).toMatchObject({ region: "Granada", country: "ES" });
+  expect(byRegion.options[0].latitude).toBeTruthy();
+  expect(placesByName("Teruel").options.some(o => o.region === "Teruel")).toBe(true);
+});

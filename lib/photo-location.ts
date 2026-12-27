@@ -21,20 +21,34 @@ function normalize(name: string) {
 }
 
 let names: string[] | undefined;
-export function placesByName(name: string, offset = 0) {
+let regionLabels: string[] | undefined;
+function searchPlaces(name: string, offset: number, byRegion: boolean) {
   const query = normalize(name);
   if (query.length < 2) return { options: [], total: 0, exact: 0 };
   names ??= cities.map(city => normalize(city.name));
+  regionLabels ??= cities.map(city => normalize(describe(city).region));
   const exact: City[] = [];
   const prefixes: City[] = [];
   const others: City[] = [];
-  names.forEach((value, i) => {
-    if (value === query) exact.push(cities[i]);
-    else if (value.startsWith(query)) prefixes.push(cities[i]);
-    else if (value.includes(query)) others.push(cities[i]);
+  const regionMatches: City[] = [];
+  cities.forEach((city, i) => {
+    const value = byRegion ? regionLabels![i] : names![i];
+    const other = byRegion ? names![i] : regionLabels![i];
+    if (value === query) exact.push(city);
+    else if (value.startsWith(query)) prefixes.push(city);
+    else if (value.includes(query)) others.push(city);
+    else if (other.includes(query)) regionMatches.push(city);
   });
-  const matches = [...exact, ...prefixes, ...others];
-  return { options: matches.slice(offset, offset + 20).map(describe), total: matches.length, exact: exact.length };
+  const matches = [...exact, ...prefixes, ...others, ...regionMatches];
+  return { options: matches.slice(offset, offset + 20).map(describe), total: matches.length, exact: byRegion ? 0 : exact.length };
+}
+
+export function placesByName(name: string, offset = 0) {
+  return searchPlaces(name, offset, false);
+}
+
+export function placesByRegion(region: string, offset = 0) {
+  return searchPlaces(region, offset, true);
 }
 
 export function placesNear(latitude: number, longitude: number, offset = 0) {
