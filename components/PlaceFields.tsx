@@ -106,7 +106,7 @@ export default function PlaceFields({ defaults, editing = false, children }: {
     return (
       <div className="grid min-w-0 gap-2 rounded-md bg-surface-container-low p-3">
         <p className={field} id={"place-options-" + source}>Coincidencias ({results.offset + 1}–{end} de {results.total}). Elige una para rellenar lugar, región y coordenadas:</p>
-        <ul role="listbox" aria-labelledby={"place-options-" + source} className="grid max-h-72 gap-1 overflow-y-auto">
+        <ul role="listbox" aria-label="Coincidencias" className="grid max-h-72 gap-1 overflow-y-auto">
           {results.options.map((place, i) => <li key={i}>
             <button tabIndex={0} type="button" role="option" aria-selected="false"
               className="w-full cursor-pointer rounded-md border border-outline bg-surface px-3 py-3 text-left text-base text-on-surface hover:bg-surface-container"
