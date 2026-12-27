@@ -73,7 +73,7 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
   await page.getByLabel("Latitud").fill("36,5");
   await page.getByLabel("Longitud").fill("-6.25");
   // The coordinate suggestions insert a row above the submit button.
-  await expect(page.getByRole("combobox", { name: /Coincidencias/ })).toContainText("San Fernando");
+  await expect(page.getByRole("listbox", { name: /Coincidencias/ })).toContainText("San Fernando");
   await page.getByLabel("Fotos", { exact: true }).setInputFiles([
     { name: "ida.png", mimeType: "image/png", buffer },
     { name: "vuelta.png", mimeType: "image/png", buffer },
