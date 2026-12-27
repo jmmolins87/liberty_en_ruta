@@ -17,9 +17,14 @@ export function storyDate({ startDate, endDate, publishedAt }: Pick<Story, "star
   return formatDate(startDate || publishedAt);
 }
 
-export function formatCoordinates(point: GeoPoint | null) {
+export function formatCoordinates(point: GeoPoint | null | undefined) {
   if (!point) return undefined;
   const { latitude, longitude } = point;
+  // 0,0 is what cameras/apps write when there is no GPS fix; it is not a
+  // location in this diary and must read as "no constan", never as 0°.
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      Math.abs(latitude) > 90 || Math.abs(longitude) > 180 ||
+      (latitude === 0 && longitude === 0)) return undefined;
   return `${Math.abs(latitude).toFixed(4)}° ${latitude < 0 ? "S" : "N"} · ${Math.abs(longitude).toFixed(4)}° ${longitude < 0 ? "O" : "E"}`;
 }
 

@@ -7,9 +7,22 @@ import { z } from "zod";
 import { preparePhoto, type PhotoMetadata } from "@/lib/image";
 import { localData } from "@/lib/storage";
 
+export type HeroContent = {
+  title: string; intro: string; secondary: string;
+};
+
+export const defaultHeroContent: HeroContent = {
+  title: "Viajar sin prisas, despertar frente al horizonte",
+  intro: "En Liberty en ruta recorremos carreteras secundarias, acantilados atlánticos y valles de montaña a bordo de nuestra autocaravana. No buscamos coleccionar destinos, sino vivir cada parada con calma y guardar su luz en fotografías.",
+  secondary: "Descubre nuestra última salida en fotos y pulsa en una de ellas para leer la historia completa. Más abajo encontrarás todas las paradas del viaje.",
+};
+
 export type HeroImage = {
   url: string; alt: string; width: number; height: number;
   caption?: string; metadata?: PhotoMetadata;
+  // Editable cover text, stored with the hero record; defaults above.
+  content?: HeroContent;
+  coordinates?: { latitude: number; longitude: number } | null;
 };
 
 // Independent of the first story: this is only the initial hero until the
@@ -29,11 +42,20 @@ const record = z.object({
   url: z.string().min(1).max(500), alt: z.string().min(1).max(300),
   width: z.int().positive(), height: z.int().positive(),
   caption: z.string().max(300).optional(),
+  content: z.object({
+    title: z.string().min(1).max(160),
+    intro: z.string().min(1).max(1000),
+    secondary: z.string().max(1000),
+  }).optional(),
+  coordinates: z.object({
+    latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180),
+  }).nullable().optional(),
   metadata: z.object({
     format: z.string().max(20), sizeBytes: z.int().nonnegative(),
     capturedAt: z.string().max(40).optional(),
     cameraMake: z.string().max(200).optional(), cameraModel: z.string().max(200).optional(),
     exifAvailable: z.boolean(), gpsAvailable: z.boolean(),
+    location: z.string().max(120).optional(), region: z.string().max(120).optional(),
     origin: z.string().max(40).optional(), instagramId: z.string().max(64).optional(),
     instagramShortcode: z.string().max(64).optional(), caption: z.string().max(5000).optional(),
   }).optional(),
@@ -61,7 +83,8 @@ async function readRecord(): Promise<HeroImage | null> {
 }
 
 export async function getHeroImage(): Promise<HeroImage> {
-  return (await readRecord()) ?? defaultHero;
+  const hero = (await readRecord()) ?? defaultHero;
+  return { ...hero, content: hero.content ?? defaultHeroContent };
 }
 
 async function saveRecord(hero: HeroImage) {
@@ -79,9 +102,11 @@ async function saveRecord(hero: HeroImage) {
   return parsed;
 }
 
-/** Upload a new hero photo; metadata (EXIF/GPS/camera) is extracted automatically. */
-export async function saveHeroUpload(file: File, alt: string, caption?: string) {
-  const { data, width, height, metadata } = await preparePhoto(file);
+/** Upload a new hero photo; metadata (EXIF/GPS/camera/place) is extracted automatically. */
+export async function saveHeroUpload(
+  file: File, alt: string, caption?: string, content?: HeroContent,
+) {
+  const { data, width, height, metadata, point } = await preparePhoto(file);
   const key = "photos/" + randomUUID() + ".webp";
   let url = "/api/" + key;
   if (process.env.BLOB_READ_WRITE_TOKEN) {
@@ -94,10 +119,28 @@ export async function saveHeroUpload(file: File, alt: string, caption?: string) 
     await mkdir(dir, { recursive: true, mode: 0o700 });
     await writeFile(path.join(localData(), key), data, { flag: "wx" });
   }
-  return saveRecord({ url, alt, width, height, caption, metadata: { ...metadata, origin: "web" } });
+  const current = await getHeroImage().catch(() => defaultHero);
+  return saveRecord({
+    url, alt, width, height, caption,
+    content: content ?? current.content ?? defaultHeroContent,
+    coordinates: point ?? null,
+    metadata: { ...metadata, origin: "web" },
+  });
 }
 
 /** Select an existing published photo as hero, keeping its metadata. */
 export async function saveHeroSelection(hero: HeroImage) {
-  return saveRecord(hero);
+  const current = await getHeroImage().catch(() => defaultHero);
+  return saveRecord({ ...hero, content: hero.content ?? current.content ?? defaultHeroContent });
+}
+
+/** Change only the cover text (and caption/alt), keeping the current photo. */
+export async function saveHeroText(content: HeroContent, caption?: string, alt?: string) {
+  const current = await getHeroImage();
+  return saveRecord({
+    ...current,
+    content,
+    caption: caption === undefined ? current.caption : caption || undefined,
+    alt: alt?.trim() ? alt.trim().slice(0, 300) : current.alt,
+  });
 }

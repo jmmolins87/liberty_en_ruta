@@ -92,7 +92,7 @@ export default function Lightbox({ story, initialIndex, onDismiss }: Props) {
         <div className="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm">
           <p className="font-mono text-mono-sm text-primary">
             Parada {String(index + 1).padStart(2, "0")}
-            {coordinates && <span className="block sm:inline"> · {formatCoordinates(coordinates)}</span>}
+            {formatCoordinates(coordinates) && <span className="block sm:inline"> · {formatCoordinates(coordinates)}</span>}
           </p>
           <span className="ml-auto shrink-0 font-mono text-mono-sm tabular-nums text-primary">{index + 1} / {count}</span>
           <button tabIndex={0} type="button" className={styles.arrow} aria-label="Cerrar vista ampliada" onClick={close}>

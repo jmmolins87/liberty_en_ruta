@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readEdit } from "@/lib/admin-story";
 import publications from "@/content/instagram-stories.json";
-import { createStory, getStories, saveLocation, saveStoryEdit, storyVersion, type NewStory } from "@/lib/stories";
+import { createStory, deleteStory, getStories, saveLocation, saveStoryEdit, storyVersion, type NewStory } from "@/lib/stories";
 
 const blob = vi.hoisted(() => ({ put: vi.fn(), list: vi.fn(), del: vi.fn() }));
 vi.mock("@vercel/blob", () => blob);
@@ -229,4 +229,58 @@ it("una descarga fallida no devuelve un catálogo incompleto", async () => {
   blob.list.mockResolvedValueOnce({ blobs: [{ pathname: "stories/post.json", url: "https://example.test/post.json" }] });
   download.mockResolvedValueOnce(new Response(null, { status: 503 }));
   await expect(getStories()).rejects.toThrow("No se pudo leer la historia");
+});
+
+it("completa lugar y coordenadas desde el GPS de las fotos subidas en la web", async () => {
+  const gps = await sharp({ create: { width: 10, height: 10, channels: 3, background: "blue" } })
+    .withExif({ IFD3: {
+      GPSLatitudeRef: "N", GPSLatitude: "40/1 33/1 0/1",
+      GPSLongitudeRef: "W", GPSLongitude: "1/1 39/1 0/1",
+    } }).jpeg().toBuffer();
+  await createStory(
+    { ...story, slug: "con-gps", location: "", region: "", coordinates: null },
+    [{ file: new File([gps], "gps.jpg", { type: "image/jpeg" }), alt: "Pinar" }],
+  );
+  const [created] = await getStories();
+  expect(created).toMatchObject({
+    slug: "con-gps", location: "Orihuela del Tremedal", region: "Teruel",
+    coordinates: { latitude: 40.55, longitude: -1.65, source: "" },
+  });
+  expect(created.photos[0].metadata).toMatchObject({ origin: "web", gpsAvailable: true });
+});
+
+it("sin GPS ni lugar en metadatos no inventa la localización", async () => {
+  await expect(createStory({ ...story, slug: "sin-lugar", location: "", region: "" }, [photo]))
+    .rejects.toMatchObject({ status: 400 });
+  expect((await getStories()).some(item => item.slug === "sin-lugar")).toBe(false);
+});
+
+it("borra una historia web con sus fotos y no permite reutilizar su enlace", async () => {
+  await createStory(story, [photo]);
+  const [created] = await getStories();
+  const result = await deleteStory(story.slug, storyVersion(created));
+  expect(result).toEqual({ slug: story.slug, photosRemoved: 1, photosFailed: 0 });
+  expect((await getStories()).some(item => item.slug === story.slug)).toBe(false);
+  expect(await readdir(path.join(directory, "photos"))).toEqual([]);
+  await expect(deleteStory(story.slug)).rejects.toMatchObject({ status: 400 });
+  await expect(createStory(story, [photo])).rejects.toMatchObject({ status: 409 });
+});
+
+it("borra una historia del catálogo inicial sin tocar las demás ni la foto compartida", async () => {
+  const before = await getStories();
+  const target = before[0];
+  const result = await deleteStory(target.slug, storyVersion(target));
+  const after = await getStories();
+  expect(after).toHaveLength(before.length - 1);
+  expect(after.some(item => item.slug === target.slug)).toBe(false);
+  // Local test store: baseline Blob photos are not local files, so the
+  // deletion reports them as not removed instead of pretending.
+  expect(result.photosRemoved + result.photosFailed).toBeGreaterThan(0);
+});
+
+it("las coordenadas 0,0 guardadas se presentan como no constan", async () => {
+  await createStory({ ...story, slug: "cero-cero", coordinates: { latitude: 0, longitude: 0, source: "" } }, [photo]);
+  const [created] = await getStories();
+  expect(created.slug).toBe("cero-cero");
+  expect(created.coordinates).toBeNull();
 });

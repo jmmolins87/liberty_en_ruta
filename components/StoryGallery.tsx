@@ -113,8 +113,8 @@ function StoryHeader({ story }: { story: Story }) {
 
   const dateClass = place ? "w-full sm:w-auto" : "";
   return (
-    <header className="grid gap-gutter-md md:gap-gutter-lg lg:grid-cols-12 items-end mb-gutter-lg md:mb-gutter-xl">
-      <div data-reveal="left" className="flex flex-col gap-gutter-sm md:gap-gutter-md lg:col-span-8 [overflow-wrap:anywhere]">
+    <header className="grid gap-gutter-md md:gap-gutter-lg lg:grid-cols-12 items-start mb-gutter-lg md:mb-gutter-xl">
+      <div data-reveal="left" className="flex flex-col gap-gutter-sm md:gap-gutter-md lg:col-span-8 self-start [overflow-wrap:anywhere]">
         <p className="flex flex-wrap gap-gutter-sm items-center uppercase font-mono text-mono-sm text-primary">
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">&#xe87a;</span>
           {place && <span>{place}<span className="hidden sm:inline"> ·</span></span>}
@@ -125,7 +125,7 @@ function StoryHeader({ story }: { story: Story }) {
         <h1 className="font-headline text-display-lg-mobile md:text-display-lg text-balance">{story.title}</h1>
         {story.summary && <p className="text-body-lg text-on-surface-variant max-w-prose text-pretty whitespace-pre-line">{story.summary}</p>}
       </div>
-      <div data-reveal="right" style={{ "--reveal-delay": "100ms" } as CSSProperties} className="lg:col-span-4 bg-surface-container-low rounded-lg p-gutter-md border border-outline-variant">
+      <div data-reveal="right" style={{ "--reveal-delay": "100ms" } as CSSProperties} className="lg:col-span-4 self-start w-full bg-surface-container-low rounded-lg p-gutter-md border border-outline-variant">
         <dl className="flex flex-wrap gap-gutter-sm justify-between text-label-sm text-on-surface-variant">
           {point?.map((value, i) => (
             <div key={i}>
@@ -144,13 +144,13 @@ function StoryHeader({ story }: { story: Story }) {
           {!place && (
             <div>
               <dt>Localización</dt>
-              <dd className="mt-gutter-xs text-label-lg text-on-surface-variant">Sin localización en la publicación</dd>
+              <dd className="mt-gutter-xs text-label-lg text-on-surface-variant">No consta</dd>
             </div>
           )}
           {!point && (
             <div>
               <dt>Coordenadas</dt>
-              <dd className="mt-gutter-xs text-label-lg text-on-surface-variant">Sin coordenadas en la publicación</dd>
+              <dd className="mt-gutter-xs text-label-lg text-on-surface-variant">No constan</dd>
             </div>
           )}
           <div>
@@ -212,7 +212,7 @@ function Album({ story }: { story: Story }) {
               <span className="sr-only">Ampliar foto {index + 1} de {story.photos.length}. </span>
               <span className="flex flex-wrap justify-between gap-gutter-sm font-mono text-mono-sm text-primary">
                 <span>Parada {String(index + 1).padStart(2, "0")}</span>
-                {(photo.point || story.coordinates) && <span className="text-on-surface-variant">{formatCoordinates(photo.point ?? story.coordinates)}</span>}
+                {formatCoordinates(photo.point ?? story.coordinates) && <span className="text-on-surface-variant">{formatCoordinates(photo.point ?? story.coordinates)}</span>}
               </span>
               <span className="font-headline text-headline-md text-pretty [overflow-wrap:anywhere]">{photo.alt}</span>
               <span className="font-mono text-mono-sm text-on-surface-variant">

@@ -156,14 +156,14 @@ test("la demo permite recorrer el panel sin acceder a mensajes privados ni escri
     });
     const close = demo.getByRole("button", { name: "Volver al formulario" });
     const nav = demo.getByRole("navigation", { name: "Área de miembros" });
-    await expect(nav.getByRole("link")).toHaveText(["Editar historias", "Mensajes", "Ubicaciones", "Foto de portada", "Estadísticas"]);
+    await expect(nav.getByRole("link")).toHaveText(["Editar historias", "Mensajes", "Ubicaciones", "Contenido portada", "Estadísticas"]);
     const review = demo.getByRole("region", { name: "Novedades de Instagram" });
     await review.getByRole("button", { name: /Importar selección/ }).click();
     await expect(review).toContainText("La selección no se ha importado");
     await nav.getByRole("link", { name: "Editar historias" }).click();
     // The first story can be a single-photo greeting (Navidad); editing
     // rows needs the next album.
-    await demo.getByRole("main").getByRole("link", { name: /Editar$/ }).nth(1).click();
+    await demo.getByRole("main").getByRole("link", { name: /Editar historia/ }).nth(1).click();
     await expect(demo.getByRole("textbox", { name: "Título", exact: true })).toBeVisible();
     const rows = demo.getByRole("list", { name: "Orden de las fotos" }).getByRole("listitem");
     await expect(rows.nth(1)).toBeVisible();

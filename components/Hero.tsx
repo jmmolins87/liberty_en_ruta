@@ -1,7 +1,10 @@
 import { typography } from "@/components/typography";
+import { defaultHeroContent, type HeroContent } from "@/lib/hero";
 import type { CSSProperties, ReactNode } from "react";
 
-export default function Hero({ stats, snapshot }: { stats: ReactNode; snapshot: ReactNode }) {
+export default function Hero({ stats, snapshot, content = defaultHeroContent }: {
+  stats: ReactNode; snapshot: ReactNode; content?: HeroContent;
+}) {
   return (
     <section className="max-w-[1200px] mx-auto px-gutter-md md:px-page-margin pt-section pb-section lg:min-h-[calc(100svh-4.5rem)] lg:py-8 lg:flex lg:items-center">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center w-full">
@@ -19,7 +22,7 @@ export default function Hero({ stats, snapshot }: { stats: ReactNode; snapshot: 
             className="font-headline text-display-lg-mobile md:text-display-lg text-on-surface text-balance"
             {...typography("display-lg")}
           >
-            Viajar sin prisas, despertar frente al horizonte
+            {content.title}
           </h1>
 
           <div className="flex flex-col gap-gutter-md max-w-prose">
@@ -27,13 +30,13 @@ export default function Hero({ stats, snapshot }: { stats: ReactNode; snapshot: 
               className="font-body text-body-lg text-on-surface-variant text-pretty"
               {...typography("body-lg")}
             >
-              En <strong className="text-on-surface font-semibold">Liberty en ruta</strong> recorremos carreteras secundarias, acantilados atlánticos y valles de montaña a bordo de nuestra autocaravana. No buscamos coleccionar destinos, sino vivir cada parada con calma y guardar su luz en fotografías.
+              {content.intro}
             </p>
             <p
               className="font-body text-body-md text-on-surface-variant text-pretty"
               {...typography("body-md")}
             >
-              Descubre nuestra última salida en fotos y pulsa en una de ellas para leer la historia completa. Más abajo encontrarás todas las paradas del viaje.
+              {content.secondary}
             </p>
           </div>
 

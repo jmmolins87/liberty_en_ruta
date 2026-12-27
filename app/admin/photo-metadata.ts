@@ -60,7 +60,7 @@ function coordinates({ gps, xmp }: ExpandedTags): Point | undefined {
   const [lat, lon] = gps?.Latitude !== undefined && gps.Longitude !== undefined
     ? [gps.Latitude, gps.Longitude]
     : [decimal(text(xmp, "GPSLatitude")), decimal(text(xmp, "GPSLongitude"))];
-  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return;
+  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || (lat === 0 && lon === 0)) return;
   return { latitude: roundCoordinate(lat), longitude: roundCoordinate(lon) };
 }
 

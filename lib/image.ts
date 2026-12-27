@@ -16,6 +16,9 @@ export type PhotoMetadata = {
   format: string; sizeBytes: number; capturedAt?: string;
   cameraMake?: string; cameraModel?: string;
   exifAvailable: boolean; gpsAvailable: boolean;
+  // Place names exactly as the source metadata states them (XMP/IPTC);
+  // absent when the file does not carry them, never invented.
+  location?: string; region?: string;
   origin?: string; instagramId?: string; instagramShortcode?: string; caption?: string;
 };
 
@@ -43,7 +46,7 @@ async function extractMetadata(buffer: ArrayBuffer, format: string, sizeBytes: n
       expanded: true, async: true, decompress: { maxDecompressedSize: 1024 * 1024 },
       includeTags: { exif: true, gps: true, xmp: true, iptc: true, png: true },
     });
-    const { exif, gps, xmp } = tags;
+    const { exif, gps, xmp, iptc } = tags;
     metadata.cameraMake = tagText(exif, "Make");
     metadata.cameraModel = tagText(exif, "Model");
     const rawDate = tagText(exif, "DateTimeOriginal", "DateTimeDigitized", "DateTime") ||
@@ -51,8 +54,22 @@ async function extractMetadata(buffer: ArrayBuffer, format: string, sizeBytes: n
     const parts = rawDate?.match(/^((?:19|20)\d\d)[:\-](\d\d)[:\-](\d\d)[T ](\d\d):(\d\d):(\d\d)/);
     if (parts) metadata.capturedAt = `${parts[1]}-${parts[2]}-${parts[3]}T${parts[4]}:${parts[5]}:${parts[6]}`;
     metadata.exifAvailable = Boolean(exif && Object.keys(exif).length);
-    const lat = gps?.Latitude, lon = gps?.Longitude;
-    if (typeof lat === "number" && typeof lon === "number" && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+    metadata.location = tagText(xmp, "City", "Location", "Sublocation") ||
+      tagText(iptc, "City", "Sub-location");
+    metadata.region = tagText(xmp, "State", "Province") || tagText(iptc, "Province/State");
+    if (metadata.location) metadata.location = metadata.location.slice(0, 120);
+    if (metadata.region) metadata.region = metadata.region.slice(0, 120);
+    // EXIF GPS first, XMP GPS as the fallback the panel reader also uses.
+    const decimal = (value?: string) => {
+      const match = value?.match(/^(-?\d+(?:\.\d+)?)(?:,(\d+(?:\.\d+)?))?\s*([NSEW])?$/i);
+      if (!match || Number(match[2]) >= 60) return NaN;
+      const n = Number(match[1]) + Number(match[2] || 0) / 60;
+      return /[SW]/i.test(match[3] || "") ? -Math.abs(n) : n;
+    };
+    const lat = gps?.Latitude ?? decimal(tagText(xmp, "GPSLatitude"));
+    const lon = gps?.Longitude ?? decimal(tagText(xmp, "GPSLongitude"));
+    if (typeof lat === "number" && typeof lon === "number" && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 &&
+        !(lat === 0 && lon === 0)) {
       metadata.gpsAvailable = true;
       const round = (v: number) => Math.sign(v) * Math.round(Math.abs(v) * 1000 + 1e-9) / 1000;
       point = { latitude: round(lat), longitude: round(lon) };

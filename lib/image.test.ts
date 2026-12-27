@@ -54,3 +54,27 @@ it("extrae cámara, fecha de captura y GPS redondeado de los metadatos EXIF", as
   expect(result.point?.latitude).toBeCloseTo(40.553, 3);
   expect(result.point?.longitude).toBeCloseTo(-3.705, 3);
 });
+
+it("GPS 0,0 significa sin fijación: no constan coordenadas", async () => {
+  const zero = await sharp({ create: { width: 10, height: 10, channels: 3, background: "red" } })
+    .withExif({ IFD3: {
+      GPSLatitudeRef: "N", GPSLatitude: "0/1 0/1 0/1",
+      GPSLongitudeRef: "E", GPSLongitude: "0/1 0/1 0/1",
+    } }).jpeg().toBuffer();
+  const result = await preparePhoto(new File([zero], "cero.jpg", { type: "image/jpeg" }));
+  expect(result.point).toBeUndefined();
+  expect(result.metadata.gpsAvailable).toBe(false);
+});
+
+it("extrae lugar y región de XMP sin inventarlos si faltan", async () => {
+  const xmp = await sharp({ create: { width: 10, height: 10, channels: 3, background: "red" } })
+    .withXmp(`<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+      <rdf:Description xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+        photoshop:City="Málaga" photoshop:State="Andalucía" />
+    </rdf:RDF></x:xmpmeta>`).jpeg().toBuffer();
+  const result = await preparePhoto(new File([xmp], "xmp.jpg", { type: "image/jpeg" }));
+  expect(result.metadata).toMatchObject({ location: "Málaga", region: "Andalucía" });
+  const plain = await preparePhoto(new File([jpeg], "plana.jpg", { type: "image/jpeg" }));
+  expect(plain.metadata.location).toBeUndefined();
+  expect(plain.metadata.region).toBeUndefined();
+});

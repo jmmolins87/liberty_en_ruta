@@ -16,8 +16,10 @@ const point = z.object({ latitude: coordinate(90), longitude: coordinate(180) })
 const storyFields = z.object({
   title: text.max(120),
   summary: text.max(5000),
-  location: text.max(120),
-  region: text.max(120),
+  // May arrive empty when the photos carry GPS/place metadata; createStory
+  // completes them from that metadata or rejects with a clear message.
+  location: z.string().trim().max(120),
+  region: z.string().trim().max(120),
   startDate: date,
   endDate: date,
   coordinates: point.nullable(),
@@ -40,7 +42,10 @@ type GeoPoint = { latitude: number; longitude: number };
 // explicitly confirms exact publication with the gpsExact checkbox. This is
 // the server-side backstop for the rounding already applied to photo GPS.
 function rounded<T extends GeoPoint | null>(value: T, exact: boolean): T {
-  if (!value || exact) return value;
+  if (!value) return value;
+  // 0,0 means no GPS fix, not a place: store no coordinates instead.
+  if (value.latitude === 0 && value.longitude === 0) return null as T;
+  if (exact) return value;
   // Halves away from zero, matching roundCoordinate in photo-metadata,
   // including its epsilon for binary float error at exact halves.
   const round = (n: number) => Math.sign(n) * Math.round(Math.abs(n) * 1000 + 1e-9) / 1000;
@@ -95,12 +100,15 @@ export function readStory(form: FormData) {
     story: {
       ...fields,
       slug: `${prefix || "viaje"}-${suffix}`,
-      coordinates: coordinates && { ...rounded(coordinates, exact), source: "" as const },
+      coordinates: rounded(coordinates, exact) && { ...rounded(coordinates, exact)!, source: "" as const },
       ...(startDate && { startDate, endDate }),
       publishedAt: startDate ? new Date(startDate).toISOString() : new Date().toISOString(),
     },
     photos: photos.map((file, index) => ({
-      file, alt: descriptions[index], point: rounded(points[index] ?? null, exact) ?? undefined,
+      file, alt: descriptions[index],
+      // An explicitly empty photo point stays empty: the file GPS does
+      // not resurrect a location the member removed in the form.
+      point: points.length ? rounded(points[index] ?? null, exact) : undefined,
     })),
     idempotent: Boolean(clientKey),
   };

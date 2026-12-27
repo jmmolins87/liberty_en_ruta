@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import DeleteStory from "@/components/DeleteStory";
 import EditStory from "@/components/EditStory";
 import { storyDate } from "@/content/instagram";
 import { getStories, storyVersion } from "@/lib/stories";
@@ -24,6 +25,9 @@ export default async function Stories({ searchParams }: PageProps<"/admin/histor
     const version = storyVersion(selected);
     return <EditStory key={version} story={selected} version={version} />;
   }
+  const instagramLink = typeof params.instagram === "string" &&
+    /^https:\/\/(?:www\.)?instagram\.com\/(?:liberty_en_ruta\/?|p\/[\w-]+\/?)$/.test(params.instagram)
+    ? params.instagram : null;
   return (
     <section className="mt-6 grid gap-4">
       <h1 className="font-headline text-headline-lg">Editar historias</h1>
@@ -36,10 +40,20 @@ export default async function Stories({ searchParams }: PageProps<"/admin/histor
       {saved && <p role="status" className="rounded-lg bg-secondary-container p-4 text-on-secondary-container">
         Cambios guardados en «{saved.title}». <a tabIndex={0} className="underline" href={"/historias/" + saved.slug}>Ver historia</a>
       </p>}
+      {params.borrada && <div role="status" className="rounded-lg bg-secondary-container p-4 text-on-secondary-container">
+        <p>Historia «{params.borrada}» borrada de la web.</p>
+        {params.fotos && <p>No se pudieron retirar {params.fotos} foto(s) del almacenamiento; la historia ya no se muestra en la web.</p>}
+        {instagramLink && <p>
+          En Instagram no se ha borrado nada automáticamente:{" "}
+          <a tabIndex={0} className="underline" href={instagramLink} target="_blank" rel="noopener noreferrer">
+            ábrela en Instagram
+          </a>{" "}y bórrala a mano en la app si sigues queriendo hacerlo.
+        </p>}
+      </div>}
       {!stories.length && <p>Aún no hay historias publicadas.</p>}
       {stories.map(story => (
-        <Link tabIndex={0} key={story.slug} href={"/admin/historias?editar=" + story.slug} prefetch={false}
-          className="flex items-center gap-4 rounded-xl bg-surface-container-lowest border border-outline-variant p-4 hover:border-primary">
+        <article key={story.slug}
+          className="flex items-center gap-4 rounded-xl bg-surface-container-lowest border border-outline-variant p-4">
           <Image unoptimized src={story.photos[0].url} width={80} height={80} alt="" className="size-16 sm:size-20 shrink-0 rounded-lg object-contain bg-surface-container" />
           <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
             <h2 className="font-headline text-title-lg text-primary">{story.title}</h2>
@@ -48,8 +62,14 @@ export default async function Stories({ searchParams }: PageProps<"/admin/histor
               {story.photos.length > maxPhotos && ` · supera el máximo actual de ${maxPhotos}; habrá que quitar fotos para guardar cambios`}
             </p>
           </div>
-          <span className="text-label-lg text-primary underline">Editar</span>
-        </Link>
+          <div className="flex flex-wrap items-center justify-end">
+            <Link tabIndex={0} href={"/admin/historias?editar=" + story.slug} prefetch={false}
+              aria-label={"Editar historia " + story.title}
+              className="inline-flex min-h-11 items-center px-2 text-label-lg text-primary underline">Editar</Link>
+            <DeleteStory slug={story.slug} title={story.title} version={storyVersion(story)}
+              source={story.source} demo={demo} />
+          </div>
+        </article>
       ))}
     </section>
   );
