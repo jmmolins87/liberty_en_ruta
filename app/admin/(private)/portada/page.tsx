@@ -2,6 +2,7 @@ import Image from "next/image";
 import { defaultHeroContent, getHeroImage } from "@/lib/hero";
 import { getStories } from "@/lib/stories";
 import { requirePanelRole } from "../session";
+import { ToastOnMount } from "@/components/Toast";
 
 // Panel pages read the session/stories at request time: never prerender.
 export const instant = false;
@@ -12,7 +13,7 @@ const input = "rounded-md border border-outline bg-surface px-3 py-3 text-base f
 const button = "min-h-11 rounded-full bg-primary px-6 text-label-lg text-on-primary justify-self-start disabled:opacity-50";
 const formClass = "grid gap-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md mb-gutter-xl";
 
-export default async function PortadaPage({ searchParams }: { searchParams: Promise<{ guardado?: string }> }) {
+export default async function PortadaPage({ searchParams }: { searchParams: Promise<{ guardado?: string; error?: string }> }) {
   const [hero, stories, params, role] = await Promise.all([
     getHeroImage(), getStories().catch(() => []), searchParams, requirePanelRole(),
   ]);
@@ -34,6 +35,9 @@ export default async function PortadaPage({ searchParams }: { searchParams: Prom
       {demo && <p role="status" className="mb-gutter-md rounded-lg bg-secondary-container px-4 py-3 text-on-secondary-container">
         Modo demo: puedes ver el contenido de portada, pero los cambios no se guardan.
       </p>}
+      {params.guardado && <ToastOnMount tone="success" message="Contenido de portada guardado." />}
+      {params.error && <ToastOnMount tone="danger" message={params.error} />}
+      {params.error && <p role="alert" className="mb-gutter-md rounded-lg bg-error-container px-4 py-3 text-on-error-container">{params.error}</p>}
       {params.guardado && <p role="status" className="mb-gutter-md rounded-lg bg-secondary-container px-4 py-3 text-on-secondary-container">Contenido de portada guardado.</p>}
       <figure className="mb-gutter-xl rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
         <Image src={hero.url} alt={hero.alt} width={hero.width} height={hero.height} unoptimized

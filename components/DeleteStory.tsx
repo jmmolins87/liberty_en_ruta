@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { showToast } from "@/components/Toast";
 
 type Props = {
   slug: string;
@@ -41,6 +42,7 @@ export default function DeleteStory({ slug, title, version, source, demo }: Prop
     if (busy) return;
     if (demo) {
       setError("Modo demo. No se ha borrado nada.");
+      showToast("warning", "Modo demo. No se ha borrado nada.");
       return;
     }
     setBusy(true);
@@ -52,7 +54,9 @@ export default function DeleteStory({ slug, title, version, source, demo }: Prop
       const response = await fetch("/api/admin/stories/delete", { method: "POST", body });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(data.error || "No se ha podido borrar la historia. Inténtalo de nuevo.");
+        const message = data.error || "No se ha podido borrar la historia. Inténtalo de nuevo.";
+        setError(message);
+        showToast("danger", message);
         return;
       }
       const params = new URLSearchParams({ borrada: title });
@@ -61,6 +65,7 @@ export default function DeleteStory({ slug, title, version, source, demo }: Prop
       window.location.replace("/admin/historias?" + params);
     } catch {
       setError("Se perdió la conexión. Comprueba si la historia sigue en la lista antes de volver a borrarla.");
+      showToast("danger", "Se perdió la conexión. Comprueba si la historia sigue en la lista antes de volver a borrarla.");
     } finally {
       setBusy(false);
     }

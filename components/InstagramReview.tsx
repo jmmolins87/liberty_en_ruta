@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { showToast, type ToastTone } from "@/components/Toast";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useUploadApproval } from "@/components/UploadApproval";
@@ -33,6 +34,16 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(checkingNotice);
+  // Inline text stays for context; the toast carries the tone:
+  // success = done, warning = caution/partial/demo, danger = failed.
+  function notify(tone: ToastTone, message: string) {
+    setNotice(message);
+    showToast(tone, message);
+  }
+  function fail(message: string) {
+    setError(message);
+    showToast("danger", message);
+  }
   const [connectAvailable, setConnectAvailable] = useState(false);
   const [setupNeeded, setSetupNeeded] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
@@ -113,10 +124,10 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         if (controller.signal.aborted) return;
         if (!response.ok) {
           if (fallbackToExample()) {
-            return setNotice("Modo demo. No se pudo comprobar Instagram; se muestra un ejemplo.");
+            return notify("warning", "Modo demo. No se pudo comprobar Instagram; se muestra un ejemplo.");
           }
           setNotice("");
-          return setError(data.error || "No se pudo consultar Instagram. Puedes seguir utilizando el panel.");
+          return fail(data.error || "No se pudo consultar Instagram. Puedes seguir utilizando el panel.");
         }
         const pending = applyOutgoing(data);
         if (data.disabled) {
@@ -127,20 +138,20 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
             if (typeof data.profileUrl === "string") setProfileUrl(data.profileUrl);
           }
           if (fallbackToExample()) {
-            setNotice(data.publicCheckFailed
+            notify("warning", data.publicCheckFailed
               ? "Modo demo. Se muestra un ejemplo porque la comprobación pública no fue posible."
               : "Modo demo. Se muestra un ejemplo de novedades de Instagram.");
             return;
           }
           if (result === "error") {
             setNotice("");
-            setError("No se pudo conectar Instagram. Comprueba que autorizas @liberty_en_ruta e inténtalo de nuevo.");
+            fail("No se pudo conectar Instagram. Comprueba que autorizas @liberty_en_ruta e inténtalo de nuevo.");
           } else if (data.importDisabled) {
-            setNotice("La revisión de novedades de Instagram está desactivada.");
+            notify("warning", "La revisión de novedades de Instagram está desactivada.");
           } else if (data.publicCheckFailed) {
-            setNotice("No se pudo comprobar si hay publicaciones nuevas en Instagram. Puedes seguir utilizando el panel con normalidad.");
+            notify("warning", "No se pudo comprobar si hay publicaciones nuevas en Instagram. Puedes seguir utilizando el panel con normalidad.");
           } else {
-            setNotice(data.connectAvailable
+            notify("warning", data.connectAvailable
               ? "Conecta @liberty_en_ruta para sincronizar siempre la web y Instagram."
               : "Instagram todavía no está conectado. Puedes publicar en la web con normalidad y conectarlo más adelante si quieres.");
           }
@@ -160,18 +171,21 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         setConnectAvailable(Boolean(data.connectAvailable));
         setSetupNeeded(!data.connectAvailable);
         setSource(data.source === "public" ? "public" : "oauth");
-        setNotice(result === "connected"
-          ? "Instagram conectado. La sincronización quedará activa."
-          : example && data.items.length
-            ? "Modo demo: estas novedades son reales, pero no se importará nada."
-            : data.items.length || pending.length ? "" : "Sin historias nuevas para importar ni historias web pendientes de Instagram.");
+        if (result === "connected") {
+          notify("success", "Instagram conectado. La sincronización quedará activa.");
+        } else if (example && data.items.length) {
+          notify("warning", "Modo demo: estas novedades son reales, pero no se importará nada.");
+        } else {
+          setNotice(data.items.length || pending.length
+            ? "" : "Sin historias nuevas para importar ni historias web pendientes de Instagram.");
+        }
       } catch {
         if (!controller.signal.aborted) {
           if (fallbackToExample()) {
-            setNotice("Modo demo. No se pudo comprobar Instagram; se muestra un ejemplo.");
+            notify("warning", "Modo demo. No se pudo comprobar Instagram; se muestra un ejemplo.");
           } else {
             setNotice("");
-            setError("No se pudo consultar Instagram. Puedes seguir utilizando el panel.");
+            fail("No se pudo consultar Instagram. Puedes seguir utilizando el panel.");
           }
         }
       } finally {
@@ -192,7 +206,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
 
   async function confirm() {
     if (busy || publishing || !selected.length || !review) return;
-    if (example) return setNotice("Modo demo. La selección no se ha importado.");
+    if (example) return notify("warning", "Modo demo. La selección no se ha importado.");
     const body = new FormData();
     for (const key of selected) body.append("selection", key);
     busyRef.current = true;
@@ -201,17 +215,18 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
     try {
       const result = await approve("import", body);
       if (!result) return;
-      if ("error" in result) return setError(result.error);
+      if ("error" in result) return fail(result.error);
       const response = await fetch(endpoint, { method: "POST", body, headers: { "x-upload-approval": result.grant } });
       const data = await response.json();
-      if (!response.ok) return setError(data.error);
+      if (!response.ok) return fail(data.error);
       const saved: string[] = data.saved;
       setReview({ ...review, items: review.items.filter(item => !saved.includes(item.key)) });
       setSelected(selected.filter(key => !saved.includes(key)));
-      setNotice("Historias añadidas a la web: " + saved.length + " de " + selected.length + ".");
-      if (saved.length !== selected.length) setError("Algunas historias no se guardaron. Revisa las fotos y vuelve a comprobar las novedades.");
+      notify(saved.length === selected.length ? "success" : "warning",
+        "Historias añadidas a la web: " + saved.length + " de " + selected.length + ".");
+      if (saved.length !== selected.length) fail("Algunas historias no se guardaron. Revisa las fotos y vuelve a comprobar las novedades.");
     } catch {
-      setError("Se perdió la conexión. Comprueba las novedades antes de volver a importar.");
+      fail("Se perdió la conexión. Comprueba las novedades antes de volver a importar.");
     } finally {
       setBusy(false);
       finishBusy();
@@ -220,7 +235,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
 
   async function publishOutgoing() {
     if (busy || publishing || !outgoingSelected.length) return;
-    if (example) return setNotice("Modo demo. No se ha publicado nada en Instagram.");
+    if (example) return notify("warning", "Modo demo. No se ha publicado nada en Instagram.");
     const body = new FormData();
     for (const slug of outgoingSelected) body.append("publish", slug);
     busyRef.current = true;
@@ -230,7 +245,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
       const response = await fetch(endpoint, { method: "POST", body });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        return setError(data.error ||
+        return fail(data.error ||
           "No se pudo publicar en Instagram. No se ha dado por sincronizada ninguna historia; vuelve a comprobar la sincronización.");
       }
       const results: { slug: string; result: string }[] = Array.isArray(data.results) ? data.results : [];
@@ -241,18 +256,19 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
       setOutgoing(outgoing.filter(story => !done.includes(story.slug)));
       setOutgoingSelected(outgoingSelected.filter(slug => !done.includes(slug)));
       if (done.length) {
-        setNotice("Historias sincronizadas con Instagram: " + done.length +
+        notify(failures.length ? "warning" : "success",
+          "Historias sincronizadas con Instagram: " + done.length +
           " de " + outgoingSelected.length + ".");
       }
       if (failures.length) {
         const titles = new Map(outgoing.map(story => [story.slug, story.title]));
-        setError(failures.map(item =>
+        fail(failures.map(item =>
           "«" + (titles.get(item.slug) ?? item.slug) + "»: " +
           (publishFailure[item.result] ?? "Instagram no completó la publicación") + ".",
         ).join(" "));
       }
     } catch {
-      setError("Se perdió la conexión al publicar en Instagram. Comprueba @liberty_en_ruta antes de volver a intentarlo para evitar duplicados.");
+      fail("Se perdió la conexión al publicar en Instagram. Comprueba @liberty_en_ruta antes de volver a intentarlo para evitar duplicados.");
     } finally {
       setPublishing(false);
       finishBusy();

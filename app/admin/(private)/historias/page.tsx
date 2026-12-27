@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import DeleteStory from "@/components/DeleteStory";
 import EditStory from "@/components/EditStory";
+import { ToastOnMount } from "@/components/Toast";
 import { storyDate } from "@/content/instagram";
 import { getStories, storyVersion } from "@/lib/stories";
 import { requirePanelRole } from "../session";
@@ -37,9 +38,15 @@ export default async function Stories({ searchParams }: PageProps<"/admin/histor
         </p>
       )}
       {params.editar && <p role="alert" className="text-error">No se ha encontrado esa historia.</p>}
+      {saved && <ToastOnMount tone="success" message={"Cambios guardados en «" + saved.title + "»."} />}
       {saved && <p role="status" className="rounded-lg bg-secondary-container p-4 text-on-secondary-container">
         Cambios guardados en «{saved.title}». <a tabIndex={0} className="underline" href={"/historias/" + saved.slug}>Ver historia</a>
       </p>}
+      {params.borrada && <ToastOnMount tone="success" message={"Historia «" + params.borrada + "» borrada de la web."} />}
+      {params.borrada && params.fotos && <ToastOnMount tone="warning"
+        message={"No se pudieron retirar " + params.fotos + " foto(s) del almacenamiento; la historia ya no se muestra en la web."} />}
+      {params.borrada && instagramLink && <ToastOnMount tone="warning"
+        message="En Instagram no se ha borrado nada automáticamente: bórrala a mano en la app si sigues queriendo hacerlo." />}
       {params.borrada && <div role="status" className="rounded-lg bg-secondary-container p-4 text-on-secondary-container">
         <p>Historia «{params.borrada}» borrada de la web.</p>
         {params.fotos && <p>No se pudieron retirar {params.fotos} foto(s) del almacenamiento; la historia ya no se muestra en la web.</p>}
