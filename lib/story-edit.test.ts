@@ -1,4 +1,5 @@
 import { memberEmail } from "@/lib/admin-auth";
+import { contactEmail } from "@/lib/features";
 import { provision, testPassword } from "@/test-support/member";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
@@ -240,7 +241,7 @@ function stubMailbox(failFirst = false) {
   return { codes, recipients };
 }
 
-it("el código va al correo de activación si está configurado y si no al de recuperación", () => {
+it("el código de subida va solo a hola@libertyenruta.com", () => {
   vi.stubEnv("ADMIN_SITE_URL", origin);
   vi.stubEnv("ADMIN_MAIL_FROM", "sender@example.test");
   vi.stubEnv("RESEND_API_KEY", randomUUID());
@@ -248,7 +249,7 @@ it("el código va al correo de activación si está configurado y si no al de re
   expect(uploadMailConfig()?.email).toBe(memberEmail);
   vi.stubEnv("ADMIN_ACTIVATION_EMAIL", "miembro@example.test");
   expect(uploadMailConfig()?.email).toBe(memberEmail);
-  expect(uploadMailConfig()?.emails).toEqual([memberEmail, "miembro@example.test"]);
+  expect(uploadMailConfig()?.emails).toEqual([contactEmail]);
 });
 
 it("un envío fallido no inicia el enfriamiento y uno correcto sí", async () => {

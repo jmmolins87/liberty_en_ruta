@@ -4,6 +4,7 @@ import { sessionCookie } from "@/lib/admin-auth";
 import { adminMailConfig, sendAdminMail, type MailConfig } from "@/lib/admin-mail";
 import { adminResponse } from "@/lib/admin-response";
 import { readAuthRecord, writeAuthRecord } from "@/lib/auth-record";
+import { contactEmail } from "@/lib/features";
 import { uploadFingerprint, type UploadAction } from "@/lib/upload-fingerprint";
 
 type Approval = {
@@ -21,11 +22,13 @@ type Approval = {
 
 const actions: UploadAction[] = ["create", "edit", "import"];
 
-// The code goes to both the member mailbox and the configured activation
-// address (adminMailConfig carries both in `emails`), so the gift recipient
-// can publish without access to the shared mailbox.
+// Story-upload codes go only to the shared hola@ mailbox, which the owner
+// reads on phone and Mac. `email` stays the member address so session
+// binding and existing recovery links keep working; only the recipient
+// list for this mail changes.
 export function uploadMailConfig(): MailConfig | null {
-  return adminMailConfig();
+  const config = adminMailConfig();
+  return config ? { ...config, emails: [contactEmail] } : null;
 }
 
 function mac(...values: string[]) {

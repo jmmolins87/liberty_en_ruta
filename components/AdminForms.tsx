@@ -264,7 +264,7 @@ export function AdminEditor({ instagram, example }: { example?: InstagramPreview
               : "Solo se publicará en la web: Instagram no está conectado o la publicación está desactivada. Al entrar en la parte privada se te preguntará si quieres sincronizarla cuando esté conectado."}
           </p>
           <p className="text-body-md text-on-surface-variant">
-            El texto se guarda como borrador en este navegador mientras escribes. Antes de subir las fotos te enviaremos un código al correo de tu cuenta.
+            El texto se guarda como borrador en este navegador mientras escribes. Antes de subir las fotos te enviaremos un código a hola@libertyenruta.com.
           </p>
           <button tabIndex={0} disabled={reading} className={`${action} sm:justify-self-start`}>
             {reading ? "Leyendo fotos…" : editor.busy ? "Publicando…" : "Publicar historia"}
