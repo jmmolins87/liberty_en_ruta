@@ -1,20 +1,49 @@
 "use client";
 
 import Image from "next/image";
+import { showToast, type ToastTone } from "@/components/Toast";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useUploadApproval } from "@/components/UploadApproval";
 import type { InstagramPreview } from "@/lib/instagram-import";
+import type { OutgoingStory } from "@/lib/instagram-sync";
 
 type Review = { items: InstagramPreview[]; skipped: number; truncated: boolean };
 const endpoint = "/api/admin/instagram";
 const control = "min-h-11 px-2 py-2 text-label-lg text-primary underline disabled:opacity-50";
+const checkingNotice = "Revisando la sincronización con Instagram…";
+
+const publishFailure: Record<string, string> = {
+  failed: "no se pudo preparar la publicación en Instagram; sigue solo en la web",
+  unconfirmed: "Instagram no confirmó el resultado; comprueba @liberty_en_ruta antes de volver a publicarla para evitar duplicados",
+  "wrong-account": "la cuenta conectada no corresponde a @liberty_en_ruta; no se ha publicado nada",
+  disabled: "la publicación en Instagram está desactivada; no se ha publicado nada",
+};
 
 export default function InstagramReview({ example }: { example?: InstagramPreview }) {
+  const pathname = usePathname();
   const [review, setReview] = useState<Review | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  const [outgoing, setOutgoing] = useState<OutgoingStory[]>([]);
+  const [outgoingSelected, setOutgoingSelected] = useState<string[]>([]);
+  const [connected, setConnected] = useState(false);
+  const [destination, setDestination] = useState<"disabled" | "feed" | "stories">("disabled");
+  const [outgoingError, setOutgoingError] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("Buscando novedades en Instagram…");
+  const [notice, setNotice] = useState(checkingNotice);
+  // Inline text stays for context; the toast carries the tone:
+  // success = done, warning = caution/partial/demo, danger = failed.
+  function notify(tone: ToastTone, message: string) {
+    setNotice(message);
+    showToast(tone, message);
+  }
+  function fail(message: string) {
+    setError(message);
+    showToast("danger", message);
+  }
   const [connectAvailable, setConnectAvailable] = useState(false);
   const [setupNeeded, setSetupNeeded] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
@@ -24,6 +53,8 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [refresh, setRefresh] = useState(0);
   const [autoConnect, setAutoConnect] = useState(false);
   const connectLink = useRef<HTMLAnchorElement>(null);
+  const busyRef = useRef(false);
+  const recheckAfterBusy = useRef(false);
   const { approve, dialog } = useUploadApproval();
 
   // Accepted right after activating: follow the real connect link once it
@@ -33,17 +64,54 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
     if (autoConnect) connectLink.current?.click();
   }, [autoConnect, connectAvailable]);
 
+  // Publishing a web story in this same private page asks again right away.
   useEffect(() => {
+    const recheck = () => setRefresh(value => value + 1);
+    window.addEventListener("liberty-instagram-recheck", recheck);
+    return () => window.removeEventListener("liberty-instagram-recheck", recheck);
+  }, []);
+
+  // Every entry to a private page reviews synchronization in both
+  // directions: this component mounts on /admin and in the private layout,
+  // and the pathname dependency re-runs the check on each private route
+  // change instead of only the first time the panel is opened. Nothing is
+  // imported or published here; both directions ask first.
+  useEffect(() => {
+    if (busyRef.current) {
+      // Do not reset a selection mid-import/publish; review again as soon
+      // as the operation finishes.
+      recheckAfterBusy.current = true;
+      return;
+    }
     const controller = new AbortController();
     async function check() {
-      // Entering the membership panel (member or demo) checks Instagram
-      // every time, read-only in the demo. The example is only the fallback
-      // when the check cannot be completed.
+      setChecking(true);
+      setReview(null);
+      setSelected([]);
+      setOutgoing([]);
+      setOutgoingSelected([]);
+      setOutgoingError(false);
+      setPublicCheckFailed(false);
+      setSource(null);
+      setError("");
+      setNotice(checkingNotice);
+      // The example is only the demo fallback when the check cannot be
+      // completed; the demo check itself is read-only.
       const fallbackToExample = () => {
         if (!example) return false;
         setReview({ items: [example], skipped: 0, truncated: false });
         setSelected([example.key]);
         return true;
+      };
+      const applyOutgoing = (data: Record<string, unknown>) => {
+        const pending = Array.isArray(data.outgoing) ? data.outgoing as OutgoingStory[] : [];
+        setOutgoing(pending);
+        setOutgoingSelected(pending.slice(0, 3).map(story => story.slug));
+        setConnected(Boolean(data.connected));
+        setDestination(data.destination === "feed" || data.destination === "stories"
+          ? data.destination : "disabled");
+        setOutgoingError(Boolean(data.outgoingError));
+        return pending;
       };
       const result = new URLSearchParams(window.location.search).get("instagram");
       if (result === "connected" || result === "error") {
@@ -56,33 +124,34 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         if (controller.signal.aborted) return;
         if (!response.ok) {
           if (fallbackToExample()) {
-            return setNotice("Modo demo. No se pudo comprobar Instagram; se muestra un ejemplo.");
+            return notify("warning", "Modo demo. No se pudo comprobar Instagram; se muestra un ejemplo.");
           }
           setNotice("");
-          return setError(data.error || "No se pudo consultar Instagram.");
+          return fail(data.error || "No se pudo consultar Instagram. Puedes seguir utilizando el panel.");
         }
+        const pending = applyOutgoing(data);
         if (data.disabled) {
           setConnectAvailable(Boolean(data.connectAvailable));
-          setSetupNeeded(!data.connectAvailable && !data.importDisabled);
+          setSetupNeeded(!data.connectAvailable && (!data.importDisabled || pending.length > 0));
           if (data.publicCheckFailed) {
             setPublicCheckFailed(true);
             if (typeof data.profileUrl === "string") setProfileUrl(data.profileUrl);
           }
           if (fallbackToExample()) {
-            setNotice(data.publicCheckFailed
+            notify("warning", data.publicCheckFailed
               ? "Modo demo. Se muestra un ejemplo porque la comprobación pública no fue posible."
               : "Modo demo. Se muestra un ejemplo de novedades de Instagram.");
             return;
           }
           if (result === "error") {
             setNotice("");
-            setError("No se pudo conectar Instagram. Comprueba que autorizas @liberty_en_ruta e inténtalo de nuevo.");
+            fail("No se pudo conectar Instagram. Comprueba que autorizas @liberty_en_ruta e inténtalo de nuevo.");
           } else if (data.importDisabled) {
-            setNotice("La revisión de novedades de Instagram está desactivada.");
+            notify("warning", "La revisión de novedades de Instagram está desactivada.");
           } else if (data.publicCheckFailed) {
-            setNotice("No se pudo comprobar si hay publicaciones nuevas en Instagram. Puedes seguir utilizando el panel con normalidad.");
+            notify("warning", "No se pudo comprobar si hay publicaciones nuevas en Instagram. Puedes seguir utilizando el panel con normalidad.");
           } else {
-            setNotice(data.connectAvailable
+            notify("warning", data.connectAvailable
               ? "Conecta @liberty_en_ruta para sincronizar siempre la web y Instagram."
               : "Instagram todavía no está conectado. Puedes publicar en la web con normalidad y conectarlo más adelante si quieres.");
           }
@@ -102,67 +171,121 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         setConnectAvailable(Boolean(data.connectAvailable));
         setSetupNeeded(!data.connectAvailable);
         setSource(data.source === "public" ? "public" : "oauth");
-        setNotice(result === "connected"
-          ? "Instagram conectado. La sincronización quedará activa."
-          : example && data.items.length
-            ? "Modo demo: estas novedades son reales, pero no se importará nada."
-            : data.items.length ? "" : "Sin historias nuevas para importar.");
+        if (result === "connected") {
+          notify("success", "Instagram conectado. La sincronización quedará activa.");
+        } else if (example && data.items.length) {
+          notify("warning", "Modo demo: estas novedades son reales, pero no se importará nada.");
+        } else {
+          setNotice(data.items.length || pending.length
+            ? "" : "Sin historias nuevas para importar ni historias web pendientes de Instagram.");
+        }
       } catch {
         if (!controller.signal.aborted) {
           if (fallbackToExample()) {
-            setNotice("Modo demo. No se pudo comprobar Instagram; se muestra un ejemplo.");
+            notify("warning", "Modo demo. No se pudo comprobar Instagram; se muestra un ejemplo.");
           } else {
             setNotice("");
-            setError("No se pudo consultar Instagram. Puedes seguir utilizando el panel.");
+            fail("No se pudo consultar Instagram. Puedes seguir utilizando el panel.");
           }
         }
+      } finally {
+        if (!controller.signal.aborted) setChecking(false);
       }
     }
     void check();
     return () => controller.abort();
-  }, [refresh, example]);
+  }, [refresh, example, pathname]);
+
+  function finishBusy() {
+    busyRef.current = false;
+    if (recheckAfterBusy.current) {
+      recheckAfterBusy.current = false;
+      setRefresh(value => value + 1);
+    }
+  }
 
   async function confirm() {
-    if (busy || !selected.length || !review) return;
-    if (example) return setNotice("Modo demo. La selección no se ha importado.");
+    if (busy || publishing || !selected.length || !review) return;
+    if (example) return notify("warning", "Modo demo. La selección no se ha importado.");
     const body = new FormData();
     for (const key of selected) body.append("selection", key);
+    busyRef.current = true;
     setBusy(true);
     setError("");
     try {
       const result = await approve("import", body);
       if (!result) return;
-      if ("error" in result) return setError(result.error);
+      if ("error" in result) return fail(result.error);
       const response = await fetch(endpoint, { method: "POST", body, headers: { "x-upload-approval": result.grant } });
       const data = await response.json();
-      if (!response.ok) return setError(data.error);
+      if (!response.ok) return fail(data.error);
       const saved: string[] = data.saved;
       setReview({ ...review, items: review.items.filter(item => !saved.includes(item.key)) });
       setSelected(selected.filter(key => !saved.includes(key)));
-      setNotice("Historias añadidas a la web: " + saved.length + " de " + selected.length + ".");
-      if (saved.length !== selected.length) setError("Algunas historias no se guardaron. Revisa las fotos y vuelve a comprobar las novedades.");
+      notify(saved.length === selected.length ? "success" : "warning",
+        "Historias añadidas a la web: " + saved.length + " de " + selected.length + ".");
+      if (saved.length !== selected.length) fail("Algunas historias no se guardaron. Revisa las fotos y vuelve a comprobar las novedades.");
     } catch {
-      setError("Se perdió la conexión. Comprueba las novedades antes de volver a importar.");
+      fail("Se perdió la conexión. Comprueba las novedades antes de volver a importar.");
     } finally {
       setBusy(false);
+      finishBusy();
     }
   }
 
+  async function publishOutgoing() {
+    if (busy || publishing || !outgoingSelected.length) return;
+    if (example) return notify("warning", "Modo demo. No se ha publicado nada en Instagram.");
+    const body = new FormData();
+    for (const slug of outgoingSelected) body.append("publish", slug);
+    busyRef.current = true;
+    setPublishing(true);
+    setError("");
+    try {
+      const response = await fetch(endpoint, { method: "POST", body });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return fail(data.error ||
+          "No se pudo publicar en Instagram. No se ha dado por sincronizada ninguna historia; vuelve a comprobar la sincronización.");
+      }
+      const results: { slug: string; result: string }[] = Array.isArray(data.results) ? data.results : [];
+      const done = results
+        .filter(item => ["stories", "published", "already-synced"].includes(item.result))
+        .map(item => item.slug);
+      const failures = results.filter(item => !done.includes(item.slug));
+      setOutgoing(outgoing.filter(story => !done.includes(story.slug)));
+      setOutgoingSelected(outgoingSelected.filter(slug => !done.includes(slug)));
+      if (done.length) {
+        notify(failures.length ? "warning" : "success",
+          "Historias sincronizadas con Instagram: " + done.length +
+          " de " + outgoingSelected.length + ".");
+      }
+      if (failures.length) {
+        const titles = new Map(outgoing.map(story => [story.slug, story.title]));
+        fail(failures.map(item =>
+          "«" + (titles.get(item.slug) ?? item.slug) + "»: " +
+          (publishFailure[item.result] ?? "Instagram no completó la publicación") + ".",
+        ).join(" "));
+      }
+    } catch {
+      fail("Se perdió la conexión al publicar en Instagram. Comprueba @liberty_en_ruta antes de volver a intentarlo para evitar duplicados.");
+    } finally {
+      setPublishing(false);
+      finishBusy();
+    }
+  }
+
+  const canPublish = connected && destination !== "disabled";
+
   return (
-    <section aria-label="Novedades de Instagram" className="mb-6 grid gap-3 rounded-xl bg-surface-container-low p-4 text-body-md">
+    <section aria-label="Novedades de Instagram" aria-busy={checking}
+      className="mb-6 grid gap-3 rounded-xl bg-surface-container-low p-4 text-body-md">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-headline text-title-lg">@liberty_en_ruta</h2>
-        {(review || error || setupNeeded || publicCheckFailed) && <button tabIndex={0} type="button" className={control} disabled={busy} onClick={() => {
-          setReview(null);
-          setSelected([]);
-          setSetupNeeded(false);
-          setShowSetup(false);
-          setPublicCheckFailed(false);
-          setSource(null);
-          setError("");
-          setNotice("Buscando novedades en Instagram…");
-          setRefresh(value => value + 1);
-        }}>Comprobar de nuevo</button>}
+        <button tabIndex={0} type="button" className={control}
+          disabled={busy || publishing || checking} onClick={() => setRefresh(value => value + 1)}>
+          {checking ? "Revisando…" : "Comprobar de nuevo"}
+        </button>
       </div>
       {notice && <p aria-live="polite">{notice}</p>}
       {publicCheckFailed && (
@@ -174,6 +297,13 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
             @liberty_en_ruta en Instagram
           </a>{" "}
           y volver a comprobarlo en unos minutos.
+        </p>
+      )}
+      {outgoingError && (
+        <p role="alert" className="text-error">
+          No se pudo revisar qué historias de la web faltan en Instagram, así que no se
+          ofrecerá publicar ninguna en esta visita. Puedes seguir utilizando el panel y
+          volver a comprobar la sincronización.
         </p>
       )}
       {connectAvailable && !example && (!review || source === "public") && (
@@ -238,7 +368,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           {review.items.map(item => (
             <label key={item.key} className="flex items-start gap-3 rounded-md bg-surface-container-lowest p-3">
               <input tabIndex={0} type="checkbox" className="mt-1 size-5 shrink-0 accent-primary" checked={selected.includes(item.key)}
-                disabled={busy || (selected.length >= 10 && !selected.includes(item.key))}
+                disabled={busy || publishing || (selected.length >= 10 && !selected.includes(item.key))}
                 onChange={event => setSelected(event.target.checked ? [...selected, item.key] : selected.filter(key => key !== item.key))} />
               <span className="grid min-w-0 flex-1 gap-2 [overflow-wrap:anywhere]">
                 <span className="text-label-lg">{item.kind} · {item.publishedAt.slice(0, 10)} · {item.images.length} {item.images.length === 1 ? "foto" : "fotos"}</span>
@@ -253,15 +383,67 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           ))}
         </div>
         <div className="flex flex-wrap gap-3">
-          <button tabIndex={0} type="button" onClick={confirm} disabled={!selected.length || busy}
+          <button tabIndex={0} type="button" onClick={confirm} disabled={!selected.length || busy || publishing}
             className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary disabled:opacity-50">
             {busy ? "Esperando confirmación…" : "Importar selección (" + selected.length + ")"}
           </button>
-          <button tabIndex={0} type="button" className={control} disabled={busy} onClick={() => {
+          <button tabIndex={0} type="button" className={control} disabled={busy || publishing} onClick={() => {
             setReview({ ...review, items: [] });
             setError("");
             setNotice("No se ha importado nada de esta selección.");
           }}>Ahora no</button>
+        </div>
+      </>}
+      {outgoing.length > 0 && <>
+        <p>
+          Hay contenido en la web que no está en Instagram.{" "}
+          {example
+            ? "Modo demo: se muestra la pregunta, pero no se publicará nada en Instagram."
+            : canPublish
+            ? "¿Quieres publicarlas en @liberty_en_ruta" +
+              (destination === "stories" ? " como Stories" : " en el feed") +
+              "? Solo se publicarán las que selecciones y confirmes."
+            : connected
+              ? "La publicación en Instagram está desactivada en la configuración, así que de momento seguirán solo en la web. Puedes seguir utilizando el panel con normalidad."
+              : "Para publicarlas en Instagram primero hay que conectar @liberty_en_ruta" +
+                (connectAvailable ? " con el botón de arriba." : " (configuración única de Meta y Vercel, en los pasos de arriba).") +
+                " Mientras tanto seguirán solo en la web y puedes seguir utilizando el panel con normalidad."}
+        </p>
+        <p>Puedes elegir hasta tres por envío.</p>
+        <div className="grid min-w-0 gap-3 max-h-[50dvh] overflow-y-auto p-1">
+          {outgoing.map(story => (
+            <label key={story.slug} className="flex items-start gap-3 rounded-md bg-surface-container-lowest p-3">
+              <input tabIndex={0} type="checkbox" className="mt-1 size-5 shrink-0 accent-primary"
+                checked={outgoingSelected.includes(story.slug)}
+                disabled={busy || publishing || (outgoingSelected.length >= 3 && !outgoingSelected.includes(story.slug))}
+                onChange={event => setOutgoingSelected(event.target.checked
+                  ? [...outgoingSelected, story.slug]
+                  : outgoingSelected.filter(slug => slug !== story.slug))} />
+              <span className="grid min-w-0 flex-1 gap-2 [overflow-wrap:anywhere]">
+                <span className="text-label-lg">{story.kind === "portada" ? "Foto de portada subida en la web" : "Historia web"} · {story.publishedAt.slice(0, 10)} · {story.photoCount} {story.photoCount === 1 ? "foto" : "fotos"}</span>
+                <strong>{story.title}</strong>
+                {story.image && <span className="flex flex-wrap gap-2">
+                  <Image src={story.image} width={100} height={120} unoptimized
+                    alt={"Foto de " + story.title} className="rounded-md object-contain bg-surface-container" />
+                </span>}
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {canPublish && (
+            <button tabIndex={0} type="button" onClick={publishOutgoing}
+              disabled={!outgoingSelected.length || busy || publishing}
+              className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary disabled:opacity-50">
+              {publishing ? "Publicando en Instagram…" : "Publicar en Instagram (" + outgoingSelected.length + ")"}
+            </button>
+          )}
+          <button tabIndex={0} type="button" className={control} disabled={busy || publishing} onClick={() => {
+            setOutgoing([]);
+            setOutgoingSelected([]);
+            setError("");
+            setNotice("No se ha publicado nada en Instagram. Se volverá a revisar al entrar en la parte privada.");
+          }}>Dejarlo para luego</button>
         </div>
       </>}
       {error && <p role="alert" className="text-error">{error}</p>}

@@ -6,13 +6,16 @@ import { connection } from "next/server";
 import { z } from "zod";
 import publications from "@/content/instagram-stories.json";
 import { localData } from "@/lib/storage";
+import { nearbyPlace } from "@/lib/photo-location";
 import type { StoryEdit } from "@/lib/admin-story";
 import { preparePhoto, type PhotoMetadata } from "@/lib/image";
 
 type Publication = (typeof publications)[number];
 export type GeoPoint = { latitude: number; longitude: number };
 type Photo = Omit<Publication["photos"][number], "metadata"> & { point?: GeoPoint; metadata?: PhotoMetadata };
-type Upload = { file: File; alt: string; point?: GeoPoint; origin?: string; instagramId?: string; instagramShortcode?: string; caption?: string };
+// point: null means the member explicitly removed the photo point, so the
+// file GPS must not resurrect it; undefined lets the GPS fill it in.
+type Upload = { file: File; alt: string; point?: GeoPoint | null; origin?: string; instagramId?: string; instagramShortcode?: string; caption?: string };
 export type Story = Omit<Publication, "location" | "region" | "coordinates" | "photos"> & {
   location: string | null;
   region: string | null;
@@ -50,6 +53,7 @@ const record = z.object({
       capturedAt: z.string().max(40).optional(),
       cameraMake: text.max(200).optional(), cameraModel: text.max(200).optional(),
       exifAvailable: z.boolean(), gpsAvailable: z.boolean(),
+      location: text.max(120).optional(), region: text.max(120).optional(),
       origin: text.max(40).optional(), instagramId: text.max(64).optional(),
       instagramShortcode: text.max(64).optional(), caption: text.max(5000).optional(),
     }).optional(),
@@ -59,7 +63,10 @@ const record = z.object({
 const instagramRecord = record.extend({
   slug: z.string().regex(/^instagram-\d+-[a-f0-9]{8}$/),
   source: z.union([z.literal(""), z.string().regex(/^https:\/\/www\.instagram\.com\/p\/[\w-]+\/$/)]),
-  location: z.null(), region: z.null(), coordinates: z.null(),
+  // Null until the imported photos' own metadata (GPS/XMP/IPTC) proves a
+  // place; createStory fills these from that metadata, never by guessing.
+  location: text.max(120).nullable(), region: text.max(120).nullable(),
+  coordinates: point.extend({ source: z.literal("") }).nullable(),
 });
 type InstagramStory = Omit<z.infer<typeof instagramRecord>, "photos">;
 
@@ -83,7 +90,10 @@ const edit = revision.extend({
 function ordered({ startDate, endDate }: { startDate?: string; endDate?: string }) {
   return !startDate && !endDate || Boolean(startDate && endDate && startDate <= endDate);
 }
-const stored = z.union([record.refine(ordered), instagramRecord, edit.refine(ordered), revision.strict()]);
+const tombstone = z.object({
+  kind: z.literal("deleted"), slug, deletedAt: z.iso.datetime(),
+});
+const stored = z.union([record.refine(ordered), instagramRecord, edit.refine(ordered), revision.strict(), tombstone]);
 type Revision = z.infer<typeof revision> | z.infer<typeof edit>;
 type AddedEntry = { name: string; url?: string; entry: z.infer<typeof stored> };
 
@@ -153,8 +163,10 @@ export async function getStories(): Promise<Story[]> {
   const added = (await addedEntries()).map(({ entry }) => entry);
   const stories: Story[] = [...publications];
   const changes: Revision[] = [];
+  const deleted = new Set<string>();
   for (const entry of added) {
-    if ("photos" in entry) stories.push(entry);
+    if ("kind" in entry && entry.kind === "deleted") deleted.add(entry.slug);
+    else if ("photos" in entry) stories.push(entry);
     else changes.push(entry);
   }
   const catalog = new Map(stories.map(story => [story.slug, story]));
@@ -171,8 +183,22 @@ export async function getStories(): Promise<Story[]> {
       catalog.set(change.slug, { ...next, title, summary, startDate, endDate, photos: album });
     } else catalog.set(change.slug, next);
   }
-  return [...catalog.values()].sort((a, b) =>
-    (b.startDate || b.publishedAt).localeCompare(a.startDate || a.publishedAt));
+  return [...catalog.values()]
+    .filter(story => !deleted.has(story.slug))
+    // Legacy records may carry the 0,0 no-GPS sentinel; present it as no
+    // coordinates everywhere (web, panel inputs and map) instead of 0°.
+    .map(story => {
+      const zero = (point?: GeoPoint | null) =>
+        point && point.latitude === 0 && point.longitude === 0;
+      if (!zero(story.coordinates) && !story.photos.some(photo => zero(photo.point))) return story;
+      return {
+        ...story,
+        coordinates: zero(story.coordinates) ? null : story.coordinates,
+        photos: story.photos.map(photo => zero(photo.point) ? { ...photo, point: undefined } : photo),
+      };
+    })
+    .sort((a, b) =>
+      (b.startDate || b.publishedAt).localeCompare(a.startDate || a.publishedAt));
 }
 
 export function storyVersion(story: Story) {
@@ -250,7 +276,7 @@ function duplicate() {
   return new StoryError("Ya existe una historia con ese enlace.", 409);
 }
 
-async function publishLocal(story: Story | Revision, id = story.slug) {
+async function publishLocal(story: Story | Revision | z.infer<typeof tombstone>, id = story.slug) {
   const dir = path.join(localData(), "stories");
   await mkdir(dir, { recursive: true });
   const temp = path.join(dir, randomUUID());
@@ -266,6 +292,24 @@ async function publishLocal(story: Story | Revision, id = story.slug) {
   }
 }
 
+/**
+ * Place proven by the uploaded photos themselves: the first GPS point
+ * (rounded in preparePhoto), the XMP/IPTC place names when present, and
+ * the nearest locality to that point for whichever name is missing.
+ * Nothing is invented: with no GPS and no place names this returns nulls.
+ */
+function derivedPlace(added: Story["photos"]) {
+  const point = added.find(photo => photo.point &&
+    !(photo.point.latitude === 0 && photo.point.longitude === 0))?.point;
+  const metadata = added.map(photo => photo.metadata);
+  const nearby = point ? nearbyPlace(point.latitude, point.longitude) : null;
+  return {
+    location: metadata.find(item => item?.location)?.location || nearby?.location || null,
+    region: metadata.find(item => item?.region)?.region || nearby?.region || null,
+    coordinates: point ? { ...point, source: "" as const } : null,
+  };
+}
+
 export async function createStory(story: NewStory | InstagramStory, photos: Upload[]) {
   if (!slug.safeParse(story.slug).success || !photos.length || photos.length > maxPhotos ||
       (!("source" in story) && photos.reduce((sum, photo) => sum + photo.file.size, 0) > 4_000_000)) {
@@ -274,12 +318,36 @@ export async function createStory(story: NewStory | InstagramStory, photos: Uplo
   }
   if (publications.some(post => post.slug === story.slug)) throw duplicate();
   // A retry of an idempotent create (or an import) collides here before any
-  // photo is uploaded again.
+  // photo is uploaded again. A deleted slug stays deleted.
+  const entries = await addedEntries();
+  if (entries.some(({ entry }) => "kind" in entry && entry.kind === "deleted" && entry.slug === story.slug)) {
+    throw new StoryError("Esa historia se borró de la web y su enlace no se puede reutilizar.", 409);
+  }
   if ((await getStories()).some(post => post.slug === story.slug)) throw duplicate();
   await withPhotos(photos, async added => {
-    const post = "source" in story
-      ? instagramRecord.parse({ ...story, photos: added })
-      : record.refine(ordered).parse({ ...story, source: "", photos: added });
+    const derived = derivedPlace(added);
+    let post;
+    if ("source" in story) {
+      post = instagramRecord.parse({
+        ...story,
+        location: story.location || derived.location,
+        region: story.region || derived.region,
+        coordinates: story.coordinates || derived.coordinates,
+        photos: added,
+      });
+    } else {
+      const location = story.location.trim() || derived.location || "";
+      const region = story.region.trim() || derived.region || "";
+      if (!location || !region) {
+        throw new StoryError(
+          "Añade el lugar y la provincia o región: las fotos no traen GPS ni localización en sus metadatos.", 400);
+      }
+      post = record.refine(ordered).parse({
+        ...story, location, region,
+        coordinates: story.coordinates || derived.coordinates,
+        source: "", photos: added,
+      });
+    }
     try {
       if (process.env.BLOB_READ_WRITE_TOKEN) {
         await put("stories/" + story.slug + ".json", JSON.stringify(post), {
@@ -304,7 +372,11 @@ export async function saveStoryEdit(input: StoryEdit) {
   if (photoIds.length > maxPhotos || photoIds.some(id => id !== "new" && !current.photos[Number(id)])) {
     throw new StoryError(`Revisa las fotos de la historia (máximo ${maxPhotos}).`, 400);
   }
-  const uploads = photos.map(file => ({ file, alt: "" }));
+  const newIndexes = photoIds.flatMap((id, i) => id === "new" ? [i] : []);
+  const uploads = photos.map((file, i) => ({
+    file, alt: "",
+    point: input.points.length ? input.points[newIndexes[i]] ?? null : undefined,
+  }));
   let savedName = "";
   let savedAt = "";
   await withPhotos(uploads, async added => {
@@ -317,16 +389,96 @@ export async function saveStoryEdit(input: StoryEdit) {
       ...(id === "new" ? added[index++] : current.photos[Number(id)]), alt: descriptions[i],
       ...(input.points.length && { point: input.points[i] ?? undefined }),
     }));
+    // New photos can complete an empty place from their own metadata;
+    // values the member typed (or deliberately kept) are never overwritten,
+    // and clearing a place without adding photos stays cleared.
+    const derived = derivedPlace(added);
     savedAt = revisionTime();
     const change = edit.refine(ordered).parse({
       kind: "edit", slug, title, summary, album, updatedAt: savedAt, baseVersion: version,
       startDate: startDate || undefined, endDate: endDate || undefined,
-      location: location || null, region: region || null,
-      coordinates: coordinates && { ...coordinates, source: "" },
+      location: location || derived.location, region: region || derived.region,
+      coordinates: coordinates ? { ...coordinates, source: "" } : derived.coordinates,
     });
     savedName = await saveRevision(change, version);
   });
   await removeSupersededRevisions(slug, savedName, savedAt);
+}
+
+/**
+ * Deletes a story from the web only. A tombstone record hides it from the
+ * catalogue (including the initial Instagram catalogue, which lives in the
+ * repository), its added records/revisions are removed best-effort, and
+ * photo files no remaining story (or the hero) references are deleted
+ * best-effort. Instagram is never touched here: the panel asks explicitly
+ * and, since the Instagram Login API cannot delete media, guides the
+ * member to remove it in the Instagram app if they choose to.
+ */
+export async function deleteStory(slugValue: string, expectedVersion?: string) {
+  if (!slug.safeParse(slugValue).success) {
+    throw new StoryError("La historia no existe.", 400);
+  }
+  const catalog = await getStories();
+  const current = catalog.find(story => story.slug === slugValue);
+  if (!current) throw new StoryError("La historia no existe o ya se borró.", 400);
+  if (expectedVersion && expectedVersion !== storyVersion(current)) throw stale();
+
+  const record = { kind: "deleted" as const, slug: slugValue, deletedAt: revisionTime() };
+  const id = "deleted-" + slugValue;
+  try {
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      await put("stories/" + id + ".json", JSON.stringify(record), {
+        access: "public", contentType: "application/json", addRandomSuffix: false, allowOverwrite: false,
+      });
+    } else await publishLocal(record, id);
+  } catch (error) {
+    if (error instanceof StoryError && error.status === 409) {
+      throw new StoryError("La historia ya se borró.", 409);
+    }
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const existing = await list({ prefix: "stories/" + id + ".json", limit: 1 }).catch(() => null);
+      if (existing?.blobs.length) throw new StoryError("La historia ya se borró.", 409);
+    }
+    throw error;
+  }
+
+  // The tombstone already hides the story; record/photo cleanup is
+  // best-effort and reported, never a reason to resurrect it.
+  const remaining = catalog.filter(story => story.slug !== slugValue);
+  const referenced = new Set(remaining.flatMap(story => story.photos.map(photo => photo.url)));
+  const { getHeroImage } = await import("@/lib/hero");
+  const hero = await getHeroImage().catch(() => null);
+  if (hero) referenced.add(hero.url);
+
+  let photosRemoved = 0;
+  let photosFailed = 0;
+  const ownPhotos = [...new Set(current.photos.map(photo => photo.url))]
+    .filter(url => !referenced.has(url));
+  for (const url of ownPhotos) {
+    try {
+      const local = url.match(/^\/api\/photos\/([a-f\d-]{36}\.webp)$/);
+      if (local) await unlink(path.join(localData(), "photos", local[1]));
+      else if (/^https:\/\/[a-z\d-]+\.public\.blob\.vercel-storage\.com\//.test(url)) await del(url);
+      else continue;
+      photosRemoved++;
+    } catch {
+      photosFailed++;
+    }
+  }
+
+  try {
+    const entries = await addedEntries();
+    const obsolete = entries.filter(({ entry }) =>
+      "slug" in entry && entry.slug === slugValue &&
+      !("kind" in entry && entry.kind === "deleted"));
+    await Promise.allSettled(obsolete.map(({ name, url }) =>
+      process.env.BLOB_READ_WRITE_TOKEN
+        ? del(url ?? name)
+        : unlink(path.join(localData(), "stories", path.basename(name)))));
+  } catch {
+    console.warn("No se pudieron retirar los registros de una historia borrada.");
+  }
+  return { slug: slugValue, photosRemoved, photosFailed };
 }
 
 // On a failed write only discard files created by this request.
@@ -346,7 +498,7 @@ async function withPhotos(photos: Upload[], commit: (added: Story["photos"]) => 
       let url = "/api/" + key;
       if (remote) url = (await put(key, data, { ...options, contentType: "image/webp" })).url;
       else await writeFile(path.join(localData(), key), data, { flag: "wx" });
-      added.push({ url, alt, ...metadata, point: point ?? gpsPoint, metadata: { ...photoMetadata, origin, instagramId, instagramShortcode, caption } });
+      added.push({ url, alt, ...metadata, point: point === null ? undefined : point ?? gpsPoint, metadata: { ...photoMetadata, origin: origin ?? "web", instagramId, instagramShortcode, caption } });
     }
     await commit(added);
   } catch (error) {

@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, expect, it, vi } from "vitest";
-import { defaultHero, getHeroImage, saveHeroSelection, saveHeroUpload } from "@/lib/hero";
+import {
+  defaultHero, defaultHeroContent, getHeroImage, saveHeroSelection, saveHeroText, saveHeroUpload,
+} from "@/lib/hero";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -11,7 +13,7 @@ it("la portada por defecto es independiente y completa", async () => {
   vi.stubEnv("LIBERTY_DATA_DIR", await mkdtemp(path.join(tmpdir(), "hero-")));
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
   const hero = await getHeroImage();
-  expect(hero).toEqual(defaultHero);
+  expect(hero).toEqual({ ...defaultHero, content: defaultHeroContent });
   expect(hero.height).toBeGreaterThan(hero.width);
 });
 
@@ -35,4 +37,18 @@ it("selecciona una foto publicada conservando metadatos", async () => {
   });
   expect((await getHeroImage()).metadata?.origin).toBe("instagram");
   expect(saved.width).toBe(1206);
+});
+
+it("cambia el texto de portada sin cambiar la foto y lo conserva al subir otra", async () => {
+  vi.stubEnv("LIBERTY_DATA_DIR", await mkdtemp(path.join(tmpdir(), "hero-")));
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+  const content = { title: "Nuevo título", intro: "Texto principal nuevo.", secondary: "Texto secundario." };
+  const saved = await saveHeroText(content, "Pie nuevo", "Descripción nueva");
+  expect(saved).toMatchObject({ url: defaultHero.url, caption: "Pie nuevo", alt: "Descripción nueva", content });
+  expect((await getHeroImage()).content).toEqual(content);
+  const jpeg = await sharp({ create: { width: 10, height: 10, channels: 3, background: "red" } })
+    .jpeg().toBuffer();
+  const uploaded = await saveHeroUpload(new File([jpeg], "nueva.jpg", { type: "image/jpeg" }), "Foto nueva");
+  expect(uploaded.content).toEqual(content);
+  expect(uploaded.coordinates).toBeNull();
 });

@@ -46,10 +46,31 @@ async function Stats() {
   return data ? <HeroStats total={data.stories.length} photos={data.photos} /> : null;
 }
 
+const loadHero = cache(getHeroImage);
+
 async function Snapshot() {
   // Independent hero image, editable from the panel; never derived
   // automatically from the first story.
-  return <HeroImageCard hero={await getHeroImage()} />;
+  return <HeroImageCard hero={await loadHero()} />;
+}
+
+async function HeroWithContent() {
+  const hero = await loadHero().catch(() => null);
+  return (
+    <Hero
+      content={hero?.content}
+      stats={
+        <Suspense fallback={<><BrandLoader /><span className="h-10 w-56 rounded-full bg-surface-container-low" /></>}>
+          <Stats />
+        </Suspense>
+      }
+      snapshot={
+        <Suspense fallback={<><BrandLoader /><div aria-hidden="true" className="rounded-xl bg-surface-container-low min-h-72" /></>}>
+          <Snapshot />
+        </Suspense>
+      }
+    />
+  );
 }
 
 async function Landing() {
@@ -89,18 +110,9 @@ export default function Home() {
       <Header />
       <CookieNotice />
       <main id="contenido" tabIndex={-1} className="flex-1">
-        <Hero
-          stats={
-            <Suspense fallback={<><BrandLoader /><span className="h-10 w-56 rounded-full bg-surface-container-low" /></>}>
-              <Stats />
-            </Suspense>
-          }
-          snapshot={
-            <Suspense fallback={<><BrandLoader /><div aria-hidden="true" className="rounded-xl bg-surface-container-low min-h-72" /></>}>
-              <Snapshot />
-            </Suspense>
-          }
-        />
+        <Suspense fallback={<BrandLoader />}>
+          <HeroWithContent />
+        </Suspense>
         <Suspense fallback={<><BrandLoader /><div aria-hidden="true" className="min-h-dvh bg-surface-container-low" /></>}>
           <Landing />
         </Suspense>

@@ -163,6 +163,9 @@ export function AdminEditor({ instagram, example }: { example?: InstagramPreview
     setDraft(null);
     setRestored(false);
     setPublication(result);
+    // A web upload that was not sent to Instagram is asked about right
+    // away by the sync review above, without leaving the private area.
+    window.dispatchEvent(new Event("liberty-instagram-recheck"));
   }, undefined, () => clientKey.current || (clientKey.current = crypto.randomUUID()));
 
   useEffect(() => {
@@ -214,7 +217,7 @@ export function AdminEditor({ instagram, example }: { example?: InstagramPreview
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/historias">Editar historias</Link>
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/mensajes">Mensajes</Link>
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/ubicaciones">Ubicaciones</Link>
-          <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/portada">Foto de portada</Link>
+          <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/portada">Contenido portada</Link>
           <Link tabIndex={0} className="py-3 hover:underline" prefetch={false} href="/admin/estadisticas">Estadísticas</Link>
         </nav>
       </div>
@@ -233,7 +236,18 @@ export function AdminEditor({ instagram, example }: { example?: InstagramPreview
             </div>
           )}
           <StoryFields key={`${publication?.slug ?? "nueva"}-${resetCount}`} reading={reading} onReading={setReading} draft={draft} />
-          <input type="hidden" name="publishToInstagram" value={instagram} />
+          {instagram !== "disabled" && (
+            <label className="flex items-start gap-2 py-2 text-label-lg">
+              <input tabIndex={0} type="checkbox" name="publishToInstagram" value={instagram}
+                className="mt-1 size-5 shrink-0 accent-primary" />
+              <span>Publicar también en Instagram
+                <span className="block text-body-md font-normal text-on-surface-variant">
+                  Solo si marcas esta casilla. Si no, la historia quedará en la web y la
+                  revisión de sincronización te preguntará al entrar en la parte privada.
+                </span>
+              </span>
+            </label>
+          )}
           {editor.expired && (
             <p role="alert" className="text-error">
               Tu sesión ha caducado. <Link tabIndex={0} className="underline" href="/admin" prefetch={false} target="_blank" rel="noopener">
@@ -244,10 +258,10 @@ export function AdminEditor({ instagram, example }: { example?: InstagramPreview
           {editor.message && <p role="alert" className="text-error">{editor.message}</p>}
           <p className="text-body-md text-on-surface-variant">
             {instagram === "stories"
-              ? "También se enviará a las Stories de @liberty_en_ruta. Las fotos y el relato se repartirán en diapositivas. Las coordenadas no se imprimen en las Stories; en la web el mapa mostrará el punto redondeado, salvo que confirmes las exactas."
+              ? "Si marcas la casilla, también se enviará a las Stories de @liberty_en_ruta. Las fotos y el relato se repartirán en diapositivas. Las coordenadas no se imprimen en las Stories; en la web el mapa mostrará el punto redondeado, salvo que confirmes las exactas."
               : instagram === "feed"
-              ? "También se publicará en el feed de @liberty_en_ruta. Si eliges varias fotos, se mostrarán en un carrusel. El texto se limita a 2200 caracteres en Instagram y no incluye coordenadas."
-              : "Solo se publicará en la web. La publicación automática en Instagram está desactivada."}
+              ? "Si marcas la casilla, también se publicará en el feed de @liberty_en_ruta. Si eliges varias fotos, se mostrarán en un carrusel. El texto se limita a 2200 caracteres en Instagram y no incluye coordenadas."
+              : "Solo se publicará en la web: Instagram no está conectado o la publicación está desactivada. Al entrar en la parte privada se te preguntará si quieres sincronizarla cuando esté conectado."}
           </p>
           <p className="text-body-md text-on-surface-variant">
             El texto se guarda como borrador en este navegador mientras escribes. Antes de subir las fotos te enviaremos un código al correo de tu cuenta.

@@ -12,6 +12,8 @@ export type MapPoint = GeoPoint & { label: string };
 export function mapPoints(story: Pick<Story, "coordinates" | "photos">): MapPoint[] {
   const grouped = new Map<string, GeoPoint & { numbers: number[] }>();
   function add({ latitude, longitude }: GeoPoint, number?: number) {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        (latitude === 0 && longitude === 0)) return;
     const key = latitude + "," + longitude;
     const entry = grouped.get(key) ?? { latitude, longitude, numbers: [] as number[] };
     if (number) entry.numbers.push(number);

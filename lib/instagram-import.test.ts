@@ -57,7 +57,7 @@ beforeEach(async () => {
   vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", randomUUID());
   vi.stubEnv("INSTAGRAM_IMPORT_ENABLED", "true");
   vi.clearAllMocks();
-  files.set("instagram-sent/15.json", "{}");
+  files.set("instagram-sent/15.json", JSON.stringify({ slug: "ya-enviada-desde-la-web" }));
   blob.get.mockImplementation(async (key: string) => files.has(key)
     ? { stream: new Response(files.get(key)).body, blob: { etag: "current" } } : null);
   blob.put.mockImplementation(async (key: string, value: string | Buffer, options) => {

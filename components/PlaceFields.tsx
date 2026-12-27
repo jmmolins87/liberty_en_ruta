@@ -144,10 +144,12 @@ export default function PlaceFields({ defaults, editing = false, children }: {
       {options("title")}
       {children}
       {hasTitle && !editing && defaults && (!values.location.trim() || !values.region.trim()) &&
-        <p role="status">Completa el lugar y la provincia o región que falten.</p>}
+        <p role="status">{defaults.latitude && defaults.longitude
+          ? "Las fotos traen coordenadas en sus metadatos: el lugar se completará automáticamente si lo dejas vacío."
+          : "Completa el lugar y la provincia o región que falten."}</p>}
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className={field}>Lugar<input name="location" value={values.location} onChange={change} className={input} required={!editing} maxLength={120} /></label>
-        <label className={field}>Provincia o región<input name="region" value={values.region} onChange={change} className={input} required={!editing} maxLength={120} /></label>
+        <label className={field}>Lugar<input name="location" value={values.location} onChange={change} className={input} required={!editing && !(defaults?.latitude && defaults?.longitude)} maxLength={120} /></label>
+        <label className={field}>Provincia o región<input name="region" value={values.region} onChange={change} className={input} required={!editing && !(defaults?.latitude && defaults?.longitude)} maxLength={120} /></label>
       </div>
       {options("location")}
       <div className="grid gap-5 sm:grid-cols-2">

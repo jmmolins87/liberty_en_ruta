@@ -96,7 +96,7 @@ it("redondea las coordenadas a unos 100 metros salvo confirmación explícita de
 });
 
 it.each([
-  ["title", " "], ["region", ""], ["summary", "x".repeat(5001)], ["date", "2025-02-29"],
+  ["title", " "], ["summary", "x".repeat(5001)], ["date", "2025-02-29"],
   ["latitude", "10"], ["longitude", "15"], ["photos", "x"], ["alt", "sin pareja"],
 ])("rechaza campos inválidos o incompletos (%s)", (key, value) => {
   const form = submission();
@@ -143,7 +143,8 @@ it("vincula puntos opcionales a cada foto y rechaza pares inválidos o desalinea
   form.append("photoLongitude", "");
   const photos = readStory(form)!.photos;
   expect(photos[0].point).toEqual({ latitude: -12.5, longitude: 0 });
-  expect(photos[1].point).toBeUndefined();
+  // Explicitly empty means removed: the file GPS must not resurrect it.
+  expect(photos[1].point).toBeNull();
   form.set("photoLongitude", "20");
   expect(readStory(form)).toBeNull();
   form.append("photoLongitude", "0");
@@ -170,4 +171,14 @@ it("aplica el mismo límite y redondeo al editar", () => {
     form.append("alt", "Foto");
   }
   expect(readEdit(form)).toBeNull();
+});
+
+it("lugar vacío se completa después desde metadatos y 0,0 no es una coordenada", () => {
+  const form = submission();
+  form.set("location", "");
+  form.set("region", "");
+  form.set("latitude", "0");
+  form.set("longitude", "0");
+  const input = readStory(form)!;
+  expect(input.story).toMatchObject({ location: "", region: "", coordinates: null });
 });

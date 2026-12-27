@@ -7,7 +7,13 @@ vi.mock("@/components/UploadApproval", () => ({
   useUploadApproval: () => ({ approve: vi.fn(), dialog: null }),
 }));
 
+const navigation = vi.hoisted(() => ({ pathname: "/admin" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.pathname,
+}));
+
 beforeEach(() => {
+  navigation.pathname = "/admin";
   window.localStorage.clear();
   window.sessionStorage.clear();
 });
@@ -122,4 +128,96 @@ it("tras aceptar al activar sigue el enlace de conectar una sola vez", async () 
   // The acceptance is consumed, so coming back without connecting
   // does not redirect again.
   expect(window.localStorage.getItem("liberty-instagram-connect")).toBeNull();
+});
+
+const outgoingStory = {
+  slug: "ruta-web", title: "Ruta creada en la web",
+  publishedAt: "2026-12-27T10:00:00.000Z", photoCount: 2, image: "", kind: "historia",
+};
+
+it("revisa en cada entrada privada, no solo la primera vez", async () => {
+  const fetchMock = jsonFetch({
+    items: [], skipped: 0, truncated: false, source: "public",
+    connectAvailable: false, connected: false, destination: "disabled", outgoing: [],
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const view = render(<InstagramReview />);
+  expect(view.getByText(/Revisando la sincronización con Instagram/)).toBeTruthy();
+  expect(await view.findByText(/Sin historias nuevas para importar/)).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  // Navigating to another private page re-runs the whole review.
+  navigation.pathname = "/admin/historias";
+  view.rerender(<InstagramReview />);
+  expect(await view.findByText(/Revisando la sincronización con Instagram/)).toBeTruthy();
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(await view.findByText(/Sin historias nuevas para importar/)).toBeTruthy();
+  navigation.pathname = "/admin/mensajes";
+  view.rerender(<InstagramReview />);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+});
+
+it("pregunta por las historias web pendientes y avisa de conectar sin bloquear", async () => {
+  vi.stubGlobal("fetch", jsonFetch({
+    items: [], skipped: 0, truncated: false, source: "public",
+    connectAvailable: false, connected: false, destination: "disabled",
+    outgoing: [outgoingStory],
+  }));
+  const view = render(<InstagramReview />);
+  expect(await view.findByText(/contenido en la web que no está en Instagram/)).toBeTruthy();
+  expect(view.getByText(/primero hay que conectar @liberty_en_ruta/)).toBeTruthy();
+  expect(view.getByText(/seguir utilizando el panel con normalidad/)).toBeTruthy();
+  expect(view.getByText("Ruta creada en la web")).toBeTruthy();
+  // Nothing can be published until the account is connected.
+  expect(view.queryByRole("button", { name: /Publicar en Instagram/ })).toBeNull();
+  expect(view.getByRole("button", { name: "Ver pasos de configuración (opcional)" })).toBeTruthy();
+  fireEvent.click(view.getByRole("button", { name: "Dejarlo para luego" }));
+  expect(await view.findByText(/No se ha publicado nada en Instagram/)).toBeTruthy();
+});
+
+it("publica en Instagram solo tras pulsar el botón de confirmación", async () => {
+  const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+    async (_url, init) => new Response(JSON.stringify(init?.method === "POST"
+      ? { results: [{ slug: "ruta-web", result: "stories" }] }
+      : {
+          items: [], skipped: 0, truncated: false, source: "oauth",
+          connectAvailable: true, connected: true, destination: "stories",
+          outgoing: [outgoingStory],
+        }), { headers: { "content-type": "application/json" } }));
+  vi.stubGlobal("fetch", fetchMock);
+  const view = render(<InstagramReview />);
+  const publish = await view.findByRole("button", { name: "Publicar en Instagram (1)" });
+  expect(view.getByText(/¿Quieres publicarlas en @liberty_en_ruta como Stories\?/)).toBeTruthy();
+  // The review alone never writes.
+  expect(fetchMock.mock.calls.every(call => !call[1]?.method)).toBe(true);
+  fireEvent.click(publish);
+  expect(await view.findByText(/Historias sincronizadas con Instagram: 1 de 1/)).toBeTruthy();
+  const post = fetchMock.mock.calls.find(call => call[1]?.method === "POST");
+  expect((post?.[1]?.body as FormData).getAll("publish")).toEqual(["ruta-web"]);
+  expect(view.queryByText("Ruta creada en la web")).toBeNull();
+});
+
+it("la demo muestra la pregunta saliente pero no publica nada", async () => {
+  const fetchMock = jsonFetch({
+    items: [], skipped: 0, truncated: false, source: "oauth",
+    connectAvailable: true, connected: true, destination: "stories",
+    outgoing: [outgoingStory],
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const view = render(<InstagramReview example={example} />);
+  expect(await view.findByText(/Modo demo: se muestra la pregunta/)).toBeTruthy();
+  fireEvent.click(view.getByRole("button", { name: "Publicar en Instagram (1)" }));
+  expect(await view.findByText("Modo demo. No se ha publicado nada en Instagram.")).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock.mock.calls.every(call => !call[1]?.method)).toBe(true);
+});
+
+it("un fallo al revisar lo saliente se explica sin ocultar lo entrante", async () => {
+  vi.stubGlobal("fetch", jsonFetch({
+    items: [newPost], skipped: 0, truncated: false, source: "public",
+    connectAvailable: false, connected: false, destination: "disabled",
+    outgoing: [], outgoingError: true,
+  }));
+  const view = render(<InstagramReview />);
+  expect(await view.findByText(/No se pudo revisar qué historias de la web faltan/)).toBeTruthy();
+  expect(view.getByText(/Hay publicaciones en Instagram que no están en la web/)).toBeTruthy();
 });
