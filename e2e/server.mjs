@@ -45,12 +45,17 @@ globalThis.fetch = async (input, init) => {
     writeFileSync(path.join(directory, "activation-code.txt"), code, { mode: 0o600 });
     return Response.json({ id: "local" });
   }
-  if (url.pathname !== "/emails" || mail.to?.[0] !== "admin@libertyenruta.com") return new Response(null, { status: 400 });
+  if (url.pathname !== "/emails") return new Response(null, { status: 400 });
   const code = /^Código para aprobar la subida: (\d{6})\b/.exec(mail.text)?.[1];
   if (code) {
+    // Upload-approval codes go only to the shared hola@ mailbox.
+    if (mail.to?.length !== 1 || mail.to[0] !== "hola@libertyenruta.com") {
+      return new Response(null, { status: 400 });
+    }
     writeFileSync(path.join(directory, "upload-code.txt"), code, { mode: 0o600 });
     return Response.json({ id: "local" });
   }
+  if (mail.to?.[0] !== "admin@libertyenruta.com") return new Response(null, { status: 400 });
   const link = mail.text.split("\n\n").find(line => line.startsWith("https://localhost:3299/admin/restablecer#"));
   if (!link) return new Response(null, { status: 400 });
   writeFileSync(path.join(directory, "recovery-mail.txt"), link, { mode: 0o600 });

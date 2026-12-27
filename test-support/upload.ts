@@ -1,4 +1,5 @@
 import { memberEmail } from "@/lib/admin-auth";
+import { contactEmail } from "@/lib/features";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { expect, vi } from "vitest";
@@ -17,7 +18,7 @@ export function mailbox() {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (url !== "https://api.resend.com/emails") return previous(url, init);
     const mail = JSON.parse(String(init?.body));
-    expect(mail.to).toEqual([memberEmail]);
+    expect(mail.to).toEqual([contactEmail]);
     code = /^Código para aprobar la subida: (\d{6})\b/.exec(mail.text)?.[1] ?? "";
     return Response.json({ id: "local" });
   });

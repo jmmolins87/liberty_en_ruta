@@ -84,7 +84,7 @@ function CodeDialog({ pending, finish }: { pending: Pending & { id: string }; fi
       onCancel={event => { event.preventDefault(); if (!busy) finish(null); }}>
       <form method="dialog" onSubmit={submit} className="grid gap-4 p-gutter-lg">
         <h2 id="upload-title" className="font-headline text-headline-lg-mobile">Aprobar subida</h2>
-        <p>Enviamos un código al correo de tu cuenta para {pending.operation === "import"
+        <p>Enviamos un código a hola@libertyenruta.com para {pending.operation === "import"
           ? "importar " + pending.count + (pending.count === "1" ? " historia de Instagram" : " historias de Instagram")
           : "subir " + pending.count + (pending.count === "1" ? " foto" : " fotos")}. Caduca en 10 minutos y solo sirve para esta operación en esta sesión.</p>
         <p className="text-label-sm text-on-surface-variant">Referencia del envío · {pending.fingerprint.slice(0, 8)}</p>
