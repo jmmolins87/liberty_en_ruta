@@ -117,7 +117,7 @@ export function AdminLogin({ enabled, recovery, canActivate, siteKey }: { siteKe
             event.preventDefault();
             if (ready && !busy && !event.repeat) event.currentTarget.requestSubmit();
           }}>
-          <label className={field}>Usuario<input ref={username} tabIndex={0} disabled={!ready} className={input} name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" placeholder="admin@libertyenruta.com" /></label>
+          <label className={field}>Usuario<input ref={username} tabIndex={0} disabled={!ready} className={input} name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" /></label>
           <label className={field}>Contraseña<PasswordInput tabIndex={0} disabled={!ready} className={input} name="password" required autoComplete="current-password" enterKeyHint="go" /></label>
           {message && <p role="alert" className="text-error">{message}</p>}
           <button tabIndex={0} type="submit" className={action} disabled={!ready || busy}>{busy ? "Entrando…" : "Entrar"}</button>

@@ -8,6 +8,9 @@ import { suggestStory, type Suggestions } from "@/app/admin/photo-metadata";
 
 const field = "block min-w-0 text-label-lg";
 const input = "mt-2 block w-full min-w-0 rounded-md border border-outline bg-surface px-3 py-3 text-base font-normal text-on-surface";
+// iOS Safari sizes date inputs by their intrinsic content and can push them
+// past the card; constrain them to the same width as every other field.
+const dateInput = `${input} max-w-full appearance-none [-webkit-appearance:none] [&::-webkit-date-and-time-value]:text-left`;
 type Preview = { url: string; id: string };
 
 // Local draft of the new-story text. Only text fields and the idempotency key
@@ -215,12 +218,12 @@ export function StoryDetails({ defaults, editing = false }: { defaults?: Partial
           <textarea id="story-summary" {...bind("summary")} className={input} required rows={6} maxLength={5000} />
         </div>
       </PlaceFields>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
         <label className={field}>Fecha de inicio
-          <input tabIndex={0} {...start} className={input} type="date" required={Boolean(end.value)} aria-describedby="date-help" />
+          <input tabIndex={0} {...start} className={dateInput} type="date" required={Boolean(end.value)} aria-describedby="date-help" />
         </label>
         <label className={field}>Fecha de fin
-          <input tabIndex={0} {...end} className={input} type="date" required={Boolean(start.value)} min={start.value || undefined}
+          <input tabIndex={0} {...end} className={dateInput} type="date" required={Boolean(start.value)} min={start.value || undefined}
             aria-invalid={reversed || undefined} aria-describedby={reversed ? "date-error" : "date-help"} />
         </label>
         <p id="date-help" className="sm:col-span-2 text-body-md text-on-surface-variant">
