@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { isOptimizablePhotoUrl } from "@/lib/photo-image";
 import { showToast, type ToastTone } from "@/components/Toast";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -429,7 +430,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
                 <span className="text-label-lg">{story.kind === "portada" ? "Foto de portada subida en la web" : "Historia web"} · {story.publishedAt.slice(0, 10)} · {story.photoCount} {story.photoCount === 1 ? "foto" : "fotos"}</span>
                 <strong>{story.title}</strong>
                 {story.image && <span className="flex flex-wrap gap-2">
-                  <Image src={story.image} width={100} height={120} unoptimized
+                  <Image src={story.image} width={100} height={120} unoptimized={!isOptimizablePhotoUrl(story.image)} sizes="100px"
                     alt={"Foto de " + story.title} className="rounded-md object-contain bg-surface-container" />
                 </span>}
               </span>

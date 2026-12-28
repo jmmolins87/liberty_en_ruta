@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { list, put } from "@vercel/blob";
+import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
+import { HERO_TAG, invalidateHero } from "@/lib/content-cache";
 import { z } from "zod";
 import { preparePhoto, type PhotoMetadata } from "@/lib/image";
 import { localData } from "@/lib/storage";
@@ -66,7 +68,6 @@ async function readRecord(): Promise<HeroImage | null> {
     // Blob listing uses the current time internally: defer to request time
     // so prerendering home/portada never fails in Vercel builds.
     if (process.env.BLOB_READ_WRITE_TOKEN) {
-      await connection();
       const { blobs } = await list({ prefix: "site/hero-", limit: 100 });
       const latest = blobs.filter(b => b.pathname.endsWith(".json"))
         .sort((a, b) => b.pathname.localeCompare(a.pathname))[0];
@@ -82,9 +83,24 @@ async function readRecord(): Promise<HeroImage | null> {
   }
 }
 
-export async function getHeroImage(): Promise<HeroImage> {
+async function loadHeroImage(): Promise<HeroImage> {
   const hero = (await readRecord()) ?? defaultHero;
   return { ...hero, content: hero.content ?? defaultHeroContent };
+}
+
+// Same server-cache treatment as the story catalogue: no list() of
+// site/hero-* on every home view; saveRecord invalidates the tag.
+async function cachedHeroImage(): Promise<HeroImage> {
+  "use cache";
+  cacheTag(HERO_TAG);
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  return loadHeroImage();
+}
+
+export async function getHeroImage(): Promise<HeroImage> {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return loadHeroImage();
+  await connection();
+  return cachedHeroImage();
 }
 
 async function saveRecord(hero: HeroImage) {
@@ -99,6 +115,7 @@ async function saveRecord(hero: HeroImage) {
     await mkdir(dir, { recursive: true, mode: 0o700 });
     await writeFile(path.join(dir, "hero.json"), JSON.stringify(parsed), { mode: 0o600 });
   }
+  invalidateHero();
   return parsed;
 }
 
@@ -112,7 +129,7 @@ export async function saveHeroUpload(
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     url = (await put(key, data, {
       access: "public", addRandomSuffix: false, allowOverwrite: false,
-      contentType: "image/webp",
+      contentType: "image/webp", cacheControlMaxAge: 31536000,
     })).url;
   } else {
     const dir = path.join(localData(), "photos");

@@ -1,4 +1,5 @@
 import PhotoLocation from "@/components/PhotoLocation";
+import { isOptimizablePhotoUrl } from "@/lib/photo-image";
 import PlaceFields from "@/components/PlaceFields";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -177,7 +178,7 @@ export default function StoryFields({ reading, onReading, draft }: Props) {
       {photos.map((photo, index) => (
         <div key={`${photo.url}-${index}`} className="grid min-w-0 gap-1">
           <div className="flex items-center gap-3">
-            <Image unoptimized src={photo.url} width={80} height={80} alt={index === 0 ? "Portada" : ""} className={`size-16 sm:size-20 shrink-0 rounded-lg object-contain bg-surface-container ${index === 0 ? "outline-3 outline-offset-2 outline-secondary" : ""}`} />
+            <Image unoptimized={!isOptimizablePhotoUrl(photo.url)} src={photo.url} width={80} height={80} sizes="80px" alt={index === 0 ? "Portada" : ""} className={`size-16 sm:size-20 shrink-0 rounded-lg object-contain bg-surface-container ${index === 0 ? "outline-3 outline-offset-2 outline-secondary" : ""}`} />
             <label className={`${field} flex-1`}>Descripción de la foto {index + 1}
               <input name="alt" {...editable(photo.id, suggestions?.descriptions[index])} className={input} required maxLength={250} />
             </label>

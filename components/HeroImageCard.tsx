@@ -1,4 +1,5 @@
 import Photo from "@/components/Photo";
+import { isOptimizablePhotoUrl } from "@/lib/photo-image";
 import type { HeroImage } from "@/lib/hero";
 
 export default function HeroImageCard({ hero }: { hero: HeroImage }) {
@@ -12,7 +13,7 @@ export default function HeroImageCard({ hero }: { hero: HeroImage }) {
         sizes="(max-width: 1024px) 100vw, 40vw"
         preload
         fetchPriority="high"
-        unoptimized={hero.url.startsWith("/api/")}
+        unoptimized={!isOptimizablePhotoUrl(hero.url)}
         className="mx-auto w-auto max-w-full h-auto max-h-[55svh] lg:max-h-[calc(100svh-17rem)] object-contain rounded-lg" style={{ aspectRatio: `${hero.width} / ${hero.height}` }}
       />
       {(hero.caption || hero.metadata) && (

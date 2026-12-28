@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { isOptimizablePhotoUrl } from "@/lib/photo-image";
 import { useLayoutEffect, useRef } from "react";
 
 type Props = {
@@ -20,7 +21,7 @@ export default function StoryConfirmation({ remove, uploading, onConfirm, onCanc
     <dialog ref={dialog} aria-labelledby="confirm-title" aria-describedby="confirm-detail"
       onCancel={event => { event.preventDefault(); onCancel(); }}
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-surface-container-lowest p-6 text-on-surface shadow-xl backdrop:bg-black/45 backdrop:backdrop-blur-md">
-      {remove && <Image src={remove.url} unoptimized alt="" width={128} height={96} className="mb-4 h-24 w-32 rounded-lg object-contain bg-surface-container" />}
+      {remove && <Image src={remove.url} unoptimized={!isOptimizablePhotoUrl(remove.url)} alt="" width={128} height={96} sizes="128px" className="mb-4 h-24 w-32 rounded-lg object-contain bg-surface-container" />}
       <h2 id="confirm-title" className="font-headline text-headline-lg-mobile">
         {remove ? `¿Quitar la foto ${remove.position}?` : "¿Guardar los cambios?"}
       </h2>

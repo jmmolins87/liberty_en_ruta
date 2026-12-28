@@ -5,6 +5,7 @@ import EditStory from "@/components/EditStory";
 import { ToastOnMount } from "@/components/Toast";
 import { storyDate } from "@/content/instagram";
 import { getStories, storyVersion } from "@/lib/stories";
+import { isOptimizablePhotoUrl } from "@/lib/photo-image";
 import { requirePanelRole } from "../session";
 
 // Panel pages read the session/stories at request time: never prerender.
@@ -61,7 +62,7 @@ export default async function Stories({ searchParams }: PageProps<"/admin/histor
       {stories.map(story => (
         <article key={story.slug}
           className="flex items-center gap-4 rounded-xl bg-surface-container-lowest border border-outline-variant p-4">
-          <Image unoptimized src={story.photos[0].url} width={80} height={80} alt="" className="size-16 sm:size-20 shrink-0 rounded-lg object-contain bg-surface-container" />
+          <Image unoptimized={!isOptimizablePhotoUrl(story.photos[0].url)} src={story.photos[0].url} width={80} height={80} sizes="80px" alt="" className="size-16 sm:size-20 shrink-0 rounded-lg object-contain bg-surface-container" />
           <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
             <h2 className="font-headline text-title-lg text-primary">{story.title}</h2>
             <p className="mt-1 text-body-md text-on-surface-variant">

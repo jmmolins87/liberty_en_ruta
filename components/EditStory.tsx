@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { isOptimizablePhotoUrl } from "@/lib/photo-image";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from "react";
 import { heicProblem, maxPhotos, normalizePhoto, photoAccept, photoError, preparePhotos } from "@/app/admin/prepare-photos";
@@ -169,7 +170,7 @@ export default function EditStory({ story, version }: { story: Story; version: s
                 <div className="flex gap-3 items-center">
                   <span {...(canDrag ? handle(i) : {})}
                     className={`relative shrink-0 rounded-lg ${canDrag ? "touch-none select-none cursor-grab active:cursor-grabbing" : ""}`}>
-                    <Image unoptimized draggable={false} src={photo.url} width={80} height={80} alt={i === 0 ? "Portada" : ""}
+                    <Image unoptimized={!isOptimizablePhotoUrl(photo.url)} draggable={false} src={photo.url} width={80} height={80} sizes="80px" alt={i === 0 ? "Portada" : ""}
                       className={`size-16 sm:size-20 rounded-lg object-contain bg-surface-container ${i === 0 ? "outline-3 outline-offset-2 outline-secondary" : ""}`} />
                     {canDrag && (
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"
@@ -196,7 +197,7 @@ export default function EditStory({ story, version }: { story: Story; version: s
             ))}
           </ol>
           {drag && photos[drag.from] && (
-            <Image ref={preview} unoptimized src={photos[drag.from].url} width={80} height={80} alt=""
+            <Image ref={preview} unoptimized={!isOptimizablePhotoUrl(photos[drag.from].url)} src={photos[drag.from].url} width={80} height={80} sizes="80px" alt=""
               className="pointer-events-none fixed left-0 top-0 z-50 size-20 -translate-x-1/2 -translate-y-1/2 rounded-lg object-contain bg-surface-container shadow-xl"
               style={{ transform: "translateX(-100%)" }} />
           )}

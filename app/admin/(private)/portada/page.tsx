@@ -3,6 +3,7 @@ import { defaultHeroContent, getHeroImage } from "@/lib/hero";
 import { getStories } from "@/lib/stories";
 import { requirePanelRole } from "../session";
 import { ToastOnMount } from "@/components/Toast";
+import { isOptimizablePhotoUrl } from "@/lib/photo-image";
 
 // Panel pages read the session/stories at request time: never prerender.
 export const instant = false;
@@ -40,7 +41,7 @@ export default async function PortadaPage({ searchParams }: { searchParams: Prom
       {params.error && <p role="alert" className="mb-gutter-md rounded-lg bg-error-container px-4 py-3 text-on-error-container">{params.error}</p>}
       {params.guardado && <p role="status" className="mb-gutter-md rounded-lg bg-secondary-container px-4 py-3 text-on-secondary-container">Contenido de portada guardado.</p>}
       <figure className="mb-gutter-xl rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md">
-        <Image src={hero.url} alt={hero.alt} width={hero.width} height={hero.height} unoptimized
+        <Image src={hero.url} alt={hero.alt} width={hero.width} height={hero.height} unoptimized={!isOptimizablePhotoUrl(hero.url)} sizes="(max-width: 1024px) 100vw, 60vw"
           className="mx-auto w-auto max-w-full h-auto max-h-[60svh] object-contain rounded-lg" />
         <figcaption className="mt-gutter-sm text-label-lg">
           {hero.caption || hero.alt}
@@ -97,7 +98,7 @@ export default async function PortadaPage({ searchParams }: { searchParams: Prom
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-gutter-md">
           {photos.map(photo => (
             <label key={photo.url} className="grid gap-2 cursor-pointer">
-              <Image src={photo.url} alt={photo.alt} width={photo.width} height={photo.height} unoptimized
+              <Image src={photo.url} alt={photo.alt} width={photo.width} height={photo.height} unoptimized={!isOptimizablePhotoUrl(photo.url)} sizes="(max-width: 640px) 50vw, 256px"
                 className="mx-auto w-auto max-w-full h-auto max-h-32 object-contain rounded-lg" />
               <span className="flex items-start gap-2 text-label-sm">
                 <input type="radio" name="selected" value={photo.url} className="mt-1" />

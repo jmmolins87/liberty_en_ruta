@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     include: ["**/*.test.{ts,tsx}"],
     environment: "node",
+    setupFiles: ["./test-support/setup.ts"],
     unstubEnvs: true,
     restoreMocks: true,
     coverage: {
