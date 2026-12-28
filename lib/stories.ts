@@ -1,7 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { del, list, put } from "@vercel/blob";
+import {
+  deleteObjects, listObjects, publicKeyFromUrl, putObject,
+  rewriteLegacyPublicUrl, StorageConflictError, storageConfigured,
+} from "@/lib/object-storage";
 import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 import { invalidateStories, STORIES_TAG } from "@/lib/content-cache";
@@ -48,7 +51,7 @@ const record = z.object({
   coordinates: point.extend({ source: z.literal("") }).nullable(),
   photos: z.array(z.object({
     point: point.optional(),
-    url: z.string().regex(/^(?:https:\/\/[a-z\d-]+\.public\.blob\.vercel-storage\.com|\/api)\/photos\/[a-f\d-]{36}\.webp$/),
+    url: z.string().regex(/^(?:https:\/\/(?:[a-z\d-]+\.public\.blob\.vercel-storage\.com|[a-z\d-]+\.supabase\.co\/storage\/v1\/object\/public\/[a-z\d-_]+)|\/api)\/photos\/[a-f\d-]{36}\.webp$/),
     alt: text, width: z.int().positive(), height: z.int().positive(), sha256: z.string().regex(/^[a-f\d]{64}$/),
     metadata: z.object({
       format: text.max(20), sizeBytes: z.int().nonnegative(),
@@ -78,7 +81,11 @@ export const place = z.object({
 });
 const baseVersion = z.string().regex(/^[a-f0-9]{64}$/).optional();
 const revision = place.extend({ updatedAt: z.iso.datetime(), baseVersion });
-const importedUrls = new Set(publications.flatMap(story => story.photos.map(photo => photo.url)));
+// Imported catalogue photos keep their identity by bucket key, so an edit
+// validates whether the album still carries the legacy Blob URL or the
+// rewritten Supabase URL for the same object.
+const importedKeys = new Set(publications.flatMap(story =>
+  story.photos.map(photo => publicKeyFromUrl(photo.url)).filter(Boolean)));
 const photo = record.shape.photos.element;
 const edit = revision.extend({
   kind: z.literal("edit"),
@@ -86,7 +93,10 @@ const edit = revision.extend({
   location: text.max(120).nullable(), region: text.max(120).nullable(),
   startDate: z.iso.date().optional(), endDate: z.iso.date().optional(),
   album: z.array(photo.extend({
-    url: z.union([photo.shape.url, z.string().refine(url => importedUrls.has(url))]),
+    url: z.union([photo.shape.url, z.string().refine(url => {
+      const key = publicKeyFromUrl(url);
+      return key !== null && importedKeys.has(key);
+    })]),
   })).min(1),
 });
 function ordered({ startDate, endDate }: { startDate?: string; endDate?: string }) {
@@ -132,32 +142,27 @@ async function localEntries(): Promise<AddedEntry[]> {
   return entries.filter((item): item is AddedEntry => item !== null);
 }
 
-async function blobEntries(): Promise<AddedEntry[]> {
-  const entries: AddedEntry[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await list({ prefix: "stories/", limit: 20, cursor });
-    const batch = await Promise.all(page.blobs.filter(blob => blob.pathname.endsWith(".json")).map(async (blob): Promise<AddedEntry | null> => {
-      const response = await fetch(blob.url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error("No se pudo leer la historia");
-      let value: unknown;
-      try {
-        value = await response.json();
-      } catch {
-        console.warn("Historia almacenada ilegible; se omite:", blob.pathname);
-        return null;
-      }
-      const entry = parseEntry(blob.pathname, value);
-      return entry ? { name: blob.pathname, url: blob.url, entry } : null;
-    }));
-    entries.push(...batch.filter((item): item is AddedEntry => item !== null));
-    cursor = page.cursor;
-  } while (cursor);
-  return entries;
+async function remoteEntries(): Promise<AddedEntry[]> {
+  const objects = (await listObjects("public", "stories"))
+    .filter(item => item.pathname.endsWith(".json"));
+  const batch = await Promise.all(objects.map(async (item): Promise<AddedEntry | null> => {
+    const response = await fetch(item.url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error("No se pudo leer la historia");
+    let value: unknown;
+    try {
+      value = await response.json();
+    } catch {
+      console.warn("Historia almacenada ilegible; se omite:", item.pathname);
+      return null;
+    }
+    const entry = parseEntry(item.pathname, value);
+    return entry ? { name: item.pathname, url: item.url, entry } : null;
+  }));
+  return batch.filter((item): item is AddedEntry => item !== null);
 }
 
 function addedEntries() {
-  return process.env.BLOB_READ_WRITE_TOKEN ? blobEntries() : localEntries();
+  return storageConfigured() ? remoteEntries() : localEntries();
 }
 
 async function loadStories(): Promise<Story[]> {
@@ -188,6 +193,10 @@ async function loadStories(): Promise<Story[]> {
     .filter(story => !deleted.has(story.slug))
     // Legacy records may carry the 0,0 no-GPS sentinel; present it as no
     // coordinates everywhere (web, panel inputs and map) instead of 0°.
+    .map(story => ({
+      ...story,
+      photos: story.photos.map(photo => ({ ...photo, url: rewriteLegacyPublicUrl(photo.url) })),
+    }))
     .map(story => {
       const zero = (point?: GeoPoint | null) =>
         point && point.latitude === 0 && point.longitude === 0;
@@ -202,11 +211,11 @@ async function loadStories(): Promise<Story[]> {
       (b.startDate || b.publishedAt).localeCompare(a.startDate || a.publishedAt));
 }
 
-// Blob-backed catalogue cached on the server: without this every page view
+// Remote catalogue cached on the server: without this every page view
 // ran list() (an Advanced Request) plus a download of every story JSON.
 // Mutations invalidate the tag with expire: 0, so reads after a save are
 // fresh; the hourly revalidate only covers changes made outside the app.
-// Local/test data (no Blob token) bypasses the cache entirely.
+// Local/test data (no remote storage) bypasses the cache entirely.
 async function cachedStories(): Promise<Story[]> {
   "use cache";
   cacheTag(STORIES_TAG);
@@ -215,8 +224,8 @@ async function cachedStories(): Promise<Story[]> {
 }
 
 export async function getStories(): Promise<Story[]> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return loadStories();
-  // Defer to request time as before, so builds never list Blob; the cached
+  if (!storageConfigured()) return loadStories();
+  // Defer to request time as before, so builds never list storage; the cached
   // catalogue itself is shared across requests until a mutation invalidates.
   await connection();
   return cachedStories();
@@ -256,17 +265,13 @@ async function saveRevision(change: Revision, base: string) {
   const id = "revision-" + change.slug + "-" +
     createHash("sha256").update(base).digest("hex").slice(0, 16);
   try {
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      await put("stories/" + id + ".json", JSON.stringify(change), {
-        access: "public", contentType: "application/json", addRandomSuffix: false, allowOverwrite: false,
-      });
+    if (storageConfigured()) {
+      await putObject("public", "stories/" + id + ".json", JSON.stringify(change),
+        "application/json");
     } else await publishLocal(change, id);
   } catch (error) {
     if (error instanceof StoryError && error.status === 409) throw stale();
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const existing = await list({ prefix: "stories/" + id + ".json", limit: 1 }).catch(() => null);
-      if (existing?.blobs.length) throw stale();
-    }
+    if (error instanceof StorageConflictError) throw stale();
     throw error;
   }
   return id + ".json";
@@ -285,9 +290,9 @@ async function removeSupersededRevisions(slugValue: string, keepName: string, be
       !("photos" in item.entry) && item.entry.slug === slugValue &&
       !item.name.endsWith(keepName) &&
       (item.entry as Revision).updatedAt < before);
-    await Promise.allSettled(obsolete.map(({ name, url }) =>
-      process.env.BLOB_READ_WRITE_TOKEN
-        ? del(url ?? name)
+    await Promise.allSettled(obsolete.map(({ name }) =>
+      storageConfigured()
+        ? deleteObjects("public", [name])
         : unlink(path.join(localData(), "stories", path.basename(name)))));
   } catch {
     console.warn("No se pudieron retirar revisiones anteriores de una historia.");
@@ -371,10 +376,9 @@ export async function createStory(story: NewStory | InstagramStory, photos: Uplo
       });
     }
     try {
-      if (process.env.BLOB_READ_WRITE_TOKEN) {
-        await put("stories/" + story.slug + ".json", JSON.stringify(post), {
-          access: "public", addRandomSuffix: false, allowOverwrite: false, contentType: "application/json",
-        });
+      if (storageConfigured()) {
+        await putObject("public", "stories/" + story.slug + ".json",
+          JSON.stringify(post), "application/json");
       } else await publishLocal(post);
       invalidateStories();
     } catch (error) {
@@ -450,18 +454,16 @@ export async function deleteStory(slugValue: string, expectedVersion?: string) {
   const record = { kind: "deleted" as const, slug: slugValue, deletedAt: revisionTime() };
   const id = "deleted-" + slugValue;
   try {
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      await put("stories/" + id + ".json", JSON.stringify(record), {
-        access: "public", contentType: "application/json", addRandomSuffix: false, allowOverwrite: false,
-      });
+    if (storageConfigured()) {
+      await putObject("public", "stories/" + id + ".json", JSON.stringify(record),
+        "application/json");
     } else await publishLocal(record, id);
   } catch (error) {
     if (error instanceof StoryError && error.status === 409) {
       throw new StoryError("La historia ya se borró.", 409);
     }
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const existing = await list({ prefix: "stories/" + id + ".json", limit: 1 }).catch(() => null);
-      if (existing?.blobs.length) throw new StoryError("La historia ya se borró.", 409);
+    if (error instanceof StorageConflictError) {
+      throw new StoryError("La historia ya se borró.", 409);
     }
     throw error;
   }
@@ -484,7 +486,12 @@ export async function deleteStory(slugValue: string, expectedVersion?: string) {
     try {
       const local = url.match(/^\/api\/photos\/([a-f\d-]{36}\.webp)$/);
       if (local) await unlink(path.join(localData(), "photos", local[1]));
-      else if (/^https:\/\/[a-z\d-]+\.public\.blob\.vercel-storage\.com\//.test(url)) await del(url);
+      else if (publicKeyFromUrl(url)) {
+        // Baseline catalogue photos live in remote storage; without it
+        // configured they cannot be removed and must be reported as such.
+        if (!storageConfigured()) throw new Error("Foto remota no disponible");
+        await deleteObjects("public", [publicKeyFromUrl(url)!]);
+      }
       else continue;
       photosRemoved++;
     } catch {
@@ -497,9 +504,9 @@ export async function deleteStory(slugValue: string, expectedVersion?: string) {
     const obsolete = entries.filter(({ entry }) =>
       "slug" in entry && entry.slug === slugValue &&
       !("kind" in entry && entry.kind === "deleted"));
-    await Promise.allSettled(obsolete.map(({ name, url }) =>
-      process.env.BLOB_READ_WRITE_TOKEN
-        ? del(url ?? name)
+    await Promise.allSettled(obsolete.map(({ name }) =>
+      storageConfigured()
+        ? deleteObjects("public", [name])
         : unlink(path.join(localData(), "stories", path.basename(name)))));
   } catch {
     console.warn("No se pudieron retirar los registros de una historia borrada.");
@@ -509,9 +516,9 @@ export async function deleteStory(slugValue: string, expectedVersion?: string) {
 
 // On a failed write only discard files created by this request.
 async function withPhotos(photos: Upload[], commit: (added: Story["photos"]) => Promise<void>) {
-  const remote = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  const remote = storageConfigured();
   const added: Story["photos"] = [];
-  const options = { access: "public", addRandomSuffix: false, allowOverwrite: false, cacheControlMaxAge: 31536000 } as const;
+  const options = { cacheControl: "31536000" } as const;
   if (!remote && photos.length) await mkdir(path.join(localData(), "photos"), { recursive: true });
   try {
     for (const { file, alt, point, origin, instagramId, instagramShortcode, caption } of photos) {
@@ -522,14 +529,16 @@ async function withPhotos(photos: Upload[], commit: (added: Story["photos"]) => 
       });
       const key = "photos/" + randomUUID() + ".webp";
       let url = "/api/" + key;
-      if (remote) url = (await put(key, data, { ...options, contentType: "image/webp" })).url;
+      if (remote) url = (await putObject("public", key, data, "image/webp", options)).url;
       else await writeFile(path.join(localData(), key), data, { flag: "wx" });
       added.push({ url, alt, ...metadata, point: point === null ? undefined : point ?? gpsPoint, metadata: { ...photoMetadata, origin: origin ?? "web", instagramId, instagramShortcode, caption } });
     }
     await commit(added);
   } catch (error) {
     await Promise.allSettled(added.map(({ url }) =>
-      remote ? del(url) : unlink(path.join(localData(), "photos", path.basename(url)))));
+      remote
+        ? deleteObjects("public", [publicKeyFromUrl(url) ?? url])
+        : unlink(path.join(localData(), "photos", path.basename(url)))));
     throw error;
   }
 }

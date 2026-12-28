@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
-import { del, list, put } from "@vercel/blob";
+import {
+  deleteObjects, listObjects, publicKeyFromUrl, putObject, storageConfigured,
+  StorageConflictError,
+} from "@/lib/object-storage";
 import sharp from "sharp";
 import { z } from "zod";
 import { getInstagramAccessToken, instagramProductionConfigured } from "@/lib/instagram-connection";
@@ -82,14 +85,15 @@ export function instagramApi(token: string, signal: AbortSignal) {
 async function removeTemporary(urls: string[], orphanKeys: string[]) {
   const targets = [...urls];
   for (const key of orphanKeys) {
-    const found = await list({ prefix: key, limit: 1 }).catch(() => null);
-    for (const blob of found?.blobs ?? []) targets.push(blob.url);
+    const folder = key.split("/").slice(0, -1).join("/");
+    const found = await listObjects("public", folder).catch(() => []);
+    for (const item of found) if (item.pathname === key) targets.push(item.url);
   }
   let remaining = [...new Set(targets)];
   for (let attempt = 0; attempt < 2 && remaining.length; attempt++) {
     if (attempt) await wait(1000).catch(() => undefined);
     const results = await Promise.allSettled(remaining.map(url =>
-      del(url, { abortSignal: AbortSignal.timeout(10_000) })));
+      deleteObjects("public", [publicKeyFromUrl(url) ?? url])));
     remaining = remaining.filter((_, index) => results[index].status === "rejected");
   }
   if (remaining.length) {
@@ -121,10 +125,7 @@ export async function publishToInstagram(
   async function upload(jpeg: Buffer) {
     const key = "instagram-upload/" + randomUUID() + ".jpg";
     attempted.push(key);
-    const { url } = await put(key, jpeg, {
-      access: "public", contentType: "image/jpeg", addRandomSuffix: false,
-      allowOverwrite: false, abortSignal: signal,
-    });
+    const { url } = await putObject("public", key, jpeg, "image/jpeg", { signal });
     temporary.push(url);
     return url;
   }
@@ -136,8 +137,14 @@ export async function publishToInstagram(
     async function publish(creation_id: string) {
       const media = container.parse(await api.request(owner + "/media_publish", { creation_id }));
       // A confirmed outgoing post must not be suggested as a new trip on the next login.
-      if (process.env.INBOX_READ_WRITE_TOKEN) {
-        await savePrivate("instagram-sent/" + media.id + ".json", JSON.stringify({ slug: story.slug }), "application/json");
+      if (storageConfigured()) {
+        // Create-only: a repeated confirmation for the same media id is
+        // already recorded, which is exactly the state we want.
+        await savePrivate("instagram-sent/" + media.id + ".json",
+          JSON.stringify({ slug: story.slug }), "application/json")
+          .catch(error => {
+            if (!(error instanceof StorageConflictError)) throw error;
+          });
       }
     }
     const endpoint = owner + "/media";

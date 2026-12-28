@@ -1,6 +1,6 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
-import { BlobNotFoundError, head } from "@vercel/blob";
+import { objectExists, storageConfigured } from "@/lib/object-storage";
 import { NextResponse, type NextRequest } from "next/server";
 import publications from "@/content/instagram-stories.json";
 import { localData } from "@/lib/storage";
@@ -15,11 +15,11 @@ async function exists(slug: string) {
   // existence check below is what actually decides.
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 100) return false;
   try {
-    if (process.env.BLOB_READ_WRITE_TOKEN) await head("stories/" + slug + ".json");
+    if (storageConfigured()) return objectExists("public", "stories/" + slug + ".json");
     else await access(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ localData(), "stories", slug + ".json"));
     return true;
   } catch (error) {
-    if (error instanceof BlobNotFoundError || (error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw error;
   }
 }

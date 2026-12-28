@@ -9,7 +9,7 @@ test("recuperar la contraseña por correo, iniciar sesión y rechazar la reutili
   const { LIBERTY_DATA_DIR, ADMIN_USERNAME, LIBERTY_TEST_RUN } = process.env;
   if (!LIBERTY_TEST_RUN || LIBERTY_DATA_DIR !== path.resolve(".data", "e2e-" + LIBERTY_TEST_RUN) ||
       ADMIN_USERNAME !== "admin@libertyenruta.com" || baseURL !== "https://localhost:3299" ||
-      process.env.VERCEL || process.env.INBOX_READ_WRITE_TOKEN) throw new Error("Se requiere el entorno local de pruebas.");
+      process.env.VERCEL || process.env.LIBERTY_SUPABASE_SECRET_KEY) throw new Error("Se requiere el entorno local de pruebas.");
   const mailbox = path.join(LIBERTY_DATA_DIR, "recovery-mail.txt");
   const auth = path.join(LIBERTY_DATA_DIR, "auth");
   const file = path.join(auth, "member-" + createHash("sha256").update(ADMIN_USERNAME).digest("hex") + ".json");
@@ -106,7 +106,7 @@ async function withDemo(browser: Browser, baseURL: string | undefined,
   const { LIBERTY_DATA_DIR, ADMIN_USERNAME, LIBERTY_TEST_RUN } = process.env;
   if (!LIBERTY_TEST_RUN || LIBERTY_DATA_DIR !== path.resolve(".data", "e2e-" + LIBERTY_TEST_RUN) ||
       ADMIN_USERNAME !== "admin@libertyenruta.com" || baseURL !== "https://localhost:3299" ||
-      process.env.VERCEL || process.env.INBOX_READ_WRITE_TOKEN) throw new Error("Se requiere el entorno local de pruebas.");
+      process.env.VERCEL || process.env.LIBERTY_SUPABASE_SECRET_KEY) throw new Error("Se requiere el entorno local de pruebas.");
   // Each browser starts with a fresh account and its own per-instance rate limiter.
   const directory = await mkdtemp(path.resolve(".data", "e2e-activation-"));
   const origin = "https://localhost:3300";

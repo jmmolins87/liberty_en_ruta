@@ -2,6 +2,7 @@ import { memberEmail } from "@/lib/features";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { matchesPassword, passwordSnapshot } from "@/lib/admin-password";
+import { storageConfigured } from "@/lib/object-storage";
 
 const secure = process.env.NODE_ENV === "production";
 const lifetime = 8 * 60 * 60;
@@ -29,7 +30,7 @@ export function adminConfigured() {
   if (!secret || Buffer.byteLength(secret.trim()) < 32) return false;
   if (!process.env.VERCEL && !process.env.VERCEL_ENV) return true;
   return process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production" &&
-    Boolean(process.env.INBOX_READ_WRITE_TOKEN && process.env.INBOX_READ_WRITE_TOKEN !== process.env.BLOB_READ_WRITE_TOKEN);
+    storageConfigured();
 }
 
 function demoEnabled() {

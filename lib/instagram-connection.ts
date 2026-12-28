@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { deletePrivate, privateFile, privateRecords, savePrivate } from "@/lib/storage";
+import { storageConfigured } from "@/lib/object-storage";
 
 export const instagramScopes = ["instagram_business_basic", "instagram_business_content_publish"] as const;
 const folder = "instagram-connection";
@@ -34,8 +35,7 @@ const profileSchema = z.object({
 export function instagramProductionConfigured() {
   return process.env.NODE_ENV === "production" && process.env.VERCEL === "1" &&
     process.env.VERCEL_ENV === "production" && !process.env.LIBERTY_DATA_DIR &&
-    Boolean(process.env.BLOB_READ_WRITE_TOKEN && process.env.INBOX_READ_WRITE_TOKEN &&
-      process.env.INBOX_READ_WRITE_TOKEN !== process.env.BLOB_READ_WRITE_TOKEN);
+    storageConfigured();
 }
 
 function appCredentials() {
@@ -123,7 +123,7 @@ async function refresh(stored: StoredToken) {
 
 /**
  * The member authorizes Instagram once. The long-lived token is encrypted in
- * the private Blob store (never in the public store or browser) and refreshed
+ * the private Supabase bucket (never in the public bucket or browser) and refreshed
  * opportunistically after Meta's 24-hour minimum age, so sync keeps working
  * without manually copying a new token into Vercel every 60 days.
  */

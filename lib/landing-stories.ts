@@ -28,7 +28,9 @@ const cover = z.object({
       const url = new URL(value);
       return url.protocol === "https:" && !url.port && !url.username && !url.password &&
         (url.hostname === "lh3.googleusercontent.com" ||
-         /^[a-z0-9-]+(?:\.public\.blob)?\.vercel-storage\.com$/.test(url.hostname));
+         /^[a-z0-9-]+(?:\.public\.blob)?\.vercel-storage\.com$/.test(url.hostname) ||
+         (/^[a-z0-9-]+\.supabase\.co$/.test(url.hostname) &&
+          url.pathname.startsWith("/storage/v1/object/public/")));
     }),
   }),
 });

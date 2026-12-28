@@ -23,7 +23,7 @@ describe("estadísticas agregadas", () => {
   });
   it("registra y lee recuentos agregados en el almacén privado local", async () => {
     vi.stubEnv("LIBERTY_DATA_DIR", await mkdtemp(path.join(tmpdir(), "liberty-analytics-")));
-    vi.stubEnv("INBOX_READ_WRITE_TOKEN", "");
+    vi.stubEnv("LIBERTY_SUPABASE_URL", "");
     await recordAnalytics({ type: "pageview", path: "/", visit: true, referrer: "instagram", device: "movil" });
     await recordAnalytics({ type: "click", path: "/", kind: "historia", target: "ori-huela" });
     const loaded = await loadAnalytics(7);

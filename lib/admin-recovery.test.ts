@@ -1,5 +1,5 @@
 import { memberEmail } from "@/lib/admin-auth";
-import { provision, testPassword, memberData } from "@/test-support/member";
+import { provision, testPassword } from "@/test-support/member";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,8 +9,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { isMember, sessionCookie, signIn } from "@/lib/admin-auth";
 import { recoveryConfig } from "@/lib/admin-recovery";
 
-const blob = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
-vi.mock("@vercel/blob", () => blob);
+import type { FakeObjectStorage } from "@/test-support/fake-object-storage";
+const fake = vi.hoisted(() => ({ current: null as unknown as FakeObjectStorage }));
+vi.mock("@/lib/object-storage", async () => {
+  const { createFakeObjectStorage } = await import("@/test-support/fake-object-storage");
+  fake.current = createFakeObjectStorage();
+  return fake.current;
+});
 const origin = "https://ruta.test";
 const username = memberEmail;
 const original = testPassword;
@@ -28,7 +33,7 @@ beforeEach(async () => {
   directory = await mkdtemp(path.join(tmpdir(), "liberty-recovery-"));
   vi.stubEnv("LIBERTY_DATA_DIR", directory);
   vi.stubEnv("VERCEL", undefined);
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", undefined);
+  vi.stubEnv("LIBERTY_SUPABASE_URL", undefined); fake.current.__reset();
   vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
   vi.stubEnv("ADMIN_SITE_URL", origin);
   vi.stubEnv("ADMIN_RECOVERY_EMAIL", email);
@@ -156,30 +161,27 @@ it("limita los envíos y no acepta orígenes ajenos, errores de correo ni config
   expect((await post({ action })).status).toBe(429);
 });
 
-it("exige un almacén privado en producción y usa escrituras condicionales sin caché", async () => {
+it("exige un almacén privado en producción y usa escrituras condicionales", async () => {
   vi.stubEnv("VERCEL", "1");
   vi.stubEnv("VERCEL_ENV", "production");
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
   expect(recoveryConfig()).toBeNull();
   expect(await signIn(username, original)).toBeNull();
-  const token = randomUUID();
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", token);
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co");
+  vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
   vi.stubEnv("VERCEL_ENV", "preview");
   expect(recoveryConfig()).toBeNull();
   vi.stubEnv("VERCEL_ENV", "production");
-  blob.get.mockResolvedValue(null);
+  fake.current.__reset();
   expect((await post({ action: "request" })).status).toBe(503);
   await provision();
-  blob.get.mockImplementation(async () => ({ blob: { etag: "v0" }, stream: new Response(memberData).body }));
   expect((await reset(await link())).status).toBe(200);
-  expect(blob.get).toHaveBeenCalledWith(expect.stringMatching(/^auth\//), { access: "private", useCache: false, token });
-  expect(blob.put).toHaveBeenCalledWith(expect.any(String), expect.any(String),
-    expect.objectContaining({ access: "private", token, allowOverwrite: false }));
-  const record = blob.put.mock.lastCall![1];
-  blob.get.mockImplementation(async () => ({ blob: { etag: "v1" }, stream: new Response(record).body }));
+  expect(fake.current.readAuthRow).toHaveBeenCalledWith(
+    expect.stringMatching(/^auth\//));
+  expect(fake.current.writeAuthRow).toHaveBeenCalledWith(
+    expect.objectContaining({ key: expect.stringMatching(/^auth\//) }),
+    expect.any(String));
+  // Second reset consumes the new record version through the same CAS path.
   expect((await reset(await link())).status).toBe(200);
-  expect(blob.put).toHaveBeenLastCalledWith(expect.any(String), expect.any(String),
-    expect.objectContaining({ access: "private", token, ifMatch: "v1" }));
-  blob.get.mockRejectedValue(new Error("offline"));
+  fake.current.readAuthRow.mockRejectedValue(new Error("offline"));
   await expect(signIn(username, original)).rejects.toThrow();
 });

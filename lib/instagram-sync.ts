@@ -126,7 +126,7 @@ export async function outgoingInstagramReview(): Promise<OutgoingStory[]> {
   return pending;
 }
 
-const blobPhoto = /^https:\/\/[a-z\d-]+\.public\.blob\.vercel-storage\.com\/photos\/[a-f\d-]{36}\.webp$/;
+const storedPhotoUrl = /^https:\/\/(?:[a-z\d-]+\.public\.blob\.vercel-storage\.com|[a-z\d-]+\.supabase\.co\/storage\/v1\/object\/public\/[a-z\d-_]+)\/photos\/[a-f\d-]{36}\.webp$/;
 const localPhoto = /^\/api\/photos\/([a-f\d-]{36}\.webp)$/;
 const maxPhotoBytes = 8_000_000;
 
@@ -137,7 +137,7 @@ async function storedPhoto(url: string, alt: string) {
     if (bytes.byteLength > maxPhotoBytes) throw new Error("Foto demasiado grande.");
     return { file: new File([bytes], local[1], { type: "image/webp" }), alt };
   }
-  if (!blobPhoto.test(url)) throw new Error("Foto no reconocida.");
+  if (!storedPhotoUrl.test(url)) throw new Error("Foto no reconocida.");
   const response = await fetch(url, {
     redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15_000),
   });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { adminConfigured, memberEmail } from "@/lib/admin-auth";
+import { storageConfigured } from "@/lib/object-storage";
 
 const address = z.email().max(254);
 
@@ -23,8 +24,7 @@ export function mailFor(email?: string, extraEmails: string[] = []) {
       !from || !apiKey || !url || url.username || url.password) return null;
   const local = !process.env.VERCEL && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if (url.protocol !== "https:" && !(local && url.protocol === "http:")) return null;
-  if (process.env.VERCEL && (process.env.VERCEL_ENV !== "production" ||
-      !process.env.INBOX_READ_WRITE_TOKEN || process.env.INBOX_READ_WRITE_TOKEN === process.env.BLOB_READ_WRITE_TOKEN)) return null;
+  if (process.env.VERCEL && (process.env.VERCEL_ENV !== "production" || !storageConfigured())) return null;
   const emails = [email];
   for (const extra of extraEmails) {
     const candidate = extra.trim().toLowerCase();

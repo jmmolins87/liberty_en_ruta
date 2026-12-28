@@ -40,7 +40,7 @@ test("un miembro publica una historia con dos fotos y cierra su sesión", async 
   const origin = new URL(process.env.LANDING_URL || baseURL || "http://localhost:3299").origin;
   const { ADMIN_USERNAME, ADMIN_PASSWORD, LIBERTY_DATA_DIR } = process.env;
   const directory = path.resolve(LIBERTY_DATA_DIR || ".");
-  if (!ADMIN_USERNAME || !ADMIN_PASSWORD || process.env.BLOB_READ_WRITE_TOKEN ||
+  if (!ADMIN_USERNAME || !ADMIN_PASSWORD || process.env.LIBERTY_SUPABASE_SECRET_KEY ||
       !/^https?:\/\/(localhost|127\.0\.0\.1):3299$/.test(origin) ||
       path.dirname(directory) !== path.resolve(".data") || !path.basename(directory).startsWith("e2e-")) {
     throw new Error("Se requiere el servidor local de pruebas y su directorio aislado.");

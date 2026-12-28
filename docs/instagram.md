@@ -7,7 +7,7 @@ autoriza `instagram_business_basic` e `instagram_business_content_publish`.
 
 El servidor intercambia el código por un token de larga duración, comprueba
 que la cuenta sea exactamente `@liberty_en_ruta` y guarda el token cifrado
-(AES-256-GCM) en el Blob privado. No se guarda en el navegador ni en el Blob
+(AES-256-GCM) en el bucket privado de Supabase. No se guarda en el navegador ni en el bucket
 público. Cuando el token tiene más de 24 horas, la web lo renueva
 automáticamente al usarlo y guarda la nueva versión cifrada, para que la
 sincronización siga activa sin copiar tokens manualmente cada 60 días.

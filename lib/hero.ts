@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { list, put } from "@vercel/blob";
+import { listObjects, putObject, rewriteLegacyPublicUrl, storageConfigured } from "@/lib/object-storage";
 import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 import { HERO_TAG, invalidateHero } from "@/lib/content-cache";
@@ -65,11 +65,9 @@ const record = z.object({
 
 async function readRecord(): Promise<HeroImage | null> {
   try {
-    // Blob listing uses the current time internally: defer to request time
-    // so prerendering home/portada never fails in Vercel builds.
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const { blobs } = await list({ prefix: "site/hero-", limit: 100 });
-      const latest = blobs.filter(b => b.pathname.endsWith(".json"))
+    if (storageConfigured()) {
+      const objects = await listObjects("public", "site");
+      const latest = objects.filter(b => b.pathname.startsWith("site/hero-") && b.pathname.endsWith(".json"))
         .sort((a, b) => b.pathname.localeCompare(a.pathname))[0];
       if (!latest) return null;
       const response = await fetch(latest.url, { cache: "no-store" });
@@ -85,7 +83,10 @@ async function readRecord(): Promise<HeroImage | null> {
 
 async function loadHeroImage(): Promise<HeroImage> {
   const hero = (await readRecord()) ?? defaultHero;
-  return { ...hero, content: hero.content ?? defaultHeroContent };
+  return {
+    ...hero, url: rewriteLegacyPublicUrl(hero.url),
+    content: hero.content ?? defaultHeroContent,
+  };
 }
 
 // Same server-cache treatment as the story catalogue: no list() of
@@ -98,18 +99,16 @@ async function cachedHeroImage(): Promise<HeroImage> {
 }
 
 export async function getHeroImage(): Promise<HeroImage> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return loadHeroImage();
+  if (!storageConfigured()) return loadHeroImage();
   await connection();
   return cachedHeroImage();
 }
 
 async function saveRecord(hero: HeroImage) {
   const parsed = record.parse(hero);
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    await put("site/hero-" + Date.now() + ".json", JSON.stringify(parsed), {
-      access: "public", addRandomSuffix: false, allowOverwrite: false,
-      contentType: "application/json",
-    });
+  if (storageConfigured()) {
+    await putObject("public", "site/hero-" + Date.now() + ".json",
+      JSON.stringify(parsed), "application/json");
   } else {
     const dir = path.join(localData(), "site");
     await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -126,11 +125,9 @@ export async function saveHeroUpload(
   const { data, width, height, metadata, point } = await preparePhoto(file);
   const key = "photos/" + randomUUID() + ".webp";
   let url = "/api/" + key;
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    url = (await put(key, data, {
-      access: "public", addRandomSuffix: false, allowOverwrite: false,
-      contentType: "image/webp", cacheControlMaxAge: 31536000,
-    })).url;
+  if (storageConfigured()) {
+    url = (await putObject("public", key, data, "image/webp",
+      { cacheControl: "31536000" })).url;
   } else {
     const dir = path.join(localData(), "photos");
     await mkdir(dir, { recursive: true, mode: 0o700 });

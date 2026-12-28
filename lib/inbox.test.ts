@@ -26,7 +26,7 @@ beforeEach(async () => {
   ({ getInbox, submitDraft } = await import("@/lib/inbox"));
   directory = await mkdtemp(path.join(tmpdir(), "liberty-inbox-"));
   vi.stubEnv("LIBERTY_DATA_DIR", directory);
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", undefined);
+  vi.stubEnv("LIBERTY_SUPABASE_URL", undefined);
   vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("VERCEL_ENV", undefined);
   vi.stubEnv("NODE_ENV", "test");

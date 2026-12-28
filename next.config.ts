@@ -57,9 +57,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
-    // Fewer optimizer widths: every generated variant downloads the Blob
+    // Fewer optimizer widths: every generated variant downloads the stored
     // original once, and imported photos are at most ~1440px wide, so
-    // 750/2048/3840 only ever cost extra Blob transfer. Thumbnails use
+    // 750/2048/3840 only ever cost extra storage egress. Thumbnails use
     // imageSizes (64-256) via their sizes prop.
     deviceSizes: [640, 828, 1080, 1200, 1920],
     imageSizes: [64, 96, 128, 256, 384],
@@ -87,6 +87,12 @@ const nextConfig: NextConfig = {
         hostname: "*.vercel-storage.com",
         port: "",
         pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "*.supabase.co",
+        port: "",
+        pathname: "/storage/v1/object/public/**",
       },
     ],
   },
