@@ -2,7 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { del, list, put } from "@vercel/blob";
+import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
+import { invalidateStories, STORIES_TAG } from "@/lib/content-cache";
 import { z } from "zod";
 import publications from "@/content/instagram-stories.json";
 import { localData } from "@/lib/storage";
@@ -158,8 +160,7 @@ function addedEntries() {
   return process.env.BLOB_READ_WRITE_TOKEN ? blobEntries() : localEntries();
 }
 
-export async function getStories(): Promise<Story[]> {
-  await connection();
+async function loadStories(): Promise<Story[]> {
   const added = (await addedEntries()).map(({ entry }) => entry);
   const stories: Story[] = [...publications];
   const changes: Revision[] = [];
@@ -201,6 +202,26 @@ export async function getStories(): Promise<Story[]> {
       (b.startDate || b.publishedAt).localeCompare(a.startDate || a.publishedAt));
 }
 
+// Blob-backed catalogue cached on the server: without this every page view
+// ran list() (an Advanced Request) plus a download of every story JSON.
+// Mutations invalidate the tag with expire: 0, so reads after a save are
+// fresh; the hourly revalidate only covers changes made outside the app.
+// Local/test data (no Blob token) bypasses the cache entirely.
+async function cachedStories(): Promise<Story[]> {
+  "use cache";
+  cacheTag(STORIES_TAG);
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  return loadStories();
+}
+
+export async function getStories(): Promise<Story[]> {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return loadStories();
+  // Defer to request time as before, so builds never list Blob; the cached
+  // catalogue itself is shared across requests until a mutation invalidates.
+  await connection();
+  return cachedStories();
+}
+
 export function storyVersion(story: Story) {
   return createHash("sha256").update(JSON.stringify(story)).digest("hex");
 }
@@ -224,6 +245,7 @@ export async function saveLocation(input: z.infer<typeof place>, expectedVersion
   if (expectedVersion && expectedVersion !== base) throw stale();
   const change = { ...update, updatedAt: revisionTime(), baseVersion: base };
   await saveRevision(change, base);
+  invalidateStories();
 }
 
 async function saveRevision(change: Revision, base: string) {
@@ -354,6 +376,7 @@ export async function createStory(story: NewStory | InstagramStory, photos: Uplo
           access: "public", addRandomSuffix: false, allowOverwrite: false, contentType: "application/json",
         });
       } else await publishLocal(post);
+      invalidateStories();
     } catch (error) {
       if (error instanceof StoryError) throw error;
       // A concurrent create with the same slug won the race between the
@@ -402,6 +425,7 @@ export async function saveStoryEdit(input: StoryEdit) {
     });
     savedName = await saveRevision(change, version);
   });
+  invalidateStories();
   await removeSupersededRevisions(slug, savedName, savedAt);
 }
 
@@ -441,6 +465,8 @@ export async function deleteStory(slugValue: string, expectedVersion?: string) {
     }
     throw error;
   }
+
+  invalidateStories();
 
   // The tombstone already hides the story; record/photo cleanup is
   // best-effort and reported, never a reason to resurrect it.
@@ -485,7 +511,7 @@ export async function deleteStory(slugValue: string, expectedVersion?: string) {
 async function withPhotos(photos: Upload[], commit: (added: Story["photos"]) => Promise<void>) {
   const remote = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
   const added: Story["photos"] = [];
-  const options = { access: "public", addRandomSuffix: false, allowOverwrite: false } as const;
+  const options = { access: "public", addRandomSuffix: false, allowOverwrite: false, cacheControlMaxAge: 31536000 } as const;
   if (!remote && photos.length) await mkdir(path.join(localData(), "photos"), { recursive: true });
   try {
     for (const { file, alt, point, origin, instagramId, instagramShortcode, caption } of photos) {

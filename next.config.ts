@@ -57,6 +57,18 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
+    // Fewer optimizer widths: every generated variant downloads the Blob
+    // original once, and imported photos are at most ~1440px wide, so
+    // 750/2048/3840 only ever cost extra Blob transfer. Thumbnails use
+    // imageSizes (64-256) via their sizes prop.
+    deviceSizes: [640, 828, 1080, 1200, 1920],
+    imageSizes: [64, 96, 128, 256, 384],
+    // Optimized variants of immutable photo URLs stay cached for 30 days
+    // instead of re-downloading the original every few hours.
+    minimumCacheTTL: 2592000,
+    // The default hero is served from /api/photos/...; allow the optimizer
+    // to resize it instead of sending the full JPEG to every visitor.
+    localPatterns: [{ pathname: "/api/photos/**", search: "" }],
     remotePatterns: [
       {
         protocol: "https",
