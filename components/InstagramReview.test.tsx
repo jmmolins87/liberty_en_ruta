@@ -36,7 +36,7 @@ it("la guía técnica es secundaria si falta la app de Instagram", async () => {
   expect(view.queryByRole("link", { name: /conectar Instagram/i })).toBeNull();
   fireEvent.click(button);
   expect(view.getByRole("button", { name: "Ocultar pasos" }).getAttribute("aria-expanded")).toBe("true");
-  expect(view.getByText("https://www.libertyenruta.com/api/admin/instagram/connect")).toBeTruthy();
+  expect(view.getAllByText("https://www.libertyenruta.com/api/admin/instagram/connect").length).toBeGreaterThan(0);
   expect(view.getByText(/INSTAGRAM_APP_ID/)).toBeTruthy();
   expect(view.getByText(/INSTAGRAM_APP_SECRET/)).toBeTruthy();
   expect(view.getByRole("link", { name: "Meta for Developers" }).getAttribute("href"))

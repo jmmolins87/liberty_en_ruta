@@ -4,7 +4,10 @@ import {
   createInstagramState,
   exchangeInstagramCode,
   getInstagramAccessToken,
+  extractInstagramCode,
   instagramAuthorizationUrl,
+  instagramConnectConfigured,
+  saveInstagramAppCredentials,
   saveInstagramToken,
   validInstagramState,
 } from "@/lib/instagram-connection";
@@ -44,11 +47,11 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("crea una autorización con estado firmado y ambos permisos", () => {
+it("crea una autorización con estado firmado y ambos permisos", async () => {
   const state = createInstagramState();
   expect(validInstagramState(state, state)).toBe(true);
   expect(validInstagramState(state, state + "x")).toBe(false);
-  const url = new URL(instagramAuthorizationUrl(request, state));
+  const url = new URL(await instagramAuthorizationUrl(request, state));
   expect(url.origin + url.pathname).toBe("https://www.instagram.com/oauth/authorize");
   expect(url.searchParams.get("redirect_uri")).toBe("https://www.libertyenruta.com/api/admin/instagram/connect");
   expect(url.searchParams.get("scope")).toBe("instagram_business_basic,instagram_business_content_publish");
@@ -99,4 +102,21 @@ it("renueva automáticamente un token de más de 24 horas y conserva el nuevo ci
   expect(files.size).toBe(2);
   expect([...files.values()].join("")).not.toContain("renewed-token");
   expect(await getInstagramAccessToken()).toBe("renewed-token");
+});
+
+it("guarda las credenciales del asistente cifradas y las usa sin variables de entorno", async () => {
+  vi.stubEnv("INSTAGRAM_APP_ID", undefined);
+  vi.stubEnv("INSTAGRAM_APP_SECRET", undefined);
+  expect(await instagramConnectConfigured()).toBe(false);
+  await saveInstagramAppCredentials("987654321", "app-secret-del-asistente-123");
+  expect([...files.values()].join("")).not.toContain("app-secret-del-asistente-123");
+  expect(await instagramConnectConfigured()).toBe(true);
+  const url = new URL(await instagramAuthorizationUrl(request, createInstagramState()));
+  expect(url.searchParams.get("client_id")).toBe("987654321");
+});
+
+it("extrae el código OAuth pegado como código suelto o URL de vuelta", () => {
+  expect(extractInstagramCode("AQD-codigo_123456")).toBe("AQD-codigo_123456");
+  expect(extractInstagramCode("https://www.libertyenruta.com/api/admin/instagram/connect?code=AQD-xyz_789&state=abc#_")).toBe("AQD-xyz_789");
+  expect(extractInstagramCode("no vale")).toBeNull();
 });

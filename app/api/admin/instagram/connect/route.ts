@@ -48,10 +48,10 @@ export async function GET(request: NextRequest) {
   if (!await isMember(request.cookies.get(sessionCookie.name)?.value)) {
     return NextResponse.redirect(new URL("/admin", request.url));
   }
-  if (!instagramConnectConfigured()) return redirect(request, "error");
+  if (!await instagramConnectConfigured()) return redirect(request, "error");
 
   const nextState = createInstagramState();
-  const response = NextResponse.redirect(instagramAuthorizationUrl(request, nextState));
+  const response = NextResponse.redirect(await instagramAuthorizationUrl(request, nextState));
   response.cookies.set(stateCookie, nextState, {
     httpOnly: true,
     secure: true,
