@@ -3,7 +3,6 @@
 // caller presents it. Remove this route and the env var after seeding.
 import { createHash, timingSafeEqual } from "node:crypto";
 import publications from "@/content/instagram-stories.json";
-import { fetchPublicProfile } from "@/lib/instagram-public";
 import { publicKeyFromUrl, putObject } from "@/lib/object-storage";
 import { createStory, deleteStory, getStories, saveStoryEdit, storyVersion } from "@/lib/stories";
 
@@ -25,13 +24,14 @@ export async function POST(request: Request) {
 }
 
 async function seed() {
-  const profile = await fetchPublicProfile();
+  // Instagram rate-limits Vercel IPs (429); the production image optimizer
+  // cache still serves every catalogue photo, so seed from there.
   const byShortcode = new Map<string, string[]>();
-  for (const { node } of profile.data.user.edge_owner_to_timeline_media.edges) {
-    const children = node.edge_sidecar_to_children?.edges.map(edge => edge.node);
-    const assets = children?.length ? children : [node];
-    byShortcode.set(node.shortcode,
-      assets.map(asset => asset.display_url ?? ""));
+  for (const story of publications) {
+    const code = /\/p\/([\w-]+)\//.exec(story.source)?.[1] ?? "";
+    byShortcode.set(code, story.photos.map(photo =>
+      "https://www.libertyenruta.com/_next/image?url=" +
+      encodeURIComponent(photo.url) + "&w=1920&q=90"));
   }
   let uploaded = 0, shaMatch = 0, shaDiff = 0;
   const missing: string[] = [];
