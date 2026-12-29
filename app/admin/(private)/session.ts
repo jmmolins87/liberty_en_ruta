@@ -11,5 +11,6 @@ export async function requirePanelRole() {
 }
 
 export async function requireMember() {
-  if (await requirePanelRole() !== "member") redirect("/admin");
+  const role = await requirePanelRole();
+  if (role !== "member" && role !== "admin") redirect("/admin");
 }

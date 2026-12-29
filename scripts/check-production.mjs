@@ -46,6 +46,20 @@ if (args.some(arg => arg !== "--ci")) {
     if (!read(name)) missing("Falta " + name);
   }
 
+  // Admin opcional de entorno (lib/admin-auth.ts): o están las dos
+  // variables y el hash tiene formato sal:hash, o no hay admin.
+  const adminUser = read("LIBERTY_ADMIN_USERNAME")?.toLowerCase();
+  const adminHash = read("LIBERTY_ADMIN_PASSWORD_HASH");
+  if (Boolean(adminUser) !== Boolean(adminHash)) {
+    problems.push("LIBERTY_ADMIN_USERNAME y LIBERTY_ADMIN_PASSWORD_HASH deben definirse juntas.");
+  }
+  if (adminUser && (adminUser === memberEmail || adminUser === "demo")) {
+    problems.push("LIBERTY_ADMIN_USERNAME debe ser distinto del buzón de la membresía y de demo.");
+  }
+  if (adminHash && !/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(adminHash)) {
+    problems.push("LIBERTY_ADMIN_PASSWORD_HASH debe tener formato <sal-hex>:<hash-hex> (scrypt), nunca la contraseña en claro.");
+  }
+
   if (read("ADMIN_SESSION_SECRET") && Buffer.byteLength(read("ADMIN_SESSION_SECRET")) < 32) {
     problems.push("ADMIN_SESSION_SECRET debe tener al menos 32 bytes.");
   }

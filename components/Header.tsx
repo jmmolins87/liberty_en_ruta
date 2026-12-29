@@ -14,7 +14,7 @@ async function AccountLink() {
   await io();
   const role = await sessionRole((await cookies()).get(sessionCookie.name)?.value);
   if (role) {
-    const username = role === "demo" ? "demo" : memberEmail;
+    const username = role === "demo" ? "demo" : role === "admin" ? "admin" : memberEmail;
     return <AccountMenu initial={username[0].toUpperCase()} />;
   }
   return (

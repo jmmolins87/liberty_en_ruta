@@ -42,6 +42,7 @@ Para probar la interfaz en desarrollo, activa `ADMIN_LOCAL_DEMO=true` en `.env.d
 | Variable de servidor | Uso |
 | --- | --- |
 | `ADMIN_DEMO_ENABLED` | `true` permite la demostración temporal antes de activar la cuenta, también en producción |
+| `LIBERTY_ADMIN_USERNAME` / `LIBERTY_ADMIN_PASSWORD_HASH` | Admin opcional para gestionar historias (CRUD) sin consumir la activación del regalo: usuario y hash scrypt `<sal-hex>:<hash-hex>`; la contraseña en claro nunca va en el entorno |
 | `ADMIN_SESSION_SECRET` | Secreto aleatorio de al menos 32 bytes para firmar las sesiones |
 | `ADMIN_ACTIVATION_EMAIL` | Una única dirección personal autorizada para activar la cuenta. Solo en el servidor. Se puede retirar tras la activación |
 | `ADMIN_RECOVERY_EMAIL` | Debe ser `admin@libertyenruta.com` para recuperar y aprobar subidas |

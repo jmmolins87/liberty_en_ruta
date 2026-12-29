@@ -36,6 +36,13 @@ reescriben al leer a la URL pública de Supabase del mismo objeto
      Vercel; no debe pasar por el chat.
    - Opcionales: `LIBERTY_PUBLIC_BUCKET` / `LIBERTY_PRIVATE_BUCKET`
      si se usan otros nombres de bucket.
+   - Admin para gestionar historias (CRUD completo) sin consumir la
+     activación del regalo ni quitar la demo: `LIBERTY_ADMIN_USERNAME`
+     (p. ej. `admin`) y `LIBERTY_ADMIN_PASSWORD_HASH` con formato
+     `<sal-hex>:<hash-hex>` scrypt (N=32768, r=8, p=3), generados en
+     local a partir de una contraseña que solo conoce el operador.
+     La contraseña en claro nunca va en Vercel, el chat ni el repo.
+     Quitar o rotar el hash invalida las sesiones admin al instante.
 4. Copiar los datos con el script (abajo) cuando Blob vuelva a
    responder. Si el almacén público sigue pausado (403), las 69 fotos
    del catálogo inicial (68 archivos únicos) son recuperables sin pagar
