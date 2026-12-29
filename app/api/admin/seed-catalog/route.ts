@@ -18,6 +18,13 @@ function authorized(request: Request) {
 
 export async function POST(request: Request) {
   if (!authorized(request)) return new Response(null, { status: 404 });
+  try { return await seed(); } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : String(error) },
+      { status: 500 });
+  }
+}
+
+async function seed() {
   const profile = await fetchPublicProfile();
   const byShortcode = new Map<string, string[]>();
   for (const { node } of profile.data.user.edge_owner_to_timeline_media.edges) {
