@@ -13,13 +13,20 @@ import { approve } from "@/test-support/upload";
 vi.mock("next/server", async original => ({
   ...await original<typeof import("next/server")>(), connection: async () => {},
 }));
-const blob = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), list: vi.fn(), del: vi.fn() }));
-vi.mock("@vercel/blob", () => blob);
+import type { FakeObjectStorage } from "@/test-support/fake-object-storage";
+const fake = vi.hoisted(() => ({ current: null as unknown as FakeObjectStorage }));
+vi.mock("@/lib/object-storage", async () => {
+  const { createFakeObjectStorage } = await import("@/test-support/fake-object-storage");
+  fake.current = createFakeObjectStorage();
+  return fake.current;
+});
+const blob = { get put() { return fake.current.putObject; },
+  get list() { return fake.current.listObjects; } };
 
 const url = "https://viaje.test/api/admin/instagram";
 const origin = new URL(url).origin;
-const store = "https://example.public.blob.vercel-storage.com/";
-const files = new Map<string, string>();
+const store = "https://test.supabase.co/storage/v1/object/public/liberty-public/";
+
 const photos: string[] = [];
 const photo = await sharp({ create: { width: 40, height: 45, channels: 3, background: "green" } }).png().toBuffer();
 // Fixtures must sit after the import baseline (the 2026-12-22 Navidad hero
@@ -36,7 +43,7 @@ let album: ReturnType<typeof image>[];
 let username: string;
 
 beforeEach(async () => {
-  files.clear();
+  fake.current.__reset();
   photos.length = 0;
   username = "Liberty_en_ruta";
   caption = "Pasamos por el puerto.";
@@ -52,25 +59,15 @@ beforeEach(async () => {
   vi.stubEnv("ADMIN_MAIL_FROM", "sender@example.test");
   vi.stubEnv("ADMIN_RECOVERY_EMAIL", memberEmail);
   vi.stubEnv("RESEND_API_KEY", randomUUID());
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", randomUUID());
+vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co");
+  vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
   vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", randomUUID());
   vi.stubEnv("INSTAGRAM_IMPORT_ENABLED", "true");
   vi.clearAllMocks();
-  files.set("instagram-sent/15.json", JSON.stringify({ slug: "ya-enviada-desde-la-web" }));
-  blob.get.mockImplementation(async (key: string) => files.has(key)
-    ? { stream: new Response(files.get(key)).body, blob: { etag: "current" } } : null);
-  blob.put.mockImplementation(async (key: string, value: string | Buffer, options) => {
-    if (!options.allowOverwrite && files.has(key)) throw new Error("Duplicada");
-    files.set(key, typeof value === "string" ? value : "imagen");
-    return { url: store + key };
-  });
-  blob.list.mockImplementation(async ({ prefix }: { prefix: string }) => ({
-    blobs: [...files.keys()].filter(key => key.startsWith(prefix)).map(pathname => ({ pathname, url: store + pathname })),
-  }));
+  fake.current.__buckets.private.set("instagram-sent/15.json", JSON.stringify({ slug: "ya-enviada-desde-la-web" }));
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const target = new URL(input);
-    if (input.startsWith(store)) return new Response(files.get(input.slice(store.length)));
+    if (input.startsWith(store)) return new Response(fake.current.__buckets.public.get(input.slice(store.length)) as string);
     if (target.hostname === "scontent.cdninstagram.com") {
       expect(init?.redirect).toBe("error");
       expect(init?.headers).toBeUndefined();

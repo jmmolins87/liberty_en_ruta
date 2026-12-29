@@ -4,7 +4,7 @@ import path from "node:path";
 import { memberEmail, renewSession, sessionRole } from "@/lib/admin-auth";
 import { passwordSnapshot, replacePassword } from "@/lib/admin-password";
 import { provision, testPassword } from "@/test-support/member";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { adminConfigured, clearLoginAttempts, isMember, loginAllowed, sameOrigin, sessionCookie, signIn } from "./admin-auth";
 import { checkForm } from "./admin-response";
@@ -20,6 +20,8 @@ beforeEach(async () => {
   vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("VERCEL_ENV", undefined);
   vi.stubEnv("ADMIN_LOCAL_DEMO", undefined);
+  vi.stubEnv("LIBERTY_ADMIN_USERNAME", undefined);
+  vi.stubEnv("LIBERTY_ADMIN_PASSWORD_HASH", undefined);
 });
 
 it("solo admite la clave corta si se activa la demo de desarrollo local", async () => {
@@ -139,6 +141,32 @@ it.each(["ADMIN_USERNAME", "ADMIN_PASSWORD"])("ignora la configuración antigua 
   expect(await signIn(process.env.ADMIN_USERNAME!, process.env.ADMIN_PASSWORD!)).toBeNull();
   expect(await signIn(memberEmail, password)).toBeTruthy();
 });
+
+it("el admin de entorno hace CRUD sin consumir la activación ni quitar la demo", async () => {
+  const adminPassword = randomUUID();
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(adminPassword, salt, 32, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }).toString("hex");
+  vi.stubEnv("ADMIN_DEMO_ENABLED", "true");
+  vi.stubEnv("LIBERTY_ADMIN_USERNAME", "admin");
+  vi.stubEnv("LIBERTY_ADMIN_PASSWORD_HASH", salt + ":" + hash);
+
+  expect(await signIn("admin", randomUUID())).toBeNull();
+  const token = (await signIn(" Admin ", adminPassword))!;
+  expect(await sessionRole(token)).toBe("admin");
+  // isMember gates every story create/edit/delete route: admin can CRUD.
+  expect(await isMember(token)).toBe(true);
+  // Gift untouched: demo still signs in and member is not provisioned.
+  const demo = (await signIn("demo", "demo"))!;
+  expect(await sessionRole(demo)).toBe("demo");
+  expect(await isMember(demo)).toBe(false);
+  expect(await signIn(username, adminPassword)).toBeNull();
+
+  // Removing/rotating the env hash invalidates admin sessions at once.
+  vi.stubEnv("LIBERTY_ADMIN_PASSWORD_HASH", undefined);
+  expect(await sessionRole(token)).toBeNull();
+  vi.stubEnv("LIBERTY_ADMIN_PASSWORD_HASH", "no-es-un-hash");
+  expect(await signIn("admin", adminPassword)).toBeNull();
+}, 20000);
 
 it("limita intentos por minuto sin confiar en IP declarada por el navegador", () => {
   vi.useFakeTimers();

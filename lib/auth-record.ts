@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { get, put } from "@vercel/blob";
+import { readAuthRow, storageConfigured, writeAuthRow } from "@/lib/object-storage";
 import { localData } from "@/lib/storage";
 
 export type AuthRecord = { key: string; version: string | null; data: string | null };
@@ -15,30 +15,24 @@ async function localVersion(file: string) {
 }
 
 export async function readAuthRecord(key: string): Promise<AuthRecord> {
-  const empty = { key, version: null, data: null };
-  if (process.env.VERCEL) {
-    const token = process.env.INBOX_READ_WRITE_TOKEN;
-    if (!token || token === process.env.BLOB_READ_WRITE_TOKEN) throw new Error("Falta el almacén privado");
-    const result = await get(key, { access: "private", token, useCache: false });
-    if (!result) return empty;
-    if (!result.stream || !result.blob.etag) throw new Error("Credencial no disponible");
-    return { key, version: result.blob.etag, data: await new Response(result.stream).text() };
+  if (storageConfigured()) {
+    const row = await readAuthRow(key);
+    return row
+      ? { key, version: row.version, data: row.data }
+      : { key, version: null, data: null };
   }
+  if (process.env.VERCEL) throw new Error("Falta el almacén privado");
   const version = await localVersion(path.join(/* turbopackIgnore: true */ localData(), key));
   return { key, version, data: version };
 }
 
 // Compare and swap so concurrent requests cannot consume the same approval twice.
 export async function writeAuthRecord(snapshot: AuthRecord, data: string) {
-  if (process.env.VERCEL) {
-    const token = process.env.INBOX_READ_WRITE_TOKEN;
-    if (!token || token === process.env.BLOB_READ_WRITE_TOKEN) throw new Error("Falta el almacén privado");
-    await put(snapshot.key, data, {
-      access: "private", token, addRandomSuffix: false, contentType: "application/json",
-      allowOverwrite: snapshot.version !== null, ifMatch: snapshot.version ?? undefined,
-    });
+  if (storageConfigured()) {
+    await writeAuthRow(snapshot, data);
     return;
   }
+  if (process.env.VERCEL) throw new Error("Falta el almacén privado");
   const file = path.join(/* turbopackIgnore: true */ localData(), snapshot.key);
   await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
   const pending = file + ".pending";

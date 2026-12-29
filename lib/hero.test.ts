@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 it("la portada por defecto es independiente y completa", async () => {
   vi.stubEnv("LIBERTY_DATA_DIR", await mkdtemp(path.join(tmpdir(), "hero-")));
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "");
   const hero = await getHeroImage();
   expect(hero).toEqual({ ...defaultHero, content: defaultHeroContent });
   expect(hero.height).toBeGreaterThan(hero.width);
@@ -19,7 +19,7 @@ it("la portada por defecto es independiente y completa", async () => {
 
 it("sube, extrae metadatos y persiste la foto de portada", async () => {
   vi.stubEnv("LIBERTY_DATA_DIR", await mkdtemp(path.join(tmpdir(), "hero-")));
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "");
   const jpeg = await sharp({ create: { width: 120, height: 160, channels: 3, background: "green" } })
     .jpeg().toBuffer();
   const saved = await saveHeroUpload(new File([jpeg], "portada.jpg", { type: "image/jpeg" }), "Foto vertical", "Pie");
@@ -30,7 +30,7 @@ it("sube, extrae metadatos y persiste la foto de portada", async () => {
 
 it("selecciona una foto publicada conservando metadatos", async () => {
   vi.stubEnv("LIBERTY_DATA_DIR", await mkdtemp(path.join(tmpdir(), "hero-")));
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "");
   const saved = await saveHeroSelection({
     url: "/api/photos/navidad-2026-completa", alt: "Navidad", width: 1206, height: 1595,
     metadata: { format: "jpeg", sizeBytes: 311042, exifAvailable: false, gpsAvailable: false, origin: "instagram" },
@@ -41,7 +41,7 @@ it("selecciona una foto publicada conservando metadatos", async () => {
 
 it("cambia el texto de portada sin cambiar la foto y lo conserva al subir otra", async () => {
   vi.stubEnv("LIBERTY_DATA_DIR", await mkdtemp(path.join(tmpdir(), "hero-")));
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "");
   const content = { title: "Nuevo título", intro: "Texto principal nuevo.", secondary: "Texto secundario." };
   const saved = await saveHeroText(content, "Pie nuevo", "Descripción nueva");
   expect(saved).toMatchObject({ url: defaultHero.url, caption: "Pie nuevo", alt: "Descripción nueva", content });

@@ -9,8 +9,8 @@ import next from "next";
 // The production member cookie requires HTTPS even when testing WebKit locally.
 const directory = process.env.LIBERTY_DATA_DIR;
 if (!directory || path.dirname(directory) !== path.resolve(".data") ||
-    !path.basename(directory).startsWith("e2e-") || process.env.BLOB_READ_WRITE_TOKEN ||
-    process.env.INBOX_READ_WRITE_TOKEN) throw new Error("Se requiere almacenamiento de pruebas local.");
+    !path.basename(directory).startsWith("e2e-") || process.env.LIBERTY_SUPABASE_URL ||
+    process.env.LIBERTY_SUPABASE_SECRET_KEY) throw new Error("Se requiere almacenamiento de pruebas local.");
 mkdirSync(directory, { recursive: true, mode: 0o700 });
 const activation = process.argv.includes("--activation");
 if (!activation) {

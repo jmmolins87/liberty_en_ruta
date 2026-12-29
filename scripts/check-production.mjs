@@ -36,7 +36,7 @@ if (args.some(arg => arg !== "--ci")) {
 
   for (const name of [
     "ADMIN_SESSION_SECRET", "ADMIN_MAIL_FROM", "ADMIN_RECOVERY_EMAIL", "ADMIN_SITE_URL",
-    "INBOX_READ_WRITE_TOKEN", "BLOB_READ_WRITE_TOKEN", "RESEND_API_KEY", "RESEND_RECEIVING_API_KEY",
+    "LIBERTY_SUPABASE_URL", "LIBERTY_SUPABASE_SECRET_KEY", "RESEND_API_KEY", "RESEND_RECEIVING_API_KEY",
     "RECAPTCHA_SITE_KEY", "RECAPTCHA_PROJECT_ID", "RECAPTCHA_API_KEY",
     // El aviso legal muestra el titular desde LEGAL_OWNER (lib/legal.ts):
     // sin él la página sale sin titular, así que en producción es requisito,
@@ -44,6 +44,20 @@ if (args.some(arg => arg !== "--ci")) {
     "LEGAL_OWNER",
   ]) {
     if (!read(name)) missing("Falta " + name);
+  }
+
+  // Admin opcional de entorno (lib/admin-auth.ts): o están las dos
+  // variables y el hash tiene formato sal:hash, o no hay admin.
+  const adminUser = read("LIBERTY_ADMIN_USERNAME")?.toLowerCase();
+  const adminHash = read("LIBERTY_ADMIN_PASSWORD_HASH");
+  if (Boolean(adminUser) !== Boolean(adminHash)) {
+    problems.push("LIBERTY_ADMIN_USERNAME y LIBERTY_ADMIN_PASSWORD_HASH deben definirse juntas.");
+  }
+  if (adminUser && (adminUser === memberEmail || adminUser === "demo")) {
+    problems.push("LIBERTY_ADMIN_USERNAME debe ser distinto del buzón de la membresía y de demo.");
+  }
+  if (adminHash && !/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(adminHash)) {
+    problems.push("LIBERTY_ADMIN_PASSWORD_HASH debe tener formato <sal-hex>:<hash-hex> (scrypt), nunca la contraseña en claro.");
   }
 
   if (read("ADMIN_SESSION_SECRET") && Buffer.byteLength(read("ADMIN_SESSION_SECRET")) < 32) {
@@ -89,8 +103,27 @@ if (args.some(arg => arg !== "--ci")) {
     warnings.push("El aviso por correo de los mensajes de contacto está desactivado; solo se verán en el panel.");
   }
 
-  if (read("INBOX_READ_WRITE_TOKEN") && read("INBOX_READ_WRITE_TOKEN") === read("BLOB_READ_WRITE_TOKEN")) {
-    problems.push("Los almacenes público y privado deben ser distintos.");
+  // Almacenamiento Supabase (lib/object-storage.ts): URL https del proyecto
+  // dedicado y clave secreta de servidor; los buckets público y privado
+  // deben ser distintos (por defecto liberty-public y liberty-private).
+  const supabaseUrl = read("LIBERTY_SUPABASE_URL");
+  if (supabaseUrl) {
+    let parsed;
+    try { parsed = new URL(supabaseUrl); } catch { parsed = null; }
+    if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password ||
+        (parsed.pathname !== "/" && parsed.pathname !== "")) {
+      problems.push("LIBERTY_SUPABASE_URL debe ser la URL https del proyecto Supabase, sin credenciales ni ruta.");
+    }
+  }
+  const publicBucket = read("LIBERTY_PUBLIC_BUCKET") || "liberty-public";
+  const privateBucket = read("LIBERTY_PRIVATE_BUCKET") || "liberty-private";
+  if (publicBucket === privateBucket) {
+    problems.push("Los buckets público y privado de Supabase deben ser distintos.");
+  }
+  for (const [name, bucket] of [["LIBERTY_PUBLIC_BUCKET", publicBucket], ["LIBERTY_PRIVATE_BUCKET", privateBucket]]) {
+    if (!/^[a-z0-9][a-z0-9-_]*$/i.test(bucket)) {
+      problems.push(name + " no tiene un nombre de bucket válido.");
+    }
   }
   if (read("RESEND_API_KEY") && read("RESEND_API_KEY") === read("RESEND_RECEIVING_API_KEY")) {
     warnings.push("RESEND_API_KEY y RESEND_RECEIVING_API_KEY coinciden; usa claves separadas de envío y lectura.");

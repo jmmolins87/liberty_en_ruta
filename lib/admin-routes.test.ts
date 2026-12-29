@@ -35,7 +35,7 @@ beforeEach(async () => {
   vi.setSystemTime(now += 20 * 60_000);
   directory = await mkdtemp(path.join(tmpdir(), "liberty-admin-"));
   vi.stubEnv("LIBERTY_DATA_DIR", directory);
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", undefined);
+  vi.stubEnv("LIBERTY_SUPABASE_URL", undefined);
   vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
   await provision();

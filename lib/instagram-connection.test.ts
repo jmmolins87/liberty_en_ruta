@@ -9,37 +9,30 @@ import {
   validInstagramState,
 } from "@/lib/instagram-connection";
 
-const blob = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), list: vi.fn(), del: vi.fn() }));
-vi.mock("@vercel/blob", () => blob);
-
-const files = new Map<string, string>();
+import type { FakeObjectStorage } from "@/test-support/fake-object-storage";
+const fake = vi.hoisted(() => ({ current: null as unknown as FakeObjectStorage }));
+vi.mock("@/lib/object-storage", async () => {
+  const { createFakeObjectStorage } = await import("@/test-support/fake-object-storage");
+  fake.current = createFakeObjectStorage();
+  return fake.current;
+});
+const files = { get map() { return fake.current.__buckets.private; } };
 const request = new Request("https://www.libertyenruta.com/api/admin/instagram/connect");
 
 beforeEach(() => {
-  files.clear();
+  fake.current.__reset();
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("VERCEL", "1");
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("LIBERTY_DATA_DIR", undefined);
   vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID() + randomUUID());
   vi.stubEnv("ADMIN_SITE_URL", "https://www.libertyenruta.com");
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", randomUUID());
+vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co");
+  vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
   vi.stubEnv("INSTAGRAM_APP_ID", "123456");
   vi.stubEnv("INSTAGRAM_APP_SECRET", randomUUID());
   vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", undefined);
   vi.clearAllMocks();
-  blob.get.mockImplementation(async (key: string) => files.has(key)
-    ? { stream: new Response(files.get(key)).body } : null);
-  blob.put.mockImplementation(async (key: string, value: string, options) => {
-    expect(options).toMatchObject({ access: "private", token: process.env.INBOX_READ_WRITE_TOKEN });
-    if (files.has(key)) throw new Error("Duplicada");
-    files.set(key, value);
-    return { url: "https://private.test/" + key };
-  });
-  blob.list.mockImplementation(async ({ prefix }: { prefix: string }) => ({
-    blobs: [...files.keys()].filter(key => key.startsWith(prefix)).map(pathname => ({ pathname })),
-  }));
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -82,7 +75,7 @@ it("intercambia el código, verifica la cuenta y guarda el token cifrado en priv
     "graph.instagram.com/access_token",
     "graph.instagram.com/v26.0/me",
   ]);
-  expect([...files.values()].join("")).not.toContain("long-token");
+  expect([...files.map.values()].join("")).not.toContain("long-token");
   expect(await getInstagramAccessToken()).toBe("long-token");
 });
 
@@ -96,7 +89,7 @@ it("renueva automáticamente un token de más de 24 horas y conserva el nuevo ci
   });
 
   expect(await getInstagramAccessToken()).toBe("renewed-token");
-  expect(files.size).toBe(2);
-  expect([...files.values()].join("")).not.toContain("renewed-token");
+  expect(files.map.size).toBe(2);
+  expect([...files.map.values()].join("")).not.toContain("renewed-token");
   expect(await getInstagramAccessToken()).toBe("renewed-token");
 });

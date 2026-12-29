@@ -8,8 +8,16 @@ import { readEdit } from "@/lib/admin-story";
 import publications from "@/content/instagram-stories.json";
 import { createStory, deleteStory, getStories, saveLocation, saveStoryEdit, storyVersion, type NewStory } from "@/lib/stories";
 
-const blob = vi.hoisted(() => ({ put: vi.fn(), list: vi.fn(), del: vi.fn() }));
-vi.mock("@vercel/blob", () => blob);
+import type { FakeObjectStorage } from "@/test-support/fake-object-storage";
+const fake = vi.hoisted(() => ({ current: null as unknown as FakeObjectStorage }));
+vi.mock("@/lib/object-storage", async () => {
+  const { createFakeObjectStorage } = await import("@/test-support/fake-object-storage");
+  fake.current = createFakeObjectStorage();
+  return fake.current;
+});
+const blob = { get put() { return fake.current.putObject; },
+  get list() { return fake.current.listObjects; },
+  get del() { return fake.current.deleteObjects; } };
 vi.mock("next/server", () => ({ connection: async () => {} }));
 
 const story: NewStory = {
@@ -30,7 +38,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", download);
   directory = await mkdtemp(path.join(tmpdir(), "liberty-stories-"));
   vi.stubEnv("LIBERTY_DATA_DIR", directory);
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", undefined);
+  vi.stubEnv("LIBERTY_SUPABASE_URL", undefined); fake.current.__reset();
   vi.stubEnv("VERCEL", undefined);
 });
 
@@ -117,14 +125,12 @@ it("un JSON corrupto o inválido no impide cargar el resto de historias", async 
   expect(stories).toHaveLength(publications.length + 1);
 });
 
-it("un JSON corrupto en Blob se aísla y las revisiones válidas se siguen aplicando", async () => {
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
-  blob.list.mockResolvedValueOnce({
-    blobs: [
+it("un JSON corrupto en el almacén se aísla y las revisiones válidas se siguen aplicando", async () => {
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co"); vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
+  blob.list.mockResolvedValueOnce([
       { pathname: "stories/corrupto.json", url: "https://example.test/corrupto.json" },
       { pathname: "stories/revision.json", url: "https://example.test/revision.json" },
-    ],
-  });
+  ]);
   download.mockResolvedValueOnce(new Response("{corrupto"))
     .mockResolvedValueOnce(Response.json({ ...place, updatedAt: "2026-12-01T00:00:00.000Z" }));
   const stories = await getStories();
@@ -191,42 +197,44 @@ it("al guardar una edición completa retira las revisiones anteriores ya superad
   expect(updated.coordinates).toMatchObject({ latitude: 40.407, longitude: -1.444 });
 });
 
-it("usa la revisión más reciente independientemente del orden de las páginas de Blob", async () => {
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
+it("usa la revisión más reciente independientemente del orden del listado", async () => {
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co"); vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
   const current = { pathname: "stories/current.json", url: "https://example.test/current.json" };
   const old = { pathname: "stories/old.json", url: "https://example.test/old.json" };
-  blob.list.mockResolvedValueOnce({ blobs: [current], cursor: "segunda" }).mockResolvedValueOnce({ blobs: [old] });
+  blob.list.mockResolvedValueOnce([current, old]);
   download.mockResolvedValueOnce(Response.json({ ...place, updatedAt: "2026-12-01T00:00:00.000Z" }))
     .mockResolvedValueOnce(Response.json({ ...place, location: "Anterior", updatedAt: "2026-11-01T00:00:00.000Z" }));
   const stories = await getStories();
   expect(stories.find(s => s.slug === place.slug)).toMatchObject(place);
-  expect(blob.list).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: "stories/", cursor: "segunda" }));
+  expect(blob.list).toHaveBeenLastCalledWith("public", "stories");
   expect(download).toHaveBeenCalledWith(current.url, expect.objectContaining({ cache: "no-store" }));
 });
 
-it("guarda las correcciones en Blob sin reescribir los originales", async () => {
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
-  blob.list.mockResolvedValueOnce({ blobs: [] });
+it("guarda las correcciones en el almacén sin reescribir los originales", async () => {
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co"); vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
+  blob.list.mockResolvedValueOnce([]);
   await saveLocation(place);
-  expect(blob.put).toHaveBeenCalledWith(expect.stringMatching(/^stories\/revision-murallas-de-noviembre-[a-f0-9]{16}\.json$/),
-    expect.any(String), expect.objectContaining({ allowOverwrite: false, access: "public" }));
-  expect(JSON.parse(blob.put.mock.calls[0][1])).toMatchObject(place);
+  expect(blob.put).toHaveBeenCalledWith("public",
+    expect.stringMatching(/^stories\/revision-murallas-de-noviembre-[a-f0-9]{16}\.json$/),
+    expect.any(String), "application/json");
+  expect(JSON.parse(blob.put.mock.calls[0][2] as string)).toMatchObject(place);
 });
 
-it("si falla la publicación en Blob retira sólo la nueva foto y propaga el error", async () => {
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
-  blob.list.mockResolvedValue({ blobs: [] });
-  const url = "https://test.public.blob.vercel-storage.com/photos/" + randomUUID() + ".webp";
+it("si falla la publicación retira sólo la nueva foto y propaga el error", async () => {
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co"); vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
+  blob.list.mockResolvedValue([]);
+  const photoKey = "photos/" + randomUUID() + ".webp";
+  const url = "https://test.supabase.co/storage/v1/object/public/liberty-public/" + photoKey;
   blob.put.mockResolvedValueOnce({ url }).mockRejectedValueOnce(new Error("Sin espacio"));
   await expect(createStory(story, [photo])).rejects.toThrow("Sin espacio");
-  expect(blob.put).toHaveBeenLastCalledWith("stories/ruta-nueva.json", expect.any(String),
-    expect.objectContaining({ allowOverwrite: false, access: "public" }));
-  expect(blob.del).toHaveBeenCalledExactlyOnceWith(url);
+  expect(blob.put).toHaveBeenLastCalledWith("public", "stories/ruta-nueva.json",
+    expect.any(String), "application/json");
+  expect(blob.del).toHaveBeenCalledExactlyOnceWith("public", [photoKey]);
 });
 
 it("una descarga fallida no devuelve un catálogo incompleto", async () => {
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
-  blob.list.mockResolvedValueOnce({ blobs: [{ pathname: "stories/post.json", url: "https://example.test/post.json" }] });
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co"); vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
+  blob.list.mockResolvedValueOnce([{ pathname: "stories/post.json", url: "https://example.test/post.json" }]);
   download.mockResolvedValueOnce(new Response(null, { status: 503 }));
   await expect(getStories()).rejects.toThrow("No se pudo leer la historia");
 });
@@ -273,7 +281,7 @@ it("borra una historia del catálogo inicial sin tocar las demás ni la foto com
   const after = await getStories();
   expect(after).toHaveLength(before.length - 1);
   expect(after.some(item => item.slug === target.slug)).toBe(false);
-  // Local test store: baseline Blob photos are not local files, so the
+  // Local test store: baseline remote photos are not local files, so the
   // deletion reports them as not removed instead of pretending.
   expect(result.photosRemoved + result.photosFailed).toBeGreaterThan(0);
 });

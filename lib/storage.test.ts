@@ -1,54 +1,60 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
 import { deletePrivate, privateFile, privateRecords, savePrivate } from "@/lib/storage";
+import type { FakeObjectStorage } from "@/test-support/fake-object-storage";
 
-const blob = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), list: vi.fn(), del: vi.fn() }));
-vi.mock("@vercel/blob", () => blob);
+const fake = vi.hoisted(() => ({ current: null as unknown as FakeObjectStorage }));
+vi.mock("@/lib/object-storage", async () => {
+  const { createFakeObjectStorage } = await import("@/test-support/fake-object-storage");
+  fake.current = createFakeObjectStorage();
+  return fake.current;
+});
 
-const token = randomUUID();
 const key = "messages/1.json";
 
 beforeEach(() => {
-  vi.resetAllMocks();
+  fake.current.__reset();
   vi.stubEnv("VERCEL", "1");
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", token);
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co");
+  vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
 });
 
-it("rechaza el acceso si falta el almacén privado aunque esté configurado el público", async () => {
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", undefined);
+it("rechaza el acceso si falta el almacén privado en producción", async () => {
+  vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", undefined);
   await expect(savePrivate(key, "{}", "application/json")).rejects.toThrow();
   await expect(privateFile(key)).rejects.toThrow();
   await expect(privateRecords("messages")).rejects.toThrow();
   await expect(deletePrivate(key)).rejects.toThrow();
-  expect(blob.del).not.toHaveBeenCalled();
-  expect(blob.put).not.toHaveBeenCalled();
-  expect(blob.get).not.toHaveBeenCalled();
-  expect(blob.list).not.toHaveBeenCalled();
+  expect(fake.current.putObject).not.toHaveBeenCalled();
+  expect(fake.current.getObject).not.toHaveBeenCalled();
+  expect(fake.current.listObjects).not.toHaveBeenCalled();
+  expect(fake.current.deleteObjects).not.toHaveBeenCalled();
 });
 
-it("usa el almacén privado para escribir sin sobrescribir ni leer desde la caché", async () => {
+it("usa el bucket privado para escribir sin sobrescribir", async () => {
   await savePrivate(key, "{}", "application/json");
-  expect(blob.put).toHaveBeenCalledWith(key, "{}", expect.objectContaining({
-    token, access: "private", allowOverwrite: false, contentType: "application/json",
-  }));
-  blob.get.mockResolvedValueOnce({ stream: new Response("{}").body });
+  expect(fake.current.putObject).toHaveBeenCalledWith(
+    "private", key, "{}", "application/json");
+  expect(fake.current.__buckets.public.size).toBe(0);
   expect(await privateFile(key)).toEqual(Buffer.from("{}"));
-  expect(blob.get).toHaveBeenCalledWith(key, { access: "private", token, useCache: false });
-  blob.get.mockResolvedValueOnce(null);
-  await expect(privateFile(key)).rejects.toThrow("Archivo no disponible");
+  expect(fake.current.getObject).toHaveBeenCalledWith("private", key);
+  await expect(savePrivate(key, "{}", "application/json")).rejects.toThrow();
+  await expect(privateFile("messages/ausente.json")).rejects.toThrow("Archivo no disponible");
 });
 
-it("recupera todas las páginas de mensajes privados sin listar los adjuntos", async () => {
-  blob.list
-    .mockResolvedValueOnce({ blobs: [{ pathname: key }], cursor: "segunda" })
-    .mockResolvedValueOnce({ blobs: [{ pathname: "messages/2.json" }, { pathname: "messages/3.tmp" }] });
+it("lista los mensajes privados sin listar los adjuntos", async () => {
+  await savePrivate(key, "{}", "application/json");
+  await savePrivate("messages/2.json", "{}", "application/json");
+  await savePrivate("messages/3.tmp", "x", "text/plain");
+  await savePrivate("attachments/foto.webp", "x", "image/webp");
   expect(await privateRecords("messages")).toEqual(["messages/2.json", key]);
-  expect(blob.list).toHaveBeenLastCalledWith({ prefix: "messages/", cursor: "segunda", token });
+  expect(fake.current.listObjects).toHaveBeenCalledWith("private", "messages");
 });
 
-it("revierte una subida privada con la credencial de la bandeja", async () => {
+it("revierte una subida privada en el bucket privado", async () => {
   const attachment = "attachments/" + randomUUID() + ".webp";
+  await savePrivate(attachment, "x", "image/webp");
   await deletePrivate(attachment);
-  expect(blob.del).toHaveBeenCalledExactlyOnceWith(attachment, { token });
+  expect(fake.current.deleteObjects).toHaveBeenCalledExactlyOnceWith("private", [attachment]);
+  expect(fake.current.__buckets.private.has(attachment)).toBe(false);
 });

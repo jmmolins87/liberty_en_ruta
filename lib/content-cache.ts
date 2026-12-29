@@ -1,6 +1,6 @@
 import { revalidateTag } from "next/cache";
 
-// Server cache tags for the Blob-backed catalogue and hero. Reads are cached
+// Server cache tags for the storage-backed catalogue and hero. Reads are cached
 // with 'use cache' + cacheTag; every mutation invalidates with expire: 0 so
 // the next read is fresh (read-your-own-writes) without a list() per visit.
 export const STORIES_TAG = "liberty-stories";

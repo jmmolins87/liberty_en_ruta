@@ -7,9 +7,14 @@ import { readReceived, receivedList, sentReplies } from "@/lib/contact-mail";
 import { contactEmail } from "@/lib/features";
 import { provision, testPassword } from "@/test-support/member";
 
-const blob = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), list: vi.fn() }));
-vi.mock("@vercel/blob", () => blob);
-const files = new Map<string, string>();
+import type { FakeObjectStorage } from "@/test-support/fake-object-storage";
+const fake = vi.hoisted(() => ({ current: null as unknown as FakeObjectStorage }));
+vi.mock("@/lib/object-storage", async () => {
+  const { createFakeObjectStorage } = await import("@/test-support/fake-object-storage");
+  fake.current = createFakeObjectStorage();
+  return fake.current;
+});
+const files = { get map() { return fake.current.__buckets.private; } };
 const sender = "reader@example.test";
 const from = "Lector <" + sender + ">";
 const item = {
@@ -27,18 +32,12 @@ beforeEach(async () => {
   sentHeaders.length = 0;
   vi.stubEnv("VERCEL", "1");
   vi.stubEnv("VERCEL_ENV", "production");
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", randomUUID());
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co");
+  vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
   vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
   vi.stubEnv("RESEND_RECEIVING_API_KEY", randomUUID());
   vi.stubEnv("RESEND_API_KEY", randomUUID());
-  files.clear();
-  blob.put.mockImplementation(async (name: string, value: string) => files.set(name, value));
-  blob.get.mockImplementation(async (name: string) => !files.has(name) ? null : {
-    stream: new Response(files.get(name)).body, blob: { etag: "current" },
-  });
-  blob.list.mockImplementation(async ({ prefix }: { prefix: string }) => ({
-    blobs: [...files.keys()].filter(name => name.startsWith(prefix)).map(pathname => ({ pathname })),
-  }));
+  fake.current.__reset();
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     expect(url.origin).toBe("https://api.resend.com");
@@ -105,12 +104,12 @@ it("el nonce distingue un reintento de una respuesta repetida a propósito", asy
 
 it("una copia guardada corrupta no oculta el resto del historial de respuestas", async () => {
   expect((await reply(item.id)).ok).toBe(true);
-  files.set("replies/mail-" + item.id + "/999-corrupta.json", "{corrupto");
+  files.map.set("replies/mail-" + item.id + "/999-corrupta.json", "{corrupto");
   expect(await sentReplies("mail", item.id)).toMatchObject([{ text: "Empezad por el centro." }]);
 });
 
 it("protege las respuestas de la web y evita guardarlas como enviadas si falla el proveedor", async () => {
-  files.set("messages/100-" + item.id + ".json", JSON.stringify({ id: item.id, email: sender, ruta: "Pregunta" }));
+  files.map.set("messages/100-" + item.id + ".json", JSON.stringify({ id: item.id, email: sender, ruta: "Pregunta" }));
   expect((await reply(item.id, "web", "")).status).toBe(401);
   expect((await reply(item.id, "web", cookie, "https://otro.test")).status).toBe(403);
   expect(send).not.toHaveBeenCalled();

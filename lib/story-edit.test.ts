@@ -16,15 +16,31 @@ vi.mock("next/server", async importOriginal => ({
   ...await importOriginal<typeof import("next/server")>(),
   connection: async () => {},
 }));
-const blob = vi.hoisted(() => ({ get: vi.fn(), list: vi.fn(), put: vi.fn(), del: vi.fn() }));
-vi.mock("@vercel/blob", () => blob);
+import type { FakeObjectStorage } from "@/test-support/fake-object-storage";
+const fake = vi.hoisted(() => ({ current: null as unknown as FakeObjectStorage }));
+vi.mock("@/lib/object-storage", async () => {
+  const { createFakeObjectStorage } = await import("@/test-support/fake-object-storage");
+  fake.current = createFakeObjectStorage();
+  return fake.current;
+});
+const blob = { get put() { return fake.current.putObject; },
+  get del() { return fake.current.deleteObjects; } };
 
 const origin = "https://viaje.test";
-const store = "https://test.public.blob.vercel-storage.com/";
-const files = new Map<string, string | Uint8Array<ArrayBuffer>>();
+const store = "https://test.supabase.co/storage/v1/object/public/liberty-public/";
+const files = { get map() { return fake.current.__buckets.public; } };
 const user = memberEmail;
 const password = testPassword;
-const original = publications.find(story => story.slug === "murallas-de-noviembre")!;
+// As getStories() presents it with storage configured: legacy Blob URLs
+// rewritten to the Supabase public URL of the same object.
+const catalogue = publications.find(story => story.slug === "murallas-de-noviembre")!;
+const original = {
+  ...catalogue,
+  photos: catalogue.photos.map(photo => ({
+    ...photo,
+    url: store + new URL(photo.url).pathname.slice(1),
+  })),
+};
 const edited = {
   title: "De la muralla a la plaza", summary: "Entramos por la puerta sur y seguimos bajo los soportales.",
   startDate: "2026-11-06", endDate: "2026-11-08",
@@ -36,37 +52,16 @@ beforeEach(async () => {
   vi.stubEnv("ADMIN_SESSION_SECRET", randomUUID());
   vi.stubEnv("VERCEL", "1");
   vi.stubEnv("VERCEL_ENV", "production");
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", randomUUID());
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
+  vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co");
+  vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
   vi.stubEnv("ADMIN_ACTIVATION_EMAIL", undefined);
 
-  files.clear();
-  vi.clearAllMocks();
-  const records = new Map<string, { data: string; etag: string }>();
-  blob.get.mockImplementation(async (pathname: string) => {
-    const record = records.get(pathname);
-    return record ? { stream: new Response(record.data).body, blob: { etag: record.etag } } : null;
-  });
-  blob.put.mockImplementation(async (pathname: string, data: string | Buffer, options) => {
-    if (pathname.startsWith("auth/")) {
-      expect(options.access).toBe("private");
-      expect(options.token).toBe(process.env.INBOX_READ_WRITE_TOKEN);
-      expect(options.ifMatch).toBe(records.get(pathname)?.etag);
-      records.set(pathname, { data: String(data), etag: randomUUID() });
-      return { pathname };
-    }
-    if (files.has(pathname)) throw new Error("Intento de sobrescribir un objeto de Blob");
-    files.set(pathname, typeof data === "string" ? data : new Uint8Array(data));
-    return { pathname, url: store + pathname };
-  });
-  blob.list.mockImplementation(async ({ prefix }: { prefix: string }) => ({
-    blobs: [...files.keys()].filter(key => key.startsWith(prefix)).map(pathname => ({ pathname, url: store + pathname })),
-    hasMore: false,
-  }));
+  fake.current.__reset();
   vi.stubGlobal("fetch", async (url: string) => {
     if (!url.startsWith(store)) throw new Error("Petición fuera del almacén de pruebas");
-    const data = files.get(url.slice(store.length));
-    return data === undefined ? new Response(null, { status: 404 }) : new Response(data);
+    const data = files.map.get(url.slice(store.length));
+    return data === undefined ? new Response(null, { status: 404 })
+      : new Response(typeof data === "string" ? data : Buffer.from(data));
   });
   await provision();
   vi.clearAllMocks();
@@ -115,7 +110,7 @@ it("retira la ubicación de una importada, intercala fotos nuevas y conserva el 
   const png = await sharp({ create: { width: 7, height: 4, channels: 3, background: "blue" } }).png().toBuffer();
   form.append("photos", new File([png], "plaza.png", { type: "image/png" }));
   expect((await submit(form)).status).toBe(403);
-  expect(files.size).toBe(0);
+  expect(files.map.size).toBe(0);
   expect((await submit(form, true, origin, true)).ok).toBe(true);
 
   const story = await readEdited();
@@ -126,7 +121,7 @@ it("retira la ubicación de una importada, intercala fotos nuevas y conserva el 
     { ...original.photos[0], alt: "Parada 3" },
   ]);
   expect(story.photos[1].url.startsWith(store)).toBe(true);
-  expect(files.get(story.photos[1].url.slice(store.length))).toBeInstanceOf(Uint8Array);
+  expect(files.map.get(story.photos[1].url.slice(store.length))).toBeInstanceOf(Uint8Array);
   expect(blob.del).not.toHaveBeenCalled();
   expect(original.photos).toHaveLength(6);
 });

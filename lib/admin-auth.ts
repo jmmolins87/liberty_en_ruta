@@ -2,6 +2,7 @@ import { memberEmail } from "@/lib/features";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { matchesPassword, passwordSnapshot } from "@/lib/admin-password";
+import { storageConfigured } from "@/lib/object-storage";
 
 const secure = process.env.NODE_ENV === "production";
 const lifetime = 8 * 60 * 60;
@@ -29,11 +30,47 @@ export function adminConfigured() {
   if (!secret || Buffer.byteLength(secret.trim()) < 32) return false;
   if (!process.env.VERCEL && !process.env.VERCEL_ENV) return true;
   return process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production" &&
-    Boolean(process.env.INBOX_READ_WRITE_TOKEN && process.env.INBOX_READ_WRITE_TOKEN !== process.env.BLOB_READ_WRITE_TOKEN);
+    storageConfigured();
 }
 
 function demoEnabled() {
   return process.env.ADMIN_LOCAL_DEMO === "true" && !process.env.VERCEL && process.env.NODE_ENV === "development";
+}
+
+export type SessionRole = "member" | "admin" | "demo";
+
+type Account = {
+  username: string;
+  role: SessionRole;
+  record: { salt: string; hash: string } | null;
+  snapshot?: Awaited<ReturnType<typeof passwordSnapshot>>;
+  key: Buffer;
+};
+
+/**
+ * Optional operator account ("admin") configured only through the hosting
+ * environment: LIBERTY_ADMIN_USERNAME plus LIBERTY_ADMIN_PASSWORD_HASH in
+ * "<salt-hex>:<hash-hex>" scrypt format (same parameters as the member
+ * record). It can manage stories (full CRUD) before/without consuming the
+ * gift activation, and it never replaces the member account or the demo:
+ * the gift modal and demo keep depending solely on the member record.
+ * The plain password never lives in the repository or the environment.
+ */
+export function adminAccount(): Account | null {
+  if (!adminConfigured()) return null;
+  const username = process.env.LIBERTY_ADMIN_USERNAME?.trim().toLowerCase();
+  const stored = process.env.LIBERTY_ADMIN_PASSWORD_HASH?.trim();
+  if (!username || !stored || username === memberEmail || username === "demo") return null;
+  const match = /^([a-f0-9]{32}):([a-f0-9]{64})$/.exec(stored);
+  if (!match) return null;
+  const record = { salt: match[1], hash: match[2] };
+  const secret = process.env.ADMIN_SESSION_SECRET!;
+  return {
+    username,
+    role: "admin",
+    record,
+    key: digest(secret, "admin:" + username + ":" + record.hash),
+  };
 }
 
 export async function currentAccount() {
@@ -41,13 +78,44 @@ export async function currentAccount() {
   const snapshot = await passwordSnapshot(memberEmail);
   const secret = process.env.ADMIN_SESSION_SECRET!;
   if (snapshot.record) {
-    return { username: memberEmail, snapshot, key: digest(secret, "member:" + memberEmail + ":" + snapshot.record.hash) };
+    return {
+      username: memberEmail,
+      role: "member" as const,
+      record: snapshot.record,
+      snapshot,
+      key: digest(secret, "member:" + memberEmail + ":" + snapshot.record.hash),
+    };
   }
   if (!demoEnabled() && process.env.ADMIN_DEMO_ENABLED !== "true") return null;
-  return { username: "demo", snapshot, key: digest(secret, "demo:preview") };
+  return {
+    username: "demo",
+    role: "demo" as const,
+    record: null,
+    snapshot,
+    key: digest(secret, "demo:preview"),
+  };
 }
 
-type Account = NonNullable<Awaited<ReturnType<typeof currentAccount>>>;
+async function accounts(wanted?: string): Promise<Account[]> {
+  const admin = adminAccount();
+  // The env admin must keep working while storage is down, but a storage
+  // failure for the member/demo lookup must still surface as an error
+  // (503), never as "wrong credentials".
+  const current = await currentAccount().catch(error => {
+    if (admin && wanted === admin.username) return null;
+    throw error;
+  });
+  return [current, admin].filter((account): account is Account => Boolean(account));
+}
+
+async function accountForToken(token: string) {
+  const [expires, nonce, signature] = token.split(".");
+  for (const config of await accounts()) {
+    const expected = digest(config.key, `${expires}.${nonce}`).toString("base64url");
+    if (timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return config;
+  }
+  return null;
+}
 
 function issueSession(config: Account) {
   const payload = `${Date.now() + lifetime * 1000}.${randomBytes(24).toString("base64url")}`;
@@ -55,32 +123,35 @@ function issueSession(config: Account) {
 }
 
 export async function signIn(username: string, password: string) {
-  const config = await currentAccount();
-  if (!config || username.trim().toLowerCase() !== config.username) return null;
+  const wanted = username.trim().toLowerCase();
+  const config = (await accounts(wanted)).find(account => account.username === wanted);
+  if (!config) return null;
   // Passwords are set trimmed (activation and recovery), so login trims too.
   // The raw value is still tried once as a fallback for any credential that
   // was stored with surrounding spaces before trimming was coherent.
   const trimmed = password.trim();
-  if (config.snapshot.record) {
-    if (!await matchesPassword(trimmed, config.snapshot.record) &&
-        (trimmed === password || !await matchesPassword(password, config.snapshot.record))) return null;
+  if (config.record) {
+    if (!await matchesPassword(trimmed, config.record) &&
+        (trimmed === password || !await matchesPassword(password, config.record))) return null;
   } else if (trimmed !== "demo") return null;
   return issueSession(config);
 }
 
-export async function sessionRole(token: string | undefined) {
+export async function sessionRole(token: string | undefined): Promise<SessionRole | null> {
   if (!token || !/^\d{13}\.[\w-]{32}\.[\w-]{43}$/.test(token)) return null;
-  const [expires, nonce, signature] = token.split(".");
-  if (Number(expires) <= Date.now()) return null;
-  const config = await currentAccount().catch(() => null);
-  if (!config) return null;
-  const expected = digest(config.key, `${expires}.${nonce}`).toString("base64url");
-  if (!timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
-  return config.snapshot.record ? "member" : "demo";
+  if (Number(token.split(".")[0]) <= Date.now()) return null;
+  return (await accountForToken(token))?.role ?? null;
 }
 
+/**
+ * Write access to the panel (story CRUD, hero, messages): the member and
+ * the optional operator admin. The demo never writes. Instagram actions
+ * still ask for explicit confirmation in the panel before importing or
+ * publishing, whichever of the two is signed in.
+ */
 export async function isMember(token: string | undefined) {
-  return await sessionRole(token) === "member";
+  const role = await sessionRole(token);
+  return role === "member" || role === "admin";
 }
 
 /**
@@ -94,8 +165,7 @@ export async function renewSession(token: string | undefined) {
   const expires = Number(token.split(".")[0]);
   const remaining = expires - Date.now();
   if (remaining <= 0 || remaining > lifetime * 500) return null;
-  if (!await sessionRole(token)) return null;
-  const config = await currentAccount().catch(() => null);
+  const config = await accountForToken(token);
   return config ? issueSession(config) : null;
 }
 

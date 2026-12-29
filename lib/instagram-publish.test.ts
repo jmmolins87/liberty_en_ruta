@@ -6,8 +6,16 @@ import { instagramDestination, publishToInstagram, storyForSlides } from "@/lib/
 import { storyPages } from "@/lib/instagram-slides";
 import type { NewStory } from "@/lib/stories";
 
-const blob = vi.hoisted(() => ({ put: vi.fn(), del: vi.fn(), get: vi.fn(), list: vi.fn() }));
-vi.mock("@vercel/blob", () => blob);
+import type { FakeObjectStorage } from "@/test-support/fake-object-storage";
+const fake = vi.hoisted(() => ({ current: null as unknown as FakeObjectStorage }));
+vi.mock("@/lib/object-storage", async () => {
+  const { createFakeObjectStorage } = await import("@/test-support/fake-object-storage");
+  fake.current = createFakeObjectStorage();
+  return fake.current;
+});
+const blob = { get put() { return fake.current.putObject; },
+  get del() { return fake.current.deleteObjects; },
+  get list() { return fake.current.listObjects; } };
 
 const story: NewStory = {
   slug: "ruta", title: "Luz & sombra", location: "Cádiz", region: "Andalucía",
@@ -31,13 +39,14 @@ beforeEach(() => {
   vi.stubEnv("INSTAGRAM_PUBLISH_MODE", "stories");
   vi.stubEnv("INSTAGRAM_PUBLISH_ENABLED", undefined);
   vi.stubEnv("INSTAGRAM_ACCESS_TOKEN", randomUUID());
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", randomUUID());
-  vi.stubEnv("INBOX_READ_WRITE_TOKEN", randomUUID());
-  vi.clearAllMocks();
-  blob.list.mockResolvedValue({ blobs: [] });
+vi.stubEnv("LIBERTY_SUPABASE_URL", "https://test.supabase.co");
+  vi.stubEnv("LIBERTY_SUPABASE_SECRET_KEY", "sb_secret_test");
+  fake.current.__reset();
   media.length = published.length = failAt = 0;
-  blob.put.mockImplementation(async name => ({ url: "https://photos.test/" + name }));
-  blob.del.mockResolvedValue(undefined);
+  blob.put.mockImplementation(async (kind, name, data, contentType, options) => {
+    const result = await fake.current.__put(kind, name, data, contentType, options);
+    return kind === "public" ? { url: "https://photos.test/" + name } : result;
+  });
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname;
     if (path.endsWith("/me")) return Response.json({ user_id: "55", username: "liberty_en_ruta" });
@@ -71,39 +80,37 @@ it("envía las fotos en orden como Stories verticales y retira las copias tempor
   expect(published).toEqual(["1", "2"]);
   expect(media).toEqual([1, 2].map(() => ({ media_type: "STORIES", image_url: expect.stringMatching(/^https:\/\/photos.test\//) })));
   for (const [i, channel] of [0, 2].entries()) {
-    const image = sharp(blob.put.mock.calls[i][1]);
+    const image = sharp(blob.put.mock.calls[i][2] as Buffer);
     expect(await image.metadata()).toMatchObject({ width: 1080, height: 1920, format: "jpeg" });
     const pixel = await image.extract({ left: 540, top: 650, width: 1, height: 1 }).raw().toBuffer();
     expect(pixel[channel]).toBeGreaterThan(240);
   }
-  expect(blob.del.mock.calls.map(call => call[0])).toEqual(media.map(item => item.image_url));
+  expect(blob.del.mock.calls.map(call => call[1][0])).toEqual(media.map(item => item.image_url));
 });
 
 it("reintenta la limpieza temporal y un fallo no impide borrar el resto ni publicar", async () => {
   let failures = 1;
   blob.del.mockImplementation(async () => {
-    if (failures-- > 0) throw new Error("Blob no disponible");
+    if (failures-- > 0) throw new Error("Almacén no disponible");
   });
   const result = await publishToInstagram(story, [await photo("red"), await photo("blue")]);
   expect(result).toBe("stories");
   // First pass deletes one and fails the other; the retry removes the rest.
   expect(blob.del).toHaveBeenCalledTimes(3);
-  expect(new Set(blob.del.mock.calls.map(call => call[0]))).toEqual(new Set(media.map(item => item.image_url)));
+  expect(new Set(blob.del.mock.calls.map(call => call[1][0]))).toEqual(new Set(media.map(item => item.image_url)));
 });
 
 it("localiza y retira una copia temporal cuya subida perdió la respuesta", async () => {
   const orphan = "https://photos.test/instagram-upload/huerfana.jpg";
-  blob.put.mockImplementation(async (name: string) => {
+  blob.put.mockImplementation(async (kind, name: string) => {
     if (String(name).startsWith("instagram-upload/")) throw new Error("Respuesta perdida");
     return { url: "https://photos.test/" + name };
   });
-  blob.list.mockResolvedValue({ blobs: [{ pathname: "instagram-upload/huerfana.jpg", url: orphan }] });
+  blob.list.mockImplementation(async () => [{ pathname: blob.put.mock.calls[0][1] as string, url: orphan }]);
   const result = await publishToInstagram(story, [await photo("red")]);
   expect(result).toBe("failed");
-  expect(blob.list).toHaveBeenCalledWith(expect.objectContaining({
-    prefix: expect.stringMatching(/^instagram-upload\/.+\.jpg$/),
-  }));
-  expect(blob.del).toHaveBeenCalledWith(orphan, expect.anything());
+  expect(blob.list).toHaveBeenCalledWith("public", "instagram-upload");
+  expect(blob.del).toHaveBeenCalledWith("public", [orphan]);
 });
 
 it("avisa si Meta deja una serie a medias y evita duplicarla", async () => {
@@ -140,8 +147,8 @@ it("publica en el destino recalculado al enviar que le pasa la ruta", async () =
 it("registra el ID de una publicación confirmada en privado para excluirla de próximas revisiones", async () => {
   expect(await publishToInstagram(story, [await photo("green")])).toBe("stories");
   expect(blob.put).toHaveBeenCalledWith(
-    "instagram-sent/100.json", JSON.stringify({ slug: story.slug }),
-    expect.objectContaining({ access: "private", token: process.env.INBOX_READ_WRITE_TOKEN }),
+    "private", "instagram-sent/100.json", JSON.stringify({ slug: story.slug }),
+    "application/json",
   );
 });
 
@@ -151,10 +158,8 @@ it("conserva solo los dos registros de conexión más recientes al guardar un to
     pathname: `instagram-connection/000000000000${n}-token.json`,
     url: "https://private.test/" + n,
   }));
-  blob.list.mockResolvedValue({ blobs: records });
+  blob.list.mockResolvedValue(records);
   await saveInstagramToken("token-de-prueba", "55", 3600, 1_700_000_000_000);
   expect(blob.del).toHaveBeenCalledTimes(1);
-  expect(blob.del).toHaveBeenCalledWith(records[2].pathname, expect.objectContaining({
-    token: process.env.INBOX_READ_WRITE_TOKEN,
-  }));
+  expect(blob.del).toHaveBeenCalledWith("private", [records[2].pathname]);
 });
