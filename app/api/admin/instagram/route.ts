@@ -5,9 +5,10 @@ import {
   getInstagramAccessToken, instagramConnectConfigured,
 } from "@/lib/instagram-connection";
 import {
-  importPublicSelection, importSelection, instagramPreview,
-  publicInstagramPreview,
+  importLinkSelection, importPublicSelection, importSelection,
+  instagramLinkPreview, instagramPreview, publicInstagramPreview,
 } from "@/lib/instagram-import";
+import { parseInstagramPostLink } from "@/lib/instagram-link";
 import { instagramDestination } from "@/lib/instagram-publish";
 import { instagramProfileUrl } from "@/lib/instagram-public";
 import {
@@ -106,6 +107,23 @@ export async function POST(request: NextRequest) {
   const problem = checkForm(request, 16_384);
   if (problem) return problem;
   const form = await request.formData().catch(() => null);
+  if (form?.get("action") === "link-preview") {
+    // Simple path with no Instagram credentials: the member pastes the
+    // post link, the server reads its public embed page and returns a
+    // preview. Nothing is imported until she confirms the selection.
+    const link = form.get("link");
+    const shortcode = typeof link === "string" ? parseInstagramPostLink(link) : null;
+    if (!shortcode) {
+      return adminResponse(400,
+        "Pega el enlace de una publicación de Instagram, por ejemplo https://www.instagram.com/p/…/");
+    }
+    const item = await instagramLinkPreview(shortcode).catch(() => null);
+    if (!item) {
+      return adminResponse(502,
+        "No se pudo leer esa publicación de @liberty_en_ruta, es un vídeo o ya está en la web. Revisa el enlace e inténtalo de nuevo.");
+    }
+    return reply({ items: [item], skipped: 0, truncated: false, source: "link" });
+  }
   const keys = form?.getAll("selection") ?? [];
   const publish = form?.getAll("publish") ?? [];
   if (!form || Boolean(keys.length) === Boolean(publish.length)) {
@@ -136,7 +154,10 @@ export async function POST(request: NextRequest) {
       if (result) saved.push(...result); else stale = true;
     }
     if (publicKeys.length) {
-      const result = await importPublicSelection(publicKeys);
+      // The public profile check is often rate-limited in production; the
+      // per-post embed page is not, so link selections import through it.
+      const result = await importPublicSelection(publicKeys)
+        .catch(() => null) ?? await importLinkSelection(publicKeys);
       if (result) saved.push(...result); else stale = true;
     }
   } catch {

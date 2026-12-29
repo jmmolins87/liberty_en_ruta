@@ -4,6 +4,7 @@ import publications from "@/content/instagram-stories.json";
 import {
   fetchPublicProfile, publicCandidates, publicSlug, uncroppedInstagramUrl,
 } from "@/lib/instagram-public";
+import { fetchInstagramLinkPreview } from "@/lib/instagram-link";
 import { instagramApi } from "@/lib/instagram-publish";
 import { privateRecords } from "@/lib/storage";
 import { createStory, getStories } from "@/lib/stories";
@@ -196,5 +197,33 @@ export async function publicInstagramPreview() {
  */
 export async function importPublicSelection(keys: string[]) {
   const { items } = await publicInstagramPreview();
+  return importItems(items, keys, key => publicSlug(key.split(".")[0]));
+}
+
+/**
+ * Link preview: one post pasted by the member, read from its public embed
+ * page. Needs no Instagram credentials and works while the public profile
+ * check is rate-limited. Returns null when the post is not @liberty_en_ruta,
+ * is a video, or is already on the web.
+ */
+export async function instagramLinkPreview(shortcode: string) {
+  const [item, state] = await Promise.all([
+    fetchInstagramLinkPreview(shortcode), catalogState(),
+  ]);
+  if (!item || state.existing.has(publicSlug(shortcode)) ||
+      state.links.has(item.source)) return null;
+  return item;
+}
+
+/**
+ * Imports a confirmed link selection. Each key is revalidated against a
+ * fresh embed fetch, so a changed post no longer matches its key.
+ */
+export async function importLinkSelection(keys: string[]) {
+  const items: InstagramPreview[] = [];
+  for (const key of keys) {
+    const item = await instagramLinkPreview(key.split(".")[0]);
+    if (item) items.push(item);
+  }
   return importItems(items, keys, key => publicSlug(key.split(".")[0]));
 }

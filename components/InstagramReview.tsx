@@ -51,6 +51,8 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [publicCheckFailed, setPublicCheckFailed] = useState(false);
   const [profileUrl, setProfileUrl] = useState("https://www.instagram.com/liberty_en_ruta/");
   const [source, setSource] = useState<"oauth" | "public" | null>(null);
+  const [link, setLink] = useState("");
+  const [linkBusy, setLinkBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [autoConnect, setAutoConnect] = useState(false);
   const connectLink = useRef<HTMLAnchorElement>(null);
@@ -282,6 +284,29 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
     }
   }
 
+  async function previewLink() {
+    if (linkBusy || !link.trim()) return;
+    if (example) return notify("warning", "Modo demo. No se ha importado nada.");
+    const body = new FormData();
+    body.set("action", "link-preview");
+    body.set("link", link.trim());
+    setLinkBusy(true);
+    setError("");
+    try {
+      const response = await fetch(endpoint, { method: "POST", body });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) return fail(data.error || "No se pudo leer ese enlace de Instagram.");
+      setReview(data);
+      setSelected(data.items.map((item: InstagramPreview) => item.key));
+      setPublicCheckFailed(false);
+      setNotice("Publicación encontrada. Revísala y confirma si quieres añadirla a la web; no se ha importado todavía.");
+    } catch {
+      fail("Se perdió la conexión. Vuelve a pegar el enlace e inténtalo de nuevo.");
+    } finally {
+      setLinkBusy(false);
+    }
+  }
+
   const canPublish = connected && destination !== "disabled";
 
   return (
@@ -303,8 +328,28 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           <a tabIndex={0} className="text-primary underline" href={profileUrl} target="_blank" rel="noreferrer">
             @liberty_en_ruta en Instagram
           </a>{" "}
-          y volver a comprobarlo en unos minutos.
+          y volver a comprobarlo en unos minutos, o importar la publicación
+          pegando su enlace aquí debajo, sin conectar la cuenta.
         </p>
+      )}
+      {!example && (
+        <div className="grid gap-2">
+          <label className="grid gap-1">
+            <span className="text-label-lg">Importar por enlace (sin conectar Instagram)</span>
+            <span>En Instagram, abre la publicación de @liberty_en_ruta, toca compartir y «Copiar enlace». Pégalo aquí y revísala antes de añadirla a la web.</span>
+            <input tabIndex={0} type="url" inputMode="url" autoComplete="off"
+              className="min-h-11 w-full rounded-md bg-surface-container-lowest px-3 py-2"
+              placeholder="https://www.instagram.com/p/…"
+              value={link} onChange={event => setLink(event.target.value)} />
+          </label>
+          <p>
+            <button tabIndex={0} type="button" onClick={previewLink}
+              disabled={!link.trim() || linkBusy || busy || publishing}
+              className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary disabled:opacity-50">
+              {linkBusy ? "Leyendo publicación…" : "Ver publicación"}
+            </button>
+          </p>
+        </div>
       )}
       {outgoingError && (
         <p role="alert" className="text-error">
