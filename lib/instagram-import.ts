@@ -184,8 +184,8 @@ export async function importSelection(token: string, keys: string[]) {
  * ago is not offered again. Throws when Instagram blocks or rate-limits the
  * public check; the route turns that into a clear notice, not an error page.
  */
-export async function publicInstagramPreview() {
-  const [payload, state] = await Promise.all([fetchPublicProfile(), catalogState()]);
+export async function publicInstagramPreview(force = false) {
+  const [payload, state] = await Promise.all([fetchPublicProfile(Date.now(), fetch, force), catalogState()]);
   return publicCandidates(payload, state, baseline);
 }
 

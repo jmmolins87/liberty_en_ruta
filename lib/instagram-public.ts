@@ -261,8 +261,13 @@ async function requestProfile(fetchImpl: typeof fetch) {
 export async function fetchPublicProfile(
   now = Date.now(),
   fetchImpl: typeof fetch = fetch,
+  force = false,
 ): Promise<PublicProfile> {
-  if (cache && now - cache.at < ("error" in cache ? negativeCacheMs : cacheMs)) {
+  // A manual "Sincronizar" press retries past a cached rate-limit failure;
+  // automatic panel entries keep the negative cache so navigation does not
+  // hammer Instagram. A fresh positive result is still reused.
+  if (cache && now - cache.at < ("error" in cache ? negativeCacheMs : cacheMs) &&
+      !(force && "error" in cache)) {
     if ("error" in cache) throw cache.error;
     return cache.payload;
   }

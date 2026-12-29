@@ -30,7 +30,9 @@ it("la guía técnica es secundaria si falta la app de Instagram", async () => {
   )));
   const view = render(<InstagramReview />);
   const button = await view.findByRole("button", { name: "Ver pasos de configuración (opcional)" });
-  expect(view.getByText(/puedes publicar en la web con normalidad/i)).toBeTruthy();
+  expect(view.getByText(/Pega el enlace de una publicación y se lee solo/i)).toBeTruthy();
+  expect(view.getByRole("button", { name: "Sincronizar con Instagram" })).toBeTruthy();
+  expect(view.queryByRole("button", { name: /Comprobar de nuevo|Ver publicación/ })).toBeNull();
   expect(button.className).not.toContain("bg-primary");
   expect(button.getAttribute("aria-expanded")).toBe("false");
   expect(view.queryByRole("link", { name: /conectar Instagram/i })).toBeNull();
@@ -43,7 +45,7 @@ it("la guía técnica es secundaria si falta la app de Instagram", async () => {
     .toBe("https://developers.facebook.com/apps/");
   expect(view.getByRole("link", { name: /Vercel, proyecto liberty-en-ruta/ }).getAttribute("href"))
     .toContain("/liberty-en-ruta/settings/environment-variables");
-  expect(view.getByText(/Aceptar y conectar Instagram/)).toBeTruthy();
+  expect(view.getAllByText(/Sincronizar con Instagram/).length).toBeGreaterThan(0);
 });
 
 const newPost = {
@@ -100,31 +102,30 @@ it("si la comprobación pública está bloqueada avisa y la demo usa el ejemplo"
     profileUrl: "https://www.instagram.com/liberty_en_ruta/",
   }));
   const view = render(<InstagramReview example={example} />);
-  expect(await view.findByText(/límite de consultas o bloqueo temporal/)).toBeTruthy();
-  expect(view.getByRole("link", { name: /@liberty_en_ruta en Instagram/ }).getAttribute("href"))
-    .toBe("https://www.instagram.com/liberty_en_ruta/");
+  expect(await view.findByText(/Se muestra un ejemplo porque la comprobación pública no fue posible/)).toBeTruthy();
+  expect(view.queryByText(/No se pudo comprobar si hay publicaciones nuevas/)).toBeNull();
   expect(view.getByText("Ejemplo de la demo")).toBeTruthy();
 });
 
-it("ofrece conectar cuando la app sí está configurada", async () => {
+it("un solo botón sincronizar abre la ventana oficial cuando la app está configurada", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(
     JSON.stringify({ disabled: true, connectAvailable: true }),
     { headers: { "content-type": "application/json" } },
   )));
   const view = render(<InstagramReview />);
-  const connect = await view.findByRole("link", { name: "Aceptar y conectar Instagram" });
-  expect(connect.getAttribute("href")).toBe("/api/admin/instagram/connect");
+  const sync = await view.findByRole("button", { name: "Sincronizar con Instagram" });
   expect(view.queryByRole("button", { name: /pasos de configuración/ })).toBeNull();
+  fireEvent.click(sync);
+  expect(await view.findByText("Abrir ventana oficial de Instagram")).toBeTruthy();
 });
 
-it("tras aceptar al activar sigue el enlace de conectar una sola vez", async () => {
+it("tras aceptar al activar abre la ventana oficial una sola vez", async () => {
   window.localStorage.setItem("liberty-instagram-connect", "1");
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const open = vi.spyOn(window, "open").mockReturnValue({ closed: true, close: vi.fn() } as unknown as Window);
   vi.stubGlobal("fetch", jsonFetch({ disabled: true, connectAvailable: true }));
-  const view = render(<InstagramReview />);
-  const connect = await view.findByRole("link", { name: "Aceptar y conectar Instagram" });
-  await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
-  expect(click.mock.contexts[0]).toBe(connect);
+  render(<InstagramReview />);
+  await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+  expect(open.mock.calls[0][0]).toBe("/api/admin/instagram/connect");
   // The acceptance is consumed, so coming back without connecting
   // does not redirect again.
   expect(window.localStorage.getItem("liberty-instagram-connect")).toBeNull();
@@ -142,13 +143,13 @@ it("revisa en cada entrada privada, no solo la primera vez", async () => {
   });
   vi.stubGlobal("fetch", fetchMock);
   const view = render(<InstagramReview />);
-  expect(view.getByText(/Revisando la sincronización con Instagram/)).toBeTruthy();
+  expect(view.getByText(/Sincronizando con Instagram/)).toBeTruthy();
   expect(await view.findByText(/Sin historias nuevas para importar/)).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledTimes(1);
   // Navigating to another private page re-runs the whole review.
   navigation.pathname = "/admin/historias";
   view.rerender(<InstagramReview />);
-  expect(await view.findByText(/Revisando la sincronización con Instagram/)).toBeTruthy();
+  expect(await view.findByText(/Sincronizando con Instagram/)).toBeTruthy();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(await view.findByText(/Sin historias nuevas para importar/)).toBeTruthy();
   navigation.pathname = "/admin/mensajes";
@@ -220,4 +221,35 @@ it("un fallo al revisar lo saliente se explica sin ocultar lo entrante", async (
   const view = render(<InstagramReview />);
   expect(await view.findByText(/No se pudo revisar qué historias de la web faltan/)).toBeTruthy();
   expect(view.getByText(/Hay publicaciones en Instagram que no están en la web/)).toBeTruthy();
+});
+
+it("pegar el enlace lee la publicación automáticamente sin otro botón", async () => {
+  const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+    async (_url, init) => new Response(JSON.stringify(init?.method === "POST"
+      ? { items: [newPost], skipped: 0, truncated: false, source: "link" }
+      : { disabled: true, publicCheckFailed: true, connectAvailable: false, outgoing: [] }),
+    { headers: { "content-type": "application/json" } }));
+  vi.stubGlobal("fetch", fetchMock);
+  const view = render(<InstagramReview />);
+  expect(await view.findByText(/Instagram limita ahora la comprobación automática/)).toBeTruthy();
+  expect(view.queryByText(/No se pudo comprobar si hay publicaciones nuevas/)).toBeNull();
+  const input = view.getByLabelText(/Enlace de la publicación/);
+  fireEvent.change(input, { target: { value: "https://www.instagram.com/p/DhQCTPSDlBe/?igsh=abc" } });
+  expect(await view.findByText("Atardecer en la ruta", {}, { timeout: 3000 })).toBeTruthy();
+  const post = fetchMock.mock.calls.find(call => call[1]?.method === "POST");
+  expect((post?.[1]?.body as FormData).get("action")).toBe("link-preview");
+  expect(view.getByRole("button", { name: "Importar selección (1)" })).toBeTruthy();
+});
+
+it("sincronizar reintenta forzando la comprobación automática", async () => {
+  const fetchMock = jsonFetch({
+    disabled: true, publicCheckFailed: true, connectAvailable: false, outgoing: [],
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const view = render(<InstagramReview />);
+  const sync = await view.findByRole("button", { name: "Sincronizar con Instagram" });
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  fireEvent.click(sync);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(fetchMock.mock.calls[1][0]).toBe("/api/admin/instagram?force=1");
 });

@@ -25,8 +25,9 @@ const maxHtmlBytes = 2_000_000;
 
 export function parseInstagramPostLink(input: string): string | null {
   const value = input.trim();
+  // Accept the exact link and the share text Instagram copies around it.
   const match = value.match(
-    /^https:\/\/(?:www\.)?instagram\.com\/(?:liberty_en_ruta\/)?p\/([\w-]{5,30})\/?(?:\?.*)?$/i,
+    /https:\/\/(?:www\.)?instagram\.com\/(?:liberty_en_ruta\/)?p\/([\w-]{5,30})(?:[/?#\s]|$)/i,
   ) ?? value.match(/^([\w-]{5,30})$/);
   return match ? match[1] : null;
 }
