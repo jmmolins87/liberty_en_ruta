@@ -31,7 +31,7 @@ async function seed() {
     const code = /\/p\/([\w-]+)\//.exec(story.source)?.[1] ?? "";
     byShortcode.set(code, story.photos.map(photo =>
       "https://www.libertyenruta.com/_next/image?url=" +
-      encodeURIComponent(photo.url) + "&w=1920&q=90"));
+      encodeURIComponent(photo.url) + "&w=1920&q=75"));
   }
   let uploaded = 0, shaMatch = 0, shaDiff = 0;
   const missing: string[] = [];
