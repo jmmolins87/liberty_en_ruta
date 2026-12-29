@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { isMember, sameOrigin, sessionCookie, sessionRole } from "@/lib/admin-auth";
 import { adminResponse, checkForm } from "@/lib/admin-response";
 import {
-  getInstagramAccessToken, instagramConnectConfigured,
+  disconnectInstagram, getInstagramAccessToken, instagramConnectConfigured,
 } from "@/lib/instagram-connection";
 import {
   importLinkSelection, importPublicSelection, importSelection,
@@ -107,6 +107,10 @@ export async function POST(request: NextRequest) {
   const problem = checkForm(request, 16_384);
   if (problem) return problem;
   const form = await request.formData().catch(() => null);
+  if (form?.get("action") === "disconnect") {
+    await disconnectInstagram();
+    return reply({ connected: false });
+  }
   if (form?.get("action") === "link-preview") {
     // Simple path with no Instagram credentials: the member pastes the
     // post link, the server reads its public embed page and returns a

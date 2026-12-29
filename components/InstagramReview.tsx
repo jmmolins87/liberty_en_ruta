@@ -417,6 +417,11 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
             <button tabIndex={0} type="button" className={control}
               onClick={() => setOauthOpen(false)}>Cerrar</button>
           </div>
+          <ol className="grid list-decimal gap-1 pl-5">
+            <li><strong>Liberty:</strong> ya has iniciado sesión en el panel con tu cuenta de Liberty.</li>
+            <li><strong>Instagram:</strong> pulsa el botón y se abre la ventana oficial de Instagram para conectar @liberty_en_ruta. Son dos inicios de sesión distintos, en el mismo flujo.</li>
+            <li>El permiso que devuelve Instagram se guarda <strong>cifrado en Supabase</strong> (nunca la contraseña) y se renueva solo, así no hay que conectar cada vez.</li>
+          </ol>
           <p>
             La contraseña de Instagram <strong>nunca se escribe en Liberty</strong>.
             Se abre la ventana oficial de Instagram y allí, en instagram.com,
@@ -445,7 +450,29 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
               </button>
             </p>
           </div>
-          {connectAvailable ? (
+          {connected ? (
+            <div className="grid gap-2">
+              <p>Instagram ya está conectado. El token está cifrado en Supabase y se renueva automáticamente; sincronizar no pide la contraseña otra vez.</p>
+              <p>
+                <button tabIndex={0} type="button" className={control}
+                  onClick={async () => {
+                    const body = new FormData();
+                    body.set("action", "disconnect");
+                    const response = await fetch(endpoint, { method: "POST", body });
+                    if (response.ok) {
+                      setConnected(false);
+                      setOauthOpen(false);
+                      notify("success", "Instagram desconectado. No se ha borrado ninguna historia.");
+                      setRefresh(value => value + 1);
+                    } else {
+                      fail("No se pudo desconectar Instagram.");
+                    }
+                  }}>
+                  Desconectar Instagram
+                </button>
+              </p>
+            </div>
+          ) : connectAvailable ? (
             <p>
               <button tabIndex={0} type="button" onClick={openOfficialOAuth}
                 className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary">
