@@ -75,6 +75,7 @@ it("ofrece solo historias web sin publicación confirmada en Instagram", () => {
   expect(webStoriesPendingInstagram(catalog, new Set(["ya-enviada"]))).toEqual([{
     slug: "ruta-web",
     title: "Ruta creada en la web",
+    summary: "Relato", location: "Teruel", region: "Aragón",
     publishedAt: "2026-12-27T10:00:00.000Z",
     photoCount: 1,
     image: catalog[0].photos[0].url,
@@ -144,6 +145,7 @@ it("pregunta por la foto de portada subida en la web y la publica solo al confir
   });
   await expect(outgoingInstagramReview()).resolves.toEqual([{
     slug: heroInstagramSlug(url), title: "Pie de portada",
+    summary: "Portada nueva", location: "Teruel", region: "Aragón",
     publishedAt: "2026-12-27T10:00:00", photoCount: 1, image: url, kind: "portada",
   }]);
   vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array([1]), {

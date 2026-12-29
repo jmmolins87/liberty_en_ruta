@@ -138,6 +138,17 @@ export async function getInstagramAccessToken() {
   return process.env.INSTAGRAM_ACCESS_TOKEN?.trim() || null;
 }
 
+/**
+ * Disconnect: deletes every stored encrypted token record. The member can
+ * reconnect later through the official OAuth popup; nothing is published
+ * or imported by disconnecting.
+ */
+export async function disconnectInstagram() {
+  const records = await privateRecords(folder).catch(() => []);
+  await Promise.all(records.map(record => deletePrivate(record)));
+  return records.length;
+}
+
 export function instagramRedirectUri(request: Request) {
   const configured = process.env.ADMIN_SITE_URL?.trim();
   const base = configured && /^https:\/\//.test(configured) ? configured : request.url;

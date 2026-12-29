@@ -51,6 +51,10 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [publicCheckFailed, setPublicCheckFailed] = useState(false);
   const [profileUrl, setProfileUrl] = useState("https://www.instagram.com/liberty_en_ruta/");
   const [source, setSource] = useState<"oauth" | "public" | null>(null);
+  const [oauthOpen, setOauthOpen] = useState(false);
+  const oauthDialog = useRef<HTMLDialogElement>(null);
+  const [link, setLink] = useState("");
+  const [linkBusy, setLinkBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [autoConnect, setAutoConnect] = useState(false);
   const connectLink = useRef<HTMLAnchorElement>(null);
@@ -282,6 +286,74 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
     }
   }
 
+  async function previewLink() {
+    if (linkBusy || !link.trim()) return;
+    if (example) return notify("warning", "Modo demo. No se ha importado nada.");
+    const body = new FormData();
+    body.set("action", "link-preview");
+    body.set("link", link.trim());
+    setLinkBusy(true);
+    setError("");
+    try {
+      const response = await fetch(endpoint, { method: "POST", body });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) return fail(data.error || "No se pudo leer ese enlace de Instagram.");
+      setReview(data);
+      setSelected(data.items.map((item: InstagramPreview) => item.key));
+      setPublicCheckFailed(false);
+      setNotice("Publicación encontrada. Revísala y confirma si quieres añadirla a la web; no se ha importado todavía.");
+    } catch {
+      fail("Se perdió la conexión. Vuelve a pegar el enlace e inténtalo de nuevo.");
+    } finally {
+      setLinkBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    const node = oauthDialog.current;
+    if (!node) return;
+    if (oauthOpen && !node.open) node.showModal();
+    if (!oauthOpen && node.open) node.close();
+  }, [oauthOpen]);
+
+  /**
+   * Official OAuth in a popup: the Instagram password is typed only on
+   * instagram.com, never in Liberty (asking for it here would be unsafe and
+   * against Meta's rules). Instagram returns the popup to /admin with
+   * ?instagram=connected|error; the opener detects that same-origin return,
+   * closes the popup and rechecks. If the popup is blocked, fall back to a
+   * full-page navigation to the same official flow.
+   */
+  function openOfficialOAuth() {
+    const popup = window.open(
+      endpoint + "/connect", "liberty-instagram-oauth",
+      "popup,width=520,height=720",
+    );
+    if (!popup) {
+      window.location.assign(window.location.origin + endpoint + "/connect");
+      return;
+    }
+    setOauthOpen(false);
+    const timer = window.setInterval(() => {
+      if (popup.closed) {
+        window.clearInterval(timer);
+        setRefresh(value => value + 1);
+        return;
+      }
+      try {
+        const url = new URL(popup.location.href);
+        if (url.origin === window.location.origin &&
+            url.searchParams.has("instagram")) {
+          window.clearInterval(timer);
+          popup.close();
+          setRefresh(value => value + 1);
+        }
+      } catch {
+        // Still on instagram.com: cross-origin, keep waiting.
+      }
+    }, 500);
+  }
+
   const canPublish = connected && destination !== "disabled";
 
   return (
@@ -303,9 +375,121 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           <a tabIndex={0} className="text-primary underline" href={profileUrl} target="_blank" rel="noreferrer">
             @liberty_en_ruta en Instagram
           </a>{" "}
-          y volver a comprobarlo en unos minutos.
+          y volver a comprobarlo en unos minutos, o importar la publicación
+          pegando su enlace aquí debajo, sin conectar la cuenta.
         </p>
       )}
+      {!example && (
+        <div className="grid gap-2">
+          <label className="grid gap-1">
+            <span className="text-label-lg">Importar por enlace (sin conectar Instagram)</span>
+            <span>En Instagram, abre la publicación de @liberty_en_ruta, toca compartir y «Copiar enlace». Pégalo aquí y revísala antes de añadirla a la web.</span>
+            <input tabIndex={0} type="url" inputMode="url" autoComplete="off"
+              className="min-h-11 w-full rounded-md bg-surface-container-lowest px-3 py-2"
+              placeholder="https://www.instagram.com/p/…"
+              value={link} onChange={event => setLink(event.target.value)} />
+          </label>
+          <p>
+            <button tabIndex={0} type="button" onClick={previewLink}
+              disabled={!link.trim() || linkBusy || busy || publishing}
+              className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary disabled:opacity-50">
+              {linkBusy ? "Leyendo publicación…" : "Ver publicación"}
+            </button>
+          </p>
+        </div>
+      )}
+      {!example && (
+        <p>
+          <button tabIndex={0} type="button" onClick={() => setOauthOpen(true)}
+            className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary">
+            Sincronizar con Instagram
+          </button>
+        </p>
+      )}
+      <dialog ref={oauthDialog} aria-labelledby="instagram-oauth-title"
+        onClose={() => setOauthOpen(false)}
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl bg-surface-container-lowest text-on-surface backdrop:bg-black/50">
+        <div className="grid gap-4 p-gutter-lg text-body-md">
+          <div className="flex items-start justify-between gap-3">
+            <h2 id="instagram-oauth-title" className="font-headline text-title-lg">
+              Conectar Instagram de forma segura
+            </h2>
+            <button tabIndex={0} type="button" className={control}
+              onClick={() => setOauthOpen(false)}>Cerrar</button>
+          </div>
+          <ol className="grid list-decimal gap-1 pl-5">
+            <li><strong>Liberty:</strong> ya has iniciado sesión en el panel con tu cuenta de Liberty.</li>
+            <li><strong>Instagram:</strong> pulsa el botón y se abre la ventana oficial de Instagram para conectar @liberty_en_ruta. Son dos inicios de sesión distintos, en el mismo flujo.</li>
+            <li>El permiso que devuelve Instagram se guarda <strong>cifrado en Supabase</strong> (nunca la contraseña) y se renueva solo, así no hay que conectar cada vez.</li>
+          </ol>
+          <p>
+            La contraseña de Instagram <strong>nunca se escribe en Liberty</strong>.
+            Se abre la ventana oficial de Instagram y allí, en instagram.com,
+            la persona dueña de <strong>@liberty_en_ruta</strong> inicia sesión
+            y acepta. Al terminar, la ventana vuelve sola a Liberty.
+          </p>
+          <p>
+            Liberty solo recibe un permiso de Instagram para leer las
+            publicaciones y, si se confirma en este panel, publicar. Conectar
+            no publica nada por sorpresa: cada importación y cada publicación
+            se preguntan antes aquí.
+          </p>
+          <div className="grid gap-2 rounded-md bg-surface-container-low p-3">
+            <p><strong>Instagram → web:</strong> {review?.items.length ?? 0} publicaciones por revisar
+              {publicCheckFailed ? " (la comprobación automática está limitada ahora; usa importar por enlace)" : ""}.
+              Se traen fotos enteras sin recorte, texto y fecha; la ubicación
+              solo si Instagram la muestra, sin coordenadas inventadas.</p>
+            <p><strong>Web → Instagram:</strong> {outgoing.length} historias por revisar.
+              Se envían fotos enteras con título, texto, fecha y lugar en el
+              pie; solo tras confirmarlas en la lista de abajo.</p>
+            <p>
+              <button tabIndex={0} type="button" className={control}
+                disabled={checking}
+                onClick={() => { setOauthOpen(false); setRefresh(value => value + 1); }}>
+                {checking ? "Comprobando…" : "Comprobar ambas direcciones"}
+              </button>
+            </p>
+          </div>
+          {connected ? (
+            <div className="grid gap-2">
+              <p>Instagram ya está conectado. El token está cifrado en Supabase y se renueva automáticamente; sincronizar no pide la contraseña otra vez.</p>
+              <p>
+                <button tabIndex={0} type="button" className={control}
+                  onClick={async () => {
+                    const body = new FormData();
+                    body.set("action", "disconnect");
+                    const response = await fetch(endpoint, { method: "POST", body });
+                    if (response.ok) {
+                      setConnected(false);
+                      setOauthOpen(false);
+                      notify("success", "Instagram desconectado. No se ha borrado ninguna historia.");
+                      setRefresh(value => value + 1);
+                    } else {
+                      fail("No se pudo desconectar Instagram.");
+                    }
+                  }}>
+                  Desconectar Instagram
+                </button>
+              </p>
+            </div>
+          ) : connectAvailable ? (
+            <p>
+              <button tabIndex={0} type="button" onClick={openOfficialOAuth}
+                className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary">
+                Abrir ventana oficial de Instagram
+              </button>
+            </p>
+          ) : (
+            <p>
+              Todavía falta la configuración única de la app de Meta (pasos
+              opcionales de abajo) para que Instagram permita abrir esa
+              ventana. Mientras tanto, puedes actualizar la web pegando el
+              enlace de cada publicación, sin contraseña y sin conectar la
+              cuenta.
+            </p>
+          )}
+        </div>
+      </dialog>
       {outgoingError && (
         <p role="alert" className="text-error">
           No se pudo revisar qué historias de la web faltan en Instagram, así que no se
@@ -378,7 +562,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
                 disabled={busy || publishing || (selected.length >= 10 && !selected.includes(item.key))}
                 onChange={event => setSelected(event.target.checked ? [...selected, item.key] : selected.filter(key => key !== item.key))} />
               <span className="grid min-w-0 flex-1 gap-2 [overflow-wrap:anywhere]">
-                <span className="text-label-lg">{item.kind} · {item.publishedAt.slice(0, 10)} · {item.images.length} {item.images.length === 1 ? "foto" : "fotos"}</span>
+                <span className="text-label-lg">{item.kind} · {item.publishedAt.slice(0, 10)} · {item.images.length} {item.images.length === 1 ? "foto" : "fotos"}{item.location ? " · 📍 " + item.location : ""}</span>
                 <strong>{item.title}</strong>
                 {item.summary !== item.title && <span className="whitespace-pre-line">{item.summary}</span>}
                 <span className="flex flex-wrap gap-2">
@@ -427,8 +611,9 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
                   ? [...outgoingSelected, story.slug]
                   : outgoingSelected.filter(slug => slug !== story.slug))} />
               <span className="grid min-w-0 flex-1 gap-2 [overflow-wrap:anywhere]">
-                <span className="text-label-lg">{story.kind === "portada" ? "Foto de portada subida en la web" : "Historia web"} · {story.publishedAt.slice(0, 10)} · {story.photoCount} {story.photoCount === 1 ? "foto" : "fotos"}</span>
+                <span className="text-label-lg">{story.kind === "portada" ? "Foto de portada subida en la web" : "Historia web"} · {story.publishedAt.slice(0, 10)} · {story.photoCount} {story.photoCount === 1 ? "foto" : "fotos"}{story.location ? " · 📍 " + story.location + (story.region ? ", " + story.region : "") : ""}</span>
                 <strong>{story.title}</strong>
+                {story.summary && story.summary !== story.title && <span className="whitespace-pre-line">{story.summary}</span>}
                 {story.image && <span className="flex flex-wrap gap-2">
                   <Image src={story.image} width={100} height={120} unoptimized={!isOptimizablePhotoUrl(story.image)} sizes="100px"
                     alt={"Foto de " + story.title} className="rounded-md object-contain bg-surface-container" />
