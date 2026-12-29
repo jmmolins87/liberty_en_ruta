@@ -96,11 +96,15 @@ export async function currentAccount() {
   };
 }
 
-async function accounts(): Promise<Account[]> {
-  const [current, admin] = await Promise.all([
-    currentAccount().catch(() => null),
-    Promise.resolve(adminAccount()),
-  ]);
+async function accounts(wanted?: string): Promise<Account[]> {
+  const admin = adminAccount();
+  // The env admin must keep working while storage is down, but a storage
+  // failure for the member/demo lookup must still surface as an error
+  // (503), never as "wrong credentials".
+  const current = await currentAccount().catch(error => {
+    if (admin && wanted === admin.username) return null;
+    throw error;
+  });
   return [current, admin].filter((account): account is Account => Boolean(account));
 }
 
@@ -120,7 +124,7 @@ function issueSession(config: Account) {
 
 export async function signIn(username: string, password: string) {
   const wanted = username.trim().toLowerCase();
-  const config = (await accounts()).find(account => account.username === wanted);
+  const config = (await accounts(wanted)).find(account => account.username === wanted);
   if (!config) return null;
   // Passwords are set trimmed (activation and recovery), so login trims too.
   // The raw value is still tried once as a fallback for any credential that
