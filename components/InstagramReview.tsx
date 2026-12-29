@@ -51,6 +51,8 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [publicCheckFailed, setPublicCheckFailed] = useState(false);
   const [profileUrl, setProfileUrl] = useState("https://www.instagram.com/liberty_en_ruta/");
   const [source, setSource] = useState<"oauth" | "public" | null>(null);
+  const [oauthOpen, setOauthOpen] = useState(false);
+  const oauthDialog = useRef<HTMLDialogElement>(null);
   const [link, setLink] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -307,6 +309,51 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
     }
   }
 
+  useEffect(() => {
+    const node = oauthDialog.current;
+    if (!node) return;
+    if (oauthOpen && !node.open) node.showModal();
+    if (!oauthOpen && node.open) node.close();
+  }, [oauthOpen]);
+
+  /**
+   * Official OAuth in a popup: the Instagram password is typed only on
+   * instagram.com, never in Liberty (asking for it here would be unsafe and
+   * against Meta's rules). Instagram returns the popup to /admin with
+   * ?instagram=connected|error; the opener detects that same-origin return,
+   * closes the popup and rechecks. If the popup is blocked, fall back to a
+   * full-page navigation to the same official flow.
+   */
+  function openOfficialOAuth() {
+    const popup = window.open(
+      endpoint + "/connect", "liberty-instagram-oauth",
+      "popup,width=520,height=720",
+    );
+    if (!popup) {
+      window.location.assign(window.location.origin + endpoint + "/connect");
+      return;
+    }
+    setOauthOpen(false);
+    const timer = window.setInterval(() => {
+      if (popup.closed) {
+        window.clearInterval(timer);
+        setRefresh(value => value + 1);
+        return;
+      }
+      try {
+        const url = new URL(popup.location.href);
+        if (url.origin === window.location.origin &&
+            url.searchParams.has("instagram")) {
+          window.clearInterval(timer);
+          popup.close();
+          setRefresh(value => value + 1);
+        }
+      } catch {
+        // Still on instagram.com: cross-origin, keep waiting.
+      }
+    }, 500);
+  }
+
   const canPublish = connected && destination !== "disabled";
 
   return (
@@ -351,6 +398,55 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           </p>
         </div>
       )}
+      {!example && (
+        <p>
+          <button tabIndex={0} type="button" onClick={() => setOauthOpen(true)}
+            className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary">
+            Actualizar con Instagram
+          </button>
+        </p>
+      )}
+      <dialog ref={oauthDialog} aria-labelledby="instagram-oauth-title"
+        onClose={() => setOauthOpen(false)}
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl bg-surface-container-lowest text-on-surface backdrop:bg-black/50">
+        <div className="grid gap-4 p-gutter-lg text-body-md">
+          <div className="flex items-start justify-between gap-3">
+            <h2 id="instagram-oauth-title" className="font-headline text-title-lg">
+              Conectar Instagram de forma segura
+            </h2>
+            <button tabIndex={0} type="button" className={control}
+              onClick={() => setOauthOpen(false)}>Cerrar</button>
+          </div>
+          <p>
+            La contraseña de Instagram <strong>nunca se escribe en Liberty</strong>.
+            Se abre la ventana oficial de Instagram y allí, en instagram.com,
+            la persona dueña de <strong>@liberty_en_ruta</strong> inicia sesión
+            y acepta. Al terminar, la ventana vuelve sola a Liberty.
+          </p>
+          <p>
+            Liberty solo recibe un permiso de Instagram para leer las
+            publicaciones y, si se confirma en este panel, publicar. Conectar
+            no publica nada por sorpresa: cada importación y cada publicación
+            se preguntan antes aquí.
+          </p>
+          {connectAvailable ? (
+            <p>
+              <button tabIndex={0} type="button" onClick={openOfficialOAuth}
+                className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary">
+                Abrir ventana oficial de Instagram
+              </button>
+            </p>
+          ) : (
+            <p>
+              Todavía falta la configuración única de la app de Meta (pasos
+              opcionales de abajo) para que Instagram permita abrir esa
+              ventana. Mientras tanto, puedes actualizar la web pegando el
+              enlace de cada publicación, sin contraseña y sin conectar la
+              cuenta.
+            </p>
+          )}
+        </div>
+      </dialog>
       {outgoingError && (
         <p role="alert" className="text-error">
           No se pudo revisar qué historias de la web faltan en Instagram, así que no se
