@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
     }
   }
   try {
-    const preview = await publicInstagramPreview();
+    const preview = await publicInstagramPreview(request.nextUrl.searchParams.get("force") === "1");
     return reply({ ...preview, source: "public", connectAvailable, ...sync });
   } catch {
     console.warn("La comprobación pública de Instagram no fue posible.");

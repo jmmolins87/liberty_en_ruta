@@ -12,7 +12,7 @@ import type { OutgoingStory } from "@/lib/instagram-sync";
 type Review = { items: InstagramPreview[]; skipped: number; truncated: boolean };
 const endpoint = "/api/admin/instagram";
 const control = "min-h-11 px-2 py-2 text-label-lg text-primary underline disabled:opacity-50";
-const checkingNotice = "Revisando la sincronización con Instagram…";
+const checkingNotice = "Sincronizando con Instagram…";
 
 const publishFailure: Record<string, string> = {
   failed: "no se pudo preparar la publicación en Instagram; sigue solo en la web",
@@ -49,7 +49,6 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [setupNeeded, setSetupNeeded] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [publicCheckFailed, setPublicCheckFailed] = useState(false);
-  const [profileUrl, setProfileUrl] = useState("https://www.instagram.com/liberty_en_ruta/");
   const [source, setSource] = useState<"oauth" | "public" | null>(null);
   const [oauthOpen, setOauthOpen] = useState(false);
   const oauthDialog = useRef<HTMLDialogElement>(null);
@@ -57,17 +56,20 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const [linkBusy, setLinkBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [autoConnect, setAutoConnect] = useState(false);
-  const connectLink = useRef<HTMLAnchorElement>(null);
+  const linkInput = useRef<HTMLInputElement>(null);
+  const lastPreviewedLink = useRef("");
+  const forceNextCheck = useRef(false);
   const busyRef = useRef(false);
   const recheckAfterBusy = useRef(false);
   const { approve, dialog } = useUploadApproval();
 
-  // Accepted right after activating: follow the real connect link once it
-  // is rendered, so the browser does a full navigation to the OAuth route
-  // instead of a client-side transition to an API endpoint.
+  // Accepted right after activating: open the official OAuth window once.
+  const autoConnectDone = useRef(false);
   useEffect(() => {
-    if (autoConnect) connectLink.current?.click();
-  }, [autoConnect, connectAvailable]);
+    if (!autoConnect || autoConnectDone.current) return;
+    autoConnectDone.current = true;
+    openOfficialOAuth();
+  }, [autoConnect]);
 
   // Publishing a web story in this same private page asks again right away.
   useEffect(() => {
@@ -124,7 +126,9 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         window.history.replaceState(null, "", window.location.pathname);
       }
       try {
-        const response = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
+        const force = forceNextCheck.current;
+        forceNextCheck.current = false;
+        const response = await fetch(endpoint + (force ? "?force=1" : ""), { cache: "no-store", signal: controller.signal });
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (!response.ok) {
@@ -140,7 +144,6 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           setSetupNeeded(!data.connectAvailable && (!data.importDisabled || pending.length > 0));
           if (data.publicCheckFailed) {
             setPublicCheckFailed(true);
-            if (typeof data.profileUrl === "string") setProfileUrl(data.profileUrl);
           }
           if (fallbackToExample()) {
             notify("warning", data.publicCheckFailed
@@ -152,17 +155,15 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
             setNotice("");
             fail("No se pudo conectar Instagram. Comprueba que autorizas @liberty_en_ruta e inténtalo de nuevo.");
           } else if (data.importDisabled) {
-            notify("warning", "La revisión de novedades de Instagram está desactivada.");
+            setNotice("La revisión de novedades de Instagram está desactivada.");
           } else if (data.publicCheckFailed) {
-            // Automatic entry checks stay inline; only a manual recheck
-            // earns the warning toast, so navigating the panel does not
-            // toast the same Instagram rate limit on every page.
-            const message = "No se pudo comprobar si hay publicaciones nuevas en Instagram. Puedes seguir utilizando el panel con normalidad.";
-            if (refresh > 0) notify("warning", message); else setNotice(message);
+            // Instagram rate-limits the automatic check from production.
+            // Say it once, inline and short; never as a repeating toast.
+            setNotice("Instagram limita ahora la comprobación automática. Pega el enlace de la publicación y se lee solo.");
           } else {
-            notify("warning", data.connectAvailable
-              ? "Conecta @liberty_en_ruta para sincronizar siempre la web y Instagram."
-              : "Instagram todavía no está conectado. Puedes publicar en la web con normalidad y conectarlo más adelante si quieres.");
+            setNotice(data.connectAvailable
+              ? "Pulsa Sincronizar para conectar @liberty_en_ruta."
+              : "Pega el enlace de una publicación y se lee solo.");
           }
           // The member already accepted right after activating the gift.
           let accepted = false;
@@ -286,12 +287,14 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
     }
   }
 
-  async function previewLink() {
-    if (linkBusy || !link.trim()) return;
+  async function previewLink(value = link) {
+    const url = value.match(/https:\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?p\/[\w-]+\/?(?:\?[^\s]*)?/i)?.[0] ?? value.trim();
+    if (linkBusy || !url || lastPreviewedLink.current === url) return;
     if (example) return notify("warning", "Modo demo. No se ha importado nada.");
+    lastPreviewedLink.current = url;
     const body = new FormData();
     body.set("action", "link-preview");
-    body.set("link", link.trim());
+    body.set("link", url);
     setLinkBusy(true);
     setError("");
     try {
@@ -301,19 +304,44 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
       setReview(data);
       setSelected(data.items.map((item: InstagramPreview) => item.key));
       setPublicCheckFailed(false);
-      setNotice("Publicación encontrada. Revísala y confirma si quieres añadirla a la web; no se ha importado todavía.");
+      setNotice("Publicación encontrada. Confirma abajo para añadirla a la web.");
     } catch {
+      lastPreviewedLink.current = "";
       fail("Se perdió la conexión. Vuelve a pegar el enlace e inténtalo de nuevo.");
     } finally {
       setLinkBusy(false);
     }
   }
 
+  // Pasting (or finishing typing) a post link reads it automatically:
+  // no second button to hunt for.
+  useEffect(() => {
+    if (example || !/instagram\.com\/(?:[\w.]+\/)?p\/[\w-]+/i.test(link)) return;
+    const timer = window.setTimeout(() => { void previewLink(link); }, 500);
+    return () => window.clearTimeout(timer);
+    // previewLink is intentionally read with the current link value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [link, example]);
+
+  function synchronize() {
+    if (/instagram\.com\/(?:[\w.]+\/)?p\/[\w-]+/i.test(link)) {
+      lastPreviewedLink.current = "";
+      void previewLink(link);
+      return;
+    }
+    if (!connected && connectAvailable) {
+      setOauthOpen(true);
+      return;
+    }
+    forceNextCheck.current = true;
+    setRefresh(value => value + 1);
+  }
+
   useEffect(() => {
     const node = oauthDialog.current;
     if (!node) return;
-    if (oauthOpen && !node.open) node.showModal();
-    if (!oauthOpen && node.open) node.close();
+    if (oauthOpen && !node.open && typeof node.showModal === "function") node.showModal();
+    if (!oauthOpen && node.open && typeof node.close === "function") node.close();
   }, [oauthOpen]);
 
   /**
@@ -359,50 +387,27 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   return (
     <section aria-label="Novedades de Instagram" aria-busy={checking}
       className="mb-6 grid gap-3 rounded-xl bg-surface-container-low p-4 text-body-md">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-headline text-title-lg">@liberty_en_ruta</h2>
-        <button tabIndex={0} type="button" className={control}
-          disabled={busy || publishing || checking} onClick={() => setRefresh(value => value + 1)}>
-          {checking ? "Revisando…" : "Comprobar de nuevo"}
-        </button>
-      </div>
+      <h2 className="font-headline text-title-lg">@liberty_en_ruta</h2>
       {notice && <p aria-live="polite">{notice}</p>}
-      {publicCheckFailed && (
-        <p>
-          Instagram no ha permitido comprobar el perfil público ahora mismo
-          (límite de consultas o bloqueo temporal). No se ha perdido nada:
-          puedes revisar{" "}
-          <a tabIndex={0} className="text-primary underline" href={profileUrl} target="_blank" rel="noreferrer">
-            @liberty_en_ruta en Instagram
-          </a>{" "}
-          y volver a comprobarlo en unos minutos, o importar la publicación
-          pegando su enlace aquí debajo, sin conectar la cuenta.
-        </p>
-      )}
       {!example && (
         <div className="grid gap-2">
           <label className="grid gap-1">
-            <span className="text-label-lg">Importar por enlace (sin conectar Instagram)</span>
-            <span>En Instagram, abre la publicación de @liberty_en_ruta, toca compartir y «Copiar enlace». Pégalo aquí y revísala antes de añadirla a la web.</span>
-            <input tabIndex={0} type="url" inputMode="url" autoComplete="off"
+            <span className="text-label-lg">Enlace de la publicación</span>
+            <span>En Instagram: compartir → «Copiar enlace». Al pegarlo aquí se lee automáticamente.</span>
+            <input ref={linkInput} tabIndex={0} type="url" inputMode="url" autoComplete="off"
               className="min-h-11 w-full rounded-md bg-surface-container-lowest px-3 py-2"
               placeholder="https://www.instagram.com/p/…"
               value={link} onChange={event => setLink(event.target.value)} />
           </label>
-          <p>
-            <button tabIndex={0} type="button" onClick={previewLink}
-              disabled={!link.trim() || linkBusy || busy || publishing}
-              className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary disabled:opacity-50">
-              {linkBusy ? "Leyendo publicación…" : "Ver publicación"}
-            </button>
-          </p>
+          {linkBusy && <p aria-live="polite">Leyendo publicación…</p>}
         </div>
       )}
       {!example && (
         <p>
-          <button tabIndex={0} type="button" onClick={() => setOauthOpen(true)}
-            className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary">
-            Sincronizar con Instagram
+          <button tabIndex={0} type="button" onClick={synchronize}
+            disabled={busy || publishing || checking || linkBusy}
+            className="w-full rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary disabled:opacity-50 sm:w-auto">
+            {checking ? "Sincronizando…" : "Sincronizar con Instagram"}
           </button>
         </p>
       )}
@@ -436,19 +441,12 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           </p>
           <div className="grid gap-2 rounded-md bg-surface-container-low p-3">
             <p><strong>Instagram → web:</strong> {review?.items.length ?? 0} publicaciones por revisar
-              {publicCheckFailed ? " (la comprobación automática está limitada ahora; usa importar por enlace)" : ""}.
+              {publicCheckFailed ? " (pega su enlace en el panel y se lee solo)" : ""}.
               Se traen fotos enteras sin recorte, texto y fecha; la ubicación
               solo si Instagram la muestra, sin coordenadas inventadas.</p>
             <p><strong>Web → Instagram:</strong> {outgoing.length} historias por revisar.
               Se envían fotos enteras con título, texto, fecha y lugar en el
               pie; solo tras confirmarlas en la lista de abajo.</p>
-            <p>
-              <button tabIndex={0} type="button" className={control}
-                disabled={checking}
-                onClick={() => { setOauthOpen(false); setRefresh(value => value + 1); }}>
-                {checking ? "Comprobando…" : "Comprobar ambas direcciones"}
-              </button>
-            </p>
           </div>
           {connected ? (
             <div className="grid gap-2">
@@ -497,18 +495,6 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           volver a comprobar la sincronización.
         </p>
       )}
-      {connectAvailable && !example && (!review || source === "public") && (
-        <div className="grid gap-2">
-          {source === "public" && (
-            <p>La comprobación pública no necesita conectar la cuenta. Conectarla solo añade las Stories y la publicación automática en Instagram.</p>
-          )}
-          <p>
-            <a ref={connectLink} tabIndex={0} href={endpoint + "/connect"} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-label-lg text-on-primary">
-              Aceptar y conectar Instagram
-            </a>
-          </p>
-        </div>
-      )}
       {setupNeeded && !example && (!review || source === "public") && (
         <div className="grid gap-3">
           {/* Optional technical setup: deliberately a quiet secondary
@@ -541,8 +527,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
                 </li>
                 <li>Redespliega Production en Vercel: las variables nuevas no entran en vigor hasta el redespliegue.</li>
                 <li>
-                  Vuelve a este panel y pulsa <strong>Comprobar de nuevo</strong>. Este aviso cambiará por el botón
-                  <strong> Aceptar y conectar Instagram</strong>; autoriza exactamente <strong>@liberty_en_ruta</strong>.
+                  Vuelve a este panel y pulsa <strong>Sincronizar con Instagram</strong>; autoriza exactamente <strong>@liberty_en_ruta</strong> en la ventana oficial.
                   La web guardará el token cifrado y lo renovará automáticamente. Conectar no publica nada.
                 </li>
               </ol>
