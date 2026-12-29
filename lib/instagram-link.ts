@@ -88,10 +88,10 @@ export function parseInstagramEmbed(
     } catch { summary = ""; }
   }
   const publishedAt = now.toISOString();
+  // Tagged place name when the embed shows one. Never invented coordinates:
+  // Instagram does not expose them for other accounts' posts.
+  const location = text.match(/locationClick"[^>]*>([^<]{1,80})<\/a>/)?.[1]?.trim() || null;
   if (!summary) {
-    // No caption: the tagged location name, when the embed shows one, is a
-    // better story title than a bare date. Never invented coordinates.
-    const location = text.match(/locationClick"[^>]*>([^<]{1,80})<\/a>/)?.[1]?.trim();
     summary = location || "Publicación de Instagram · " + publishedAt.slice(0, 10);
   }
   const title = Array.from(summary.split("\n")[0]).slice(0, 60).join("");
@@ -104,7 +104,7 @@ export function parseInstagramEmbed(
   ]));
   return {
     key: shortcode + "." + version,
-    kind: "Publicación", title, summary, publishedAt, source, images,
+    kind: "Publicación", title, summary, publishedAt, source, images, location,
   };
 }
 

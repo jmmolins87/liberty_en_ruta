@@ -35,7 +35,9 @@ export async function instagramDestination(): Promise<InstagramDestination> {
 }
 
 function captionFor(story: NewStory) {
-  const title = story.title + "\n📍 " + story.location + ", " + story.region;
+  const date = story.publishedAt.slice(0, 10);
+  const title = story.title + "\n📍 " + story.location + ", " + story.region +
+    (date ? "\n🗓 " + date : "");
   const text = title + "\n\n" + story.summary;
   if (text.length <= 2200) return text;
   return text.slice(0, 2199).replace(/[\uD800-\uDBFF]$/, "").trimEnd() + "…";

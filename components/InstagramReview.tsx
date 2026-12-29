@@ -402,7 +402,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
         <p>
           <button tabIndex={0} type="button" onClick={() => setOauthOpen(true)}
             className="rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary">
-            Actualizar con Instagram
+            Sincronizar con Instagram
           </button>
         </p>
       )}
@@ -429,6 +429,22 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
             no publica nada por sorpresa: cada importación y cada publicación
             se preguntan antes aquí.
           </p>
+          <div className="grid gap-2 rounded-md bg-surface-container-low p-3">
+            <p><strong>Instagram → web:</strong> {review?.items.length ?? 0} publicaciones por revisar
+              {publicCheckFailed ? " (la comprobación automática está limitada ahora; usa importar por enlace)" : ""}.
+              Se traen fotos enteras sin recorte, texto y fecha; la ubicación
+              solo si Instagram la muestra, sin coordenadas inventadas.</p>
+            <p><strong>Web → Instagram:</strong> {outgoing.length} historias por revisar.
+              Se envían fotos enteras con título, texto, fecha y lugar en el
+              pie; solo tras confirmarlas en la lista de abajo.</p>
+            <p>
+              <button tabIndex={0} type="button" className={control}
+                disabled={checking}
+                onClick={() => { setOauthOpen(false); setRefresh(value => value + 1); }}>
+                {checking ? "Comprobando…" : "Comprobar ambas direcciones"}
+              </button>
+            </p>
+          </div>
           {connectAvailable ? (
             <p>
               <button tabIndex={0} type="button" onClick={openOfficialOAuth}
@@ -519,7 +535,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
                 disabled={busy || publishing || (selected.length >= 10 && !selected.includes(item.key))}
                 onChange={event => setSelected(event.target.checked ? [...selected, item.key] : selected.filter(key => key !== item.key))} />
               <span className="grid min-w-0 flex-1 gap-2 [overflow-wrap:anywhere]">
-                <span className="text-label-lg">{item.kind} · {item.publishedAt.slice(0, 10)} · {item.images.length} {item.images.length === 1 ? "foto" : "fotos"}</span>
+                <span className="text-label-lg">{item.kind} · {item.publishedAt.slice(0, 10)} · {item.images.length} {item.images.length === 1 ? "foto" : "fotos"}{item.location ? " · 📍 " + item.location : ""}</span>
                 <strong>{item.title}</strong>
                 {item.summary !== item.title && <span className="whitespace-pre-line">{item.summary}</span>}
                 <span className="flex flex-wrap gap-2">
@@ -568,8 +584,9 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
                   ? [...outgoingSelected, story.slug]
                   : outgoingSelected.filter(slug => slug !== story.slug))} />
               <span className="grid min-w-0 flex-1 gap-2 [overflow-wrap:anywhere]">
-                <span className="text-label-lg">{story.kind === "portada" ? "Foto de portada subida en la web" : "Historia web"} · {story.publishedAt.slice(0, 10)} · {story.photoCount} {story.photoCount === 1 ? "foto" : "fotos"}</span>
+                <span className="text-label-lg">{story.kind === "portada" ? "Foto de portada subida en la web" : "Historia web"} · {story.publishedAt.slice(0, 10)} · {story.photoCount} {story.photoCount === 1 ? "foto" : "fotos"}{story.location ? " · 📍 " + story.location + (story.region ? ", " + story.region : "") : ""}</span>
                 <strong>{story.title}</strong>
+                {story.summary && story.summary !== story.title && <span className="whitespace-pre-line">{story.summary}</span>}
                 {story.image && <span className="flex flex-wrap gap-2">
                   <Image src={story.image} width={100} height={120} unoptimized={!isOptimizablePhotoUrl(story.image)} sizes="100px"
                     alt={"Foto de " + story.title} className="rounded-md object-contain bg-surface-container" />

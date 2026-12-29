@@ -48,6 +48,8 @@ function digest(value: string) {
 export type InstagramPreview = {
   key: string; kind: "Story" | "Publicación"; title: string; summary: string;
   publishedAt: string; source: string; images: string[];
+  /** Tagged place name when Instagram exposes it; never coordinates. */
+  location?: string | null;
 };
 
 async function catalogState() {
@@ -146,7 +148,7 @@ async function importItems(
   if (!keys.length || selected.length !== keys.length) return null;
   const saved: string[] = [];
   for (const item of selected) {
-    const { title, summary, publishedAt, source, images } = item;
+    const { title, summary, publishedAt, source, images, location } = item;
     try {
       const photos = [];
       const shortcode = source.match(/\/p\/([\w-]+)\//)?.[1];
@@ -160,7 +162,7 @@ async function importItems(
       }
       await createStory({
         slug: slug(item.key), title, summary, publishedAt, source,
-        location: null, region: null, coordinates: null,
+        location: location ?? null, region: null, coordinates: null,
       }, photos);
       saved.push(item.key);
     } catch {

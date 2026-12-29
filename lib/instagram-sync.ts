@@ -23,6 +23,9 @@ import { getStories, type NewStory, type Story } from "@/lib/stories";
 export type OutgoingStory = {
   slug: string;
   title: string;
+  summary: string;
+  location: string | null;
+  region: string | null;
   publishedAt: string;
   photoCount: number;
   image: string;
@@ -54,6 +57,9 @@ export function webStoriesPendingInstagram(
     .map(story => ({
       slug: story.slug,
       title: story.title,
+      summary: story.summary,
+      location: story.location,
+      region: story.region,
       publishedAt: story.publishedAt,
       photoCount: story.photos.length,
       image: story.photos[0]?.url ?? "",
@@ -117,6 +123,9 @@ export async function outgoingInstagramReview(): Promise<OutgoingStory[]> {
     pending.push({
       slug: heroInstagramSlug(hero.url),
       title: hero.caption || hero.alt,
+      summary: hero.alt,
+      location: hero.metadata.location ?? null,
+      region: hero.metadata.region ?? null,
       publishedAt: hero.metadata.capturedAt || new Date().toISOString(),
       photoCount: 1,
       image: hero.url,
