@@ -6,6 +6,7 @@ import { showToast, type ToastTone } from "@/components/Toast";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useUploadApproval } from "@/components/UploadApproval";
+import InstagramSetupAssistant from "@/components/InstagramSetupAssistant";
 import type { InstagramPreview } from "@/lib/instagram-import";
 import type { OutgoingStory } from "@/lib/instagram-sync";
 
@@ -323,13 +324,18 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
               Aceptar y conectar Instagram
             </a>
           </p>
+          <p className="flex flex-wrap items-center gap-3">
+            <InstagramSetupAssistant onConnected={() => setRefresh(value => value + 1)} />
+            <span>Si la autorización no vuelve sola, el asistente acepta el código OAuth pegado.</span>
+          </p>
         </div>
       )}
       {setupNeeded && !example && (!review || source === "public") && (
         <div className="grid gap-3">
           {/* Optional technical setup: deliberately a quiet secondary
               action so publishing on the web stays the main task. */}
-          <p>
+          <p className="flex flex-wrap items-center gap-3">
+            <InstagramSetupAssistant onConnected={() => setRefresh(value => value + 1)} />
             <button tabIndex={0} type="button" aria-expanded={showSetup} aria-controls="instagram-setup-steps"
               onClick={() => setShowSetup(value => !value)}
               className="min-h-11 text-label-lg text-primary underline">

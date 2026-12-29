@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
   const role = await sessionRole(request.cookies.get(sessionCookie.name)?.value)
     .catch(() => null);
   if (!role) return adminResponse(401, "Vuelve a iniciar sesión.");
-  const connectAvailable = instagramConnectConfigured();
+  const connectAvailable = await instagramConnectConfigured();
   const token = await getInstagramAccessToken().catch(() => null);
   const sync = await syncState(token);
   if (process.env.INSTAGRAM_IMPORT_ENABLED === "false") {

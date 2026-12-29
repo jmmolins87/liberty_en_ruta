@@ -38,14 +38,88 @@ export function instagramProductionConfigured() {
     storageConfigured();
 }
 
-function appCredentials() {
+function envCredentials() {
   const id = process.env.INSTAGRAM_APP_ID?.trim();
   const secret = process.env.INSTAGRAM_APP_SECRET?.trim();
   return id && secret ? { id, secret } : null;
 }
 
-export function instagramConnectConfigured() {
-  return instagramProductionConfigured() && Boolean(appCredentials()) &&
+const appFolder = "instagram-app-credentials";
+const appRecordSchema = z.object({
+  version: z.literal(1),
+  savedAt: z.number().int().positive(),
+  iv: z.string().min(1),
+  tag: z.string().min(1),
+  data: z.string().min(1),
+});
+
+function appEncryptionKey() {
+  const secret = process.env.ADMIN_SESSION_SECRET?.trim();
+  if (!secret || Buffer.byteLength(secret) < 32) throw new Error("Falta el secreto de sesión.");
+  return createHash("sha256").update(secret + ":instagram-app:v1").digest();
+}
+
+/**
+ * App credentials saved from the setup assistant dialog live encrypted in
+ * the private Blob store, exactly like the OAuth token: the dialog posts
+ * them once over the member session, they are never returned to the
+ * browser, never logged and never travel through chat or email. Vercel
+ * environment variables, when present, still take precedence.
+ */
+export async function saveInstagramAppCredentials(id: string, secret: string) {
+  if (!/^\d{5,32}$/.test(id) || secret.length < 16 || secret.length > 256 || /\s/.test(secret)) {
+    throw new Error("Revisa el Instagram App ID y el App Secret.");
+  }
+  if (!instagramProductionConfigured()) throw new Error("La configuración solo está disponible en producción.");
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", appEncryptionKey(), iv);
+  const data = Buffer.concat([cipher.update(JSON.stringify({ id, secret }), "utf8"), cipher.final()]);
+  const savedAt = Date.now();
+  const key = `${appFolder}/${String(savedAt).padStart(13, "0")}-${randomUUID()}.json`;
+  await savePrivate(key, JSON.stringify({
+    version: 1, savedAt,
+    iv: iv.toString("base64url"),
+    tag: cipher.getAuthTag().toString("base64url"),
+    data: data.toString("base64url"),
+  }), "application/json");
+  try {
+    const records = await privateRecords(appFolder);
+    await Promise.allSettled(records.slice(2).map(old => deletePrivate(old)));
+  } catch {
+    console.warn("No se pudieron retirar credenciales antiguas de la app de Instagram.");
+  }
+}
+
+async function storedCredentials() {
+  if (!instagramProductionConfigured()) return null;
+  const [latest] = await privateRecords(appFolder).catch(() => []);
+  if (!latest) return null;
+  try {
+    const record = appRecordSchema.parse(JSON.parse((await privateFile(latest)).toString("utf8")));
+    const decipher = createDecipheriv("aes-256-gcm", appEncryptionKey(), Buffer.from(record.iv, "base64url"));
+    decipher.setAuthTag(Buffer.from(record.tag, "base64url"));
+    const parsed = z.object({ id: z.string().regex(/^\d{5,32}$/), secret: z.string().min(16) })
+      .parse(JSON.parse(Buffer.concat([
+        decipher.update(Buffer.from(record.data, "base64url")),
+        decipher.final(),
+      ]).toString("utf8")));
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function appCredentials() {
+  return envCredentials() ?? await storedCredentials();
+}
+
+export async function instagramCredentialsSource(): Promise<"env" | "stored" | null> {
+  if (envCredentials()) return "env";
+  return await storedCredentials() ? "stored" : null;
+}
+
+export async function instagramConnectConfigured() {
+  return instagramProductionConfigured() && Boolean(await appCredentials()) &&
     Buffer.byteLength(process.env.ADMIN_SESSION_SECRET?.trim() ?? "") >= 32;
 }
 
@@ -164,8 +238,8 @@ export function validInstagramState(state: string | null, cookie: string | undef
   return expected.length === received.length && timingSafeEqual(expected, received);
 }
 
-export function instagramAuthorizationUrl(request: Request, state: string) {
-  const credentials = appCredentials();
+export async function instagramAuthorizationUrl(request: Request, state: string) {
+  const credentials = await appCredentials();
   if (!credentials) throw new Error("Falta configurar la app de Instagram.");
   const url = new URL("https://www.instagram.com/oauth/authorize");
   url.searchParams.set("client_id", credentials.id);
@@ -182,8 +256,8 @@ async function metaJson(response: Response) {
 }
 
 export async function exchangeInstagramCode(code: string, request: Request) {
-  const credentials = appCredentials();
-  if (!credentials || !instagramConnectConfigured()) throw new Error("Falta configurar la app de Instagram.");
+  const credentials = await appCredentials();
+  if (!credentials || !await instagramConnectConfigured()) throw new Error("Falta configurar la app de Instagram.");
 
   const short = shortTokenSchema.parse(await metaJson(await fetch("https://api.instagram.com/oauth/access_token", {
     method: "POST",
@@ -231,4 +305,14 @@ export async function exchangeInstagramCode(code: string, request: Request) {
   }
 
   await saveInstagramToken(long.access_token, String(profile.user_id), long.expires_in);
+}
+
+/** Accepts the raw OAuth code or the full redirect URL pasted into the dialog. */
+export function extractInstagramCode(value: string) {
+  const trimmed = value.trim();
+  try {
+    const fromUrl = new URL(trimmed).searchParams.get("code");
+    if (fromUrl) return fromUrl.replace(/#_$/, "");
+  } catch { /* Not a URL: treat the whole value as the code. */ }
+  return /^[\w.-]{10,512}$/.test(trimmed) ? trimmed.replace(/#_$/, "") : null;
 }
