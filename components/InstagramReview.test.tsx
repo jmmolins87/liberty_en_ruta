@@ -231,7 +231,7 @@ it("pegar el enlace lee la publicación automáticamente sin otro botón", async
     { headers: { "content-type": "application/json" } }));
   vi.stubGlobal("fetch", fetchMock);
   const view = render(<InstagramReview />);
-  expect(await view.findByText(/Instagram limita ahora la comprobación automática/)).toBeTruthy();
+  expect(await view.findByText(/Instagram limita la comprobación automática/)).toBeTruthy();
   expect(view.queryByText(/No se pudo comprobar si hay publicaciones nuevas/)).toBeNull();
   const input = view.getByLabelText(/Enlace de la publicación/);
   fireEvent.change(input, { target: { value: "https://www.instagram.com/p/DhQCTPSDlBe/?igsh=abc" } });
@@ -252,4 +252,14 @@ it("sincronizar reintenta forzando la comprobación automática", async () => {
   fireEvent.click(sync);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(fetchMock.mock.calls[1][0]).toBe("/api/admin/instagram?force=1");
+});
+
+it("sincronizar bloqueado avisa que no añadió nada y enfoca el enlace", async () => {
+  vi.stubGlobal("fetch", jsonFetch({ disabled:true, publicCheckFailed:true, connectAvailable:false, outgoing:[] }));
+  const view=render(<InstagramReview/>);
+  const sync=await view.findByRole("button",{name:"Sincronizar con Instagram"});
+  await waitFor(()=>expect(sync).toBeTruthy());
+  fireEvent.click(sync);
+  expect(await view.findByText(/no se ha añadido nada todavía/)).toBeTruthy();
+  expect(document.activeElement).toBe(view.getByLabelText(/Enlace de la publicación/));
 });

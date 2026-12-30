@@ -59,6 +59,8 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   const linkInput = useRef<HTMLInputElement>(null);
   const lastPreviewedLink = useRef("");
   const forceNextCheck = useRef(false);
+  const manualCheck = useRef(false);
+  const reviewRef = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
   const recheckAfterBusy = useRef(false);
   const { approve, dialog } = useUploadApproval();
@@ -159,7 +161,9 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           } else if (data.publicCheckFailed) {
             // Instagram rate-limits the automatic check from production.
             // Say it once, inline and short; never as a repeating toast.
-            setNotice("Instagram limita ahora la comprobación automática. Pega el enlace de la publicación y se lee solo.");
+            const message = "Instagram limita la comprobación automática y no se ha añadido nada todavía. Pega el enlace de la publicación: se leerá y podrás importarla.";
+            if (manualCheck.current) { notify("warning", message); linkInput.current?.focus(); }
+            else setNotice(message);
           } else {
             setNotice(data.connectAvailable
               ? "Pulsa Sincronizar para conectar @liberty_en_ruta."
@@ -201,7 +205,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           }
         }
       } finally {
-        if (!controller.signal.aborted) setChecking(false);
+        if (!controller.signal.aborted) { setChecking(false); manualCheck.current = false; }
       }
     }
     void check();
@@ -304,7 +308,8 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
       setReview(data);
       setSelected(data.items.map((item: InstagramPreview) => item.key));
       setPublicCheckFailed(false);
-      setNotice("Publicación encontrada. Confirma abajo para añadirla a la web.");
+      notify("success", "Publicación encontrada: «" + (data.items[0]?.title ?? "Instagram") + "». Pulsa Importar selección para añadir foto, historia y texto a la web.");
+      window.setTimeout(() => reviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } catch {
       lastPreviewedLink.current = "";
       fail("Se perdió la conexión. Vuelve a pegar el enlace e inténtalo de nuevo.");
@@ -324,6 +329,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
   }, [link, example]);
 
   function synchronize() {
+    if (review?.items.length && selected.length) { void confirm(); return; }
     if (/instagram\.com\/(?:[\w.]+\/)?p\/[\w-]+/i.test(link)) {
       lastPreviewedLink.current = "";
       void previewLink(link);
@@ -334,6 +340,8 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
       return;
     }
     forceNextCheck.current = true;
+    manualCheck.current = true;
+    setNotice("Comprobando Instagram ahora…");
     setRefresh(value => value + 1);
   }
 
@@ -388,7 +396,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
     <section aria-label="Novedades de Instagram" aria-busy={checking}
       className="mb-6 grid gap-3 rounded-xl bg-surface-container-low p-4 text-body-md">
       <h2 className="font-headline text-title-lg">@liberty_en_ruta</h2>
-      {notice && <p aria-live="polite">{notice}</p>}
+      {notice && <p aria-live="polite" role="status" className="rounded-md border border-outline bg-surface-container-lowest px-3 py-2 font-medium">{notice}</p>}
       {!example && (
         <div className="grid gap-2">
           <label className="grid gap-1">
@@ -407,7 +415,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
           <button tabIndex={0} type="button" onClick={synchronize}
             disabled={busy || publishing || checking || linkBusy}
             className="w-full rounded-full bg-primary px-5 py-3 text-label-lg text-on-primary disabled:opacity-50 sm:w-auto">
-            {checking ? "Sincronizando…" : "Sincronizar con Instagram"}
+            {checking || linkBusy ? "Sincronizando…" : review?.items.length && selected.length ? "Añadir a la web (" + selected.length + ")" : "Sincronizar con Instagram"}
           </button>
         </p>
       )}
@@ -540,7 +548,7 @@ export default function InstagramReview({ example }: { example?: InstagramPrevie
       {review && review.items.length > 0 && <>
         <p>Hay publicaciones en Instagram que no están en la web. ¿Quieres actualizarla? Se publicarán las que selecciones, sin modificar las anteriores. Las Stories seguirán en la web al caducar en Instagram.</p>
         <p>Puedes elegir hasta diez por envío. Podrás completar la ubicación después.</p>
-        <div className="grid min-w-0 gap-3 max-h-[50dvh] overflow-y-auto p-1">
+        <div ref={reviewRef} className="grid min-w-0 gap-3 max-h-[50dvh] overflow-y-auto p-1">
           {review.items.map(item => (
             <label key={item.key} className="flex items-start gap-3 rounded-md bg-surface-container-lowest p-3">
               <input tabIndex={0} type="checkbox" className="mt-1 size-5 shrink-0 accent-primary" checked={selected.includes(item.key)}
