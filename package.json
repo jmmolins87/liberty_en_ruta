@@ -23,9 +23,9 @@
     "test:all": "pnpm lint && pnpm typecheck && pnpm test:unit --coverage && pnpm build && pnpm test:e2e"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.21",
+    "@hookform/resolvers": "^7.0.29",
     "cities.json": "1.1.67",
-    "exifreader": "4.58.0",
+    "exifreader": "4.59.0",
     "leaflet": "1.9.4",
     "leaflet-geosearch": "^5.5.0",
     "next": "16.5.3",
